@@ -110,11 +110,18 @@ public static class EscapeRoomValidator
             // A built room has the lights themselves (Grid) instead of the generator that made them.
             if (p.Kind == PuzzleKind.Switches && p.Generator?.Type != GeneratorType.Switches && p.Grid is null)
                 errors.Add($"Puzzle '{p.Id}' is a Switches puzzle, so it needs a Switches generator to set its lights.");
+            // A handout shows on the screens or on paper, and either way the group reads it: never the answer (#153).
+            if (p.Handout?.Text.Contains("{answer}") == true || p.Variants.Any(v => v.HandoutText?.Contains("{answer}") == true))
+                errors.Add($"Puzzle '{p.Id}': a handout can't show {{answer}}.");
+            if (p.Handout is null && p.Variants.Any(v => v.HandoutText is not null))
+                errors.Add($"Puzzle '{p.Id}': a variant has handout text, but the puzzle has no handout.");
             if (p.Generator is not { } g) continue;
-            var prompts = p.Variants.Select(v => v.Prompt).OfType<string>().Prepend(p.Prompt).ToList();
+            // Each way the puzzle can be played: the coded text or the numbers can be on its card or on its handout (#153).
+            var sheets = p.Variants.Select(v => (v.Prompt ?? p.Prompt) + "\n" + (v.HandoutText ?? p.Handout?.Text)).Prepend(p.Prompt + "\n" + p.Handout?.Text).ToList();
             void Needs(string placeholder)
             {
-                if (prompts.Any(t => !t.Contains(placeholder))) errors.Add($"Puzzle '{p.Id}': the prompt must include {placeholder}.");
+                if (sheets.Any(t => !t.Contains(placeholder)))
+                    errors.Add($"Puzzle '{p.Id}': the prompt{(p.Handout is null ? "" : " or the handout")} must include {placeholder}.");
             }
             var kind = g.Type switch
             {
@@ -240,11 +247,15 @@ public static class EscapeRoomValidator
         foreach (var p in room.Puzzles)
         {
             foreach (var t in new[] { p.Title, p.Prompt, p.SolvedText }.Concat(p.Pieces).Concat(p.Hints)) yield return t;
+            if (p.Handout is { } h)
+            {
+                foreach (var t in new[] { h.Title, h.Text, h.Picture }.OfType<string>()) yield return t;
+            }
             // A final lock's marks show on the screens too.
             foreach (var mark in (p.Generator?.Marks ?? []).Concat(p.Final?.Parts.Select(x => x.Mark) ?? [])) yield return mark;
             foreach (var v in p.Variants)
             {
-                foreach (var t in new[] { v.Prompt, v.SolvedText }.OfType<string>().Concat(v.Pieces ?? []).Concat(v.Hints ?? [])) yield return t;
+                foreach (var t in new[] { v.Prompt, v.SolvedText, v.HandoutText }.OfType<string>().Concat(v.Pieces ?? []).Concat(v.Hints ?? [])) yield return t;
             }
         }
         foreach (var i in room.Items)
@@ -317,6 +328,15 @@ public static class EscapeRoomValidator
                     break;
             }
             if (p.Hints.Count == 0) errors.Add($"Puzzle '{p.Id}' needs at least one hint.");
+            if (p.Handout is { } h)
+            {
+                if (string.IsNullOrWhiteSpace(h.Title) || h.Title.Length > Handouts.MaxTitle)
+                    errors.Add($"Puzzle '{p.Id}': a handout needs a title of 1–{Handouts.MaxTitle} characters (it's written on the envelope).");
+                if (string.IsNullOrWhiteSpace(h.Text) && string.IsNullOrWhiteSpace(h.Picture))
+                    errors.Add($"Puzzle '{p.Id}': a handout needs some text or a picture.");
+                if (h.Text.Length > Handouts.MaxText) errors.Add($"Puzzle '{p.Id}': keep a handout's text under {Handouts.MaxText} characters, so it fits on one page.");
+                if (h.Picture?.Length > 400) errors.Add($"Puzzle '{p.Id}': keep the description of a handout's picture under 400 characters.");
+            }
             foreach (var item in p.Requires.Concat(p.Rewards).Where(i => !itemIds.Contains(i)))
                 errors.Add($"Puzzle '{p.Id}' mentions item '{item}', which doesn't exist.");
         }

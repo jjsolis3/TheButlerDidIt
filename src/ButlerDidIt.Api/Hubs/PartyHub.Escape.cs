@@ -1,3 +1,4 @@
+using ButlerDidIt.Api.Data;
 using ButlerDidIt.Api.Escape;
 using ButlerDidIt.Escape.Engine;
 using Microsoft.AspNetCore.SignalR;
@@ -16,6 +17,17 @@ public sealed partial class PartyHub
     {
         var party = await RequireHostParty(code);
         await escape.ExecuteAsync(party.Id, (_, now) => new StartEscape(now));
+    }
+
+    /// <summary>
+    /// The host's escape kit (#153): handouts printed in envelopes, or on the screens. Printed only before the clock starts;
+    /// on the screens at any time, say when an envelope goes missing. Never printed on a video call: nobody shares the paper.
+    /// </summary>
+    public async Task EscapeHandouts(string code, bool printed)
+    {
+        var party = await RequireHostParty(code);
+        if (printed && party.Mode == PartyMode.Remote) throw new HubException("On a video call the handouts stay on the screens: nobody shares the paper.");
+        await escape.ExecuteAsync(party.Id, (_, now) => new SetPrintedHandouts(now, printed));
     }
 
     /// <summary>Try a code or a word. Returns true if it opened.</summary>

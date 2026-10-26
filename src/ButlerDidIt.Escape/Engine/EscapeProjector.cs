@@ -19,7 +19,7 @@ public static class EscapeProjector
         var playing = s.Phase != EscapePhase.Lobby;
         var stage = playing && s.Phase == EscapePhase.Playing ? room.Stages[s.StageIndex] : null;
         // Only the puzzles the group can see (#134): one still out of sight isn't sent, nor counted.
-        var puzzles = stage is null ? [] : EscapeEngine.InSight(s, room).Select(p => Puzzle(s, room, p, now)).ToList();
+        var puzzles = stage is null ? [] : EscapeEngine.InSight(s, room).Select(p => Puzzle(s, room, p, now, art)).ToList();
         var endText = s.Phase switch
         {
             EscapePhase.Escaped => room.EscapedText,
@@ -66,7 +66,9 @@ public static class EscapeProjector
             Answering: s.TakesTurns() ? s.Answering : AnswerRule.Anyone,
             SearchPenaltySeconds: EscapeEngine.SearchPenaltySeconds(s.Level),
             // Like the stage's picture: a later stage's clip would show it before it opens.
-            StageFilmUrl: stage is null ? null : art?.GetValueOrDefault(EscapeArt.StageFilm(stage.Id)));
+            StageFilmUrl: stage is null ? null : art?.GetValueOrDefault(EscapeArt.StageFilm(stage.Id)),
+            // How many handouts the game has isn't sent: like the puzzle count, it would tell of puzzles still out of sight.
+            PrintedHandouts: s.PrintedHandouts);
     }
 
     private static EscapeSceneView Scene(EscapeState s, EscapeScene scene) => new(
@@ -98,7 +100,7 @@ public static class EscapeProjector
         return new EscapePlayerView(s.Version, stage, me.SeatId, me.Name, me.IsHost, pieces);
     }
 
-    private static EscapePuzzleView Puzzle(EscapeState s, EscapeRoom room, EscapePuzzle p, DateTimeOffset now)
+    private static EscapePuzzleView Puzzle(EscapeState s, EscapeRoom room, EscapePuzzle p, DateTimeOffset now, IReadOnlyDictionary<string, string>? art)
     {
         var solved = s.Solved.FirstOrDefault(x => x.PuzzleId == p.Id);
         var shown = s.HintsShown.GetValueOrDefault(p.Id);
@@ -133,7 +135,16 @@ public static class EscapeProjector
             KeysHidden: solved is null ? KeySpotsLeft(s, room, p) : 0,
             Final: p.Final is not null,
             // What it left for the stage's final lock, once it's open: the group reads the code from these (#134).
-            Mark: solved is not null && FinalLocks.PartFor(room, p.Id) is { } part ? new EscapeMarkView(part.Mark, part.Digit) : null);
+            Mark: solved is not null && FinalLocks.PartFor(room, p.Id) is { } part ? new EscapeMarkView(part.Mark, part.Digit) : null,
+            Handout: p.Handout is { } h ? Handout(s, room, p, h, art) : null);
+    }
+
+    /// <summary>Only for a puzzle in sight (this is only called for those), so a handout never shows before its puzzle.</summary>
+    private static EscapeHandoutView Handout(EscapeState s, EscapeRoom room, EscapePuzzle p, EscapeHandout h, IReadOnlyDictionary<string, string>? art)
+    {
+        if (s.PrintedHandouts) return new EscapeHandoutView(h.Title, Handouts.EnvelopeOf(room, p.Id), null, null, null);
+        var picture = h.Picture is null ? null : art?.GetValueOrDefault(EscapeArt.Handout(p.Id));
+        return new EscapeHandoutView(h.Title, null, h.Text, picture, picture is null ? null : h.Picture);
     }
 
     private static int KeySpotsLeft(EscapeState s, EscapeRoom room, EscapePuzzle p)

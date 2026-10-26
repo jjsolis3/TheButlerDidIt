@@ -14,6 +14,7 @@ import type { WatchingAs } from '../lib/seats'
 import type { EscapePlayerView, EscapePuzzleView, EscapeStageView, PartyInfo } from '../lib/types'
 import { EscapeClock } from './EscapeClock'
 import { GameMasterPanel } from './GameMasterPanel'
+import { HandoutCard, HandoutsToScreens, KitPanel } from './Handouts'
 import { DIFFICULTY, KIND_ICON } from './labels'
 import { LeaderboardPanel } from './LeaderboardPanel'
 import { LocksFound, MarkBadge, MarksSoFar } from './Locks'
@@ -108,6 +109,8 @@ function Tv({ stage, info, invoke, tv, watchers, inset }: { stage: EscapeStageVi
       {sound.on ? (sound.playing ? '🔊 Sound on' : '🔈 Click anywhere for sound') : '🔇 Sound off'}
     </button>
   )
+  // With the kit printed, the host can put the handouts on the screens at any time (#153): an envelope went missing.
+  const kitSwitch = info.isHost && stage.printedHandouts && stage.phase === 'playing' && <HandoutsToScreens code={info.code} invoke={invoke} />
   const reveal = revealing && <RoomReveal key={revealing} view={stage} mode="stage" sound={sound.on} duck={sound.duck} onDone={() => revealed(revealing)} />
 
   if (tv && stage.phase === 'playing')
@@ -122,6 +125,7 @@ function Tv({ stage, info, invoke, tv, watchers, inset }: { stage: EscapeStageVi
             <>
               {soundSwitch}
               {watchers}
+              {kitSwitch}
             </>
           }
         />
@@ -133,7 +137,7 @@ function Tv({ stage, info, invoke, tv, watchers, inset }: { stage: EscapeStageVi
     <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8">
       <div className="mb-2 flex justify-end">{soundSwitch}</div>
       {stage.phase === 'lobby' && <Lobby stage={stage} info={info} invoke={invoke} sound={sound.on} duck={sound.duck} />}
-      {stage.phase === 'playing' && <Room stage={stage} info={info} invoke={invoke} tv={false} controls={null} />}
+      {stage.phase === 'playing' && <Room stage={stage} info={info} invoke={invoke} tv={false} controls={kitSwitch} />}
       {over && <Ending stage={stage} code={info.code} isHost={info.isHost} />}
       {reveal}
     </main>
@@ -198,6 +202,7 @@ function Lobby({ stage, info, invoke, sound, duck }: { stage: EscapeStageView; i
             </p>
             <ErrorText>{error}</ErrorText>
             {intro && <RoomReveal view={stage} mode="intro" sound={sound} duck={duck} onDone={start} />}
+            <KitPanel info={info} printed={stage.printedHandouts} invoke={invoke} />
           </div>
         )}
       </div>
@@ -228,7 +233,7 @@ function Room({ stage, info, invoke, tv, controls }: { stage: EscapeStageView; i
     invoke('EscapeHostFree', info.code, p.id).catch((e: Error) => setError(e.message))
   }
   const host = info.isHost ? { hint, free } : undefined
-  return tv ? <TvRoom stage={stage} host={host} error={error} controls={controls} /> : <StackedRoom stage={stage} host={host} error={error} />
+  return tv ? <TvRoom stage={stage} host={host} error={error} controls={controls} /> : <StackedRoom stage={stage} host={host} error={error} controls={controls} />
 }
 
 /** What the host can do from the TV, on any puzzle. */
@@ -311,7 +316,7 @@ function TvRoom({ stage, host, error, controls }: { stage: EscapeStageView; host
 }
 
 /** The phone layout: everything stacked, for someone holding the screen (and scrolling it). */
-function StackedRoom({ stage, host, error }: { stage: EscapeStageView; host?: HostActions; error: string | null }) {
+function StackedRoom({ stage, host, error, controls }: { stage: EscapeStageView; host?: HostActions; error: string | null; controls: ReactNode }) {
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -325,6 +330,7 @@ function StackedRoom({ stage, host, error }: { stage: EscapeStageView; host?: Ho
           <EscapeClock view={stage} large />
           <p className="text-xs text-muted">{solvedSummary(stage)}</p>
         </div>
+        {controls && <div className="flex w-full flex-col items-end gap-1">{controls}</div>}
       </header>
       {/* Keyed on the stage, so the new room's picture fades in as the door opens. A stage with spots to search shows them on the picture instead. */}
       {stage.scene ? (
@@ -395,6 +401,7 @@ function PuzzleCard({ puzzle: p, stage, host, compact = false }: { puzzle: Escap
         </p>
       )}
       <p className={`mt-2 text-sm text-ink/90 ${compact ? 'leading-snug 2xl:text-base' : 'leading-relaxed'}`}>{p.prompt}</p>
+      {p.handout && !p.solved && <HandoutCard handout={p.handout} compact={compact} />}
       {p.solved ? (
         <p className="mt-3 text-sm text-green-300">
           Opened by {p.solvedBy}. {p.solvedText} {p.mark && <MarkBadge mark={p.mark} />}

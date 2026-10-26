@@ -29,7 +29,9 @@ public sealed record CreateEscapePartyRequest(string RoomId, PartyMode Mode, Dat
     /// <summary>Easy, Normal or Hard; each has its own leaderboard.</summary>
     ButlerDidIt.Escape.Rooms.EscapeDifficulty Difficulty = ButlerDidIt.Escape.Rooms.EscapeDifficulty.Normal,
     /// <summary>Who may answer a puzzle (#132): anyone, whoever takes it, or whoever it was dealt to.</summary>
-    ButlerDidIt.Escape.Engine.AnswerRule Answering = ButlerDidIt.Escape.Engine.AnswerRule.Anyone);
+    ButlerDidIt.Escape.Engine.AnswerRule Answering = ButlerDidIt.Escape.Engine.AnswerRule.Anyone,
+    /// <summary>The host will print the escape kit (#153): handouts come in envelopes. Ignored on video calls, where nobody shares the paper.</summary>
+    bool PrintHandouts = false);
 public sealed record JoinRequest(string Name);
 public sealed record AddSeatRequest(string Name, bool IsLocal);
 public sealed record SeatResponse(Guid SeatId, string Token, string Code);
@@ -174,7 +176,8 @@ public static class PartyEndpoints
                 CreatedAt = parties.Now,
                 UpdatedAt = parties.Now,
                 ScheduledFor = req.ScheduledFor,
-                State = GameJson.Serialize(ButlerDidIt.Escape.Engine.EscapeEngine.NewGame(seed, daily, await EscapeAiFor(req.UseAi, ai, media, ct), req.Minutes, req.Difficulty, req.Answering)),
+                State = GameJson.Serialize(ButlerDidIt.Escape.Engine.EscapeEngine.NewGame(seed, daily, await EscapeAiFor(req.UseAi, ai, media, ct), req.Minutes, req.Difficulty, req.Answering,
+                    printedHandouts: req.PrintHandouts && req.Mode != PartyMode.Remote && room.Puzzles.Any(p => p.Handout is not null))),
             };
             db.Parties.Add(party);
             await db.SaveChangesAsync(ct);

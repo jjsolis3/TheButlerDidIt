@@ -48,9 +48,14 @@ public static class EscapeEngine
     /// <param name="minutes">The game's length, one of the room's lengths; null plays the room's own time limit.</param>
     /// <param name="difficulty">Null plays Normal.</param>
     /// <param name="answering">Who may answer a puzzle (#132).</param>
+    /// <param name="printedHandouts">The host will print the escape kit, so handouts come in envelopes (#153).</param>
     public static EscapeState NewGame(long seed = 0, bool daily = false, EscapeAiFeatures? ai = null, int? minutes = null, EscapeDifficulty? difficulty = null,
-        AnswerRule answering = AnswerRule.Anyone) =>
-        new() { Seed = seed, Daily = daily, Ai = ai ?? new EscapeAiFeatures(), Minutes = minutes, Difficulty = difficulty, Answering = answering };
+        AnswerRule answering = AnswerRule.Anyone, bool printedHandouts = false) =>
+        new()
+        {
+            Seed = seed, Daily = daily, Ai = ai ?? new EscapeAiFeatures(), Minutes = minutes, Difficulty = difficulty, Answering = answering,
+            PrintedHandouts = printedHandouts,
+        };
 
     /// <summary>
     /// The room as this attempt plays it: its variants and generated codes picked from the state's seed
@@ -80,6 +85,7 @@ public static class EscapeEngine
             case RemoveEscapePlayer c: RemovePlayer(s, c); break;
             case SetEscapePlayerPhoto c: RequirePlayer(s, c.SeatId).PhotoUrl = c.PhotoUrl; break;
             case StartEscape c: Start(s, room, c.Now); break;
+            case SetPrintedHandouts c: PrintHandouts(s, room, c); break;
             case SubmitAnswer c: Answer(s, room, c); break;
             case UseItems c: Use(s, room, c); break;
             case ExamineSpot c: Examine(s, room, c); break;
@@ -170,8 +176,34 @@ public static class EscapeEngine
         s.LowTimeCued = !s.Ai.GameMaster || room.TimeLimitMinutes < 2 * LowTimeWarning.TotalMinutes;
         Log(s, now, $"🔒 The clock is running: {room.TimeLimitMinutes} minutes.");
         Reveal(s, room, now, opening: true);
+        OpenEnvelopes(s, room, now, InSight(s, room));
         DealStage(s, room, now);
         Cue(s, CueKind.Start, now, stage: room.Stages[0].Title);
+    }
+
+    /// <summary>Printed in envelopes, or on the screens (#153). See <see cref="SetPrintedHandouts"/>.</summary>
+    private static void PrintHandouts(EscapeState s, EscapeRoom room, SetPrintedHandouts c)
+    {
+        if (s.Phase is EscapePhase.Escaped or EscapePhase.Failed) throw new GameRuleException("The game is over.");
+        if (c.Printed && s.Phase != EscapePhase.Lobby)
+            throw new GameRuleException("The envelopes have to be ready before the clock starts. The handouts stay on the screens.");
+        if (c.Printed && Handouts.Envelopes(room).Count == 0) throw new GameRuleException("This room has no handouts to print.");
+        if (s.PrintedHandouts == c.Printed) return;
+        s.PrintedHandouts = c.Printed;
+        if (s.Phase == EscapePhase.Playing) Log(s, c.Now, "📄 The handouts are on the screens now: no more envelopes to open.");
+    }
+
+    /// <summary>
+    /// With the kit printed (#153), the ticker says which envelope to open as each puzzle with a handout comes into
+    /// sight: when its stage opens, or when it's found.
+    /// </summary>
+    private static void OpenEnvelopes(EscapeState s, EscapeRoom room, DateTimeOffset now, IEnumerable<EscapePuzzle> inSight)
+    {
+        if (!s.PrintedHandouts) return;
+        foreach (var p in inSight.Where(p => p.Handout is not null && !s.IsSolved(p.Id)))
+        {
+            if (Handouts.EnvelopeOf(room, p.Id) is { } number) Log(s, now, $"📩 Open envelope {number}: {p.Handout!.Title}.");
+        }
     }
 
     /// <summary>
@@ -402,6 +434,7 @@ public static class EscapeEngine
             s.Revealed.Add(p.Id);
             if (opening) continue;
             Log(s, now, p.Final is not null ? $"🏁 Every other lock here is open. The final lock: {p.Title}." : $"🔓 {by} found a new lock: {p.Title}.");
+            OpenEnvelopes(s, room, now, [p]);
             if (Deals(s) && Holdable(p)) Log(s, now, $"🃏 {p.Title} goes to {NameOf(s, DealOne(s, p, now))}.");
         }
         // A Search puzzle found with its spots already searched opens there and then.
@@ -690,6 +723,7 @@ public static class EscapeEngine
             s.StageIndex++;
             Log(s, now, $"🚪 {room.Stages[s.StageIndex].Title}");
             Reveal(s, room, now, by, opening: true);
+            OpenEnvelopes(s, room, now, InSight(s, room));
             DealStage(s, room, now);
             Cue(s, CueKind.StageOpened, now, puzzle.Title, by, room.Stages[s.StageIndex].Title);
         }

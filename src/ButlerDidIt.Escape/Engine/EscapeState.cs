@@ -42,6 +42,12 @@ public sealed class EscapeState
     /// <summary>Who may answer a puzzle (#132), chosen when the party was made. Parties from before have Anyone.</summary>
     public AnswerRule Answering { get; set; }
 
+    /// <summary>
+    /// The host printed the escape kit (#153): each handout is a page in a numbered envelope, and the screens only say
+    /// which envelope to open. Off (the default), handouts show on the puzzles' cards. The host can turn it off at any time.
+    /// </summary>
+    public bool PrintedHandouts { get; set; }
+
     /// <summary>Who is working on each open puzzle, while <see cref="TakesTurns"/>. A puzzle not in here is free to take.</summary>
     public Dictionary<string, PuzzleHold> Holds { get; set; } = [];
 

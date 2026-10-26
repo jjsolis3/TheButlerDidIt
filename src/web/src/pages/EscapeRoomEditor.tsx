@@ -446,6 +446,7 @@ function PuzzlesTab({ doc, update }: { doc: EscapeRoomDoc; update: Update }) {
             <Lines label="Hints, each costing time" value={puzzle.hints ?? []} onChange={(v) => edit((p) => void (p.hints = v))} />
             <Text label="Read out when it opens" area value={puzzle.solvedText} onChange={(v) => edit((p) => void (p.solvedText = v))} />
           </Card>
+          {!final && <HandoutFields puzzle={puzzle} edit={edit} />}
           <Card>
             {!final && (
               <Select label="How the group finds it" value={puzzle.revealedBy ?? ''} options={findOptions(doc, puzzle)} onChange={(v) => edit((p) => void (p.revealedBy = v || null))} />
@@ -489,6 +490,47 @@ function PuzzlesTab({ doc, update }: { doc: EscapeRoomDoc; update: Update }) {
         </div>
       )}
     </ListDetail>
+  )
+}
+
+/**
+ * A puzzle's handout (#153): a letter, a map or a picture to read. It shows on the puzzle's card once the group finds
+ * it, or, when the host prints the escape kit, waits in a numbered envelope until then. Off unless asked for.
+ */
+function HandoutFields({ puzzle, edit }: { puzzle: EscapePuzzleDoc; edit: (change: (p: EscapePuzzleDoc) => void) => void }) {
+  const h = puzzle.handout
+  return (
+    <Card>
+      <label className="flex items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1 accent-[var(--theme-accent)]"
+          checked={!!h}
+          onChange={(e) => edit((p) => void (p.handout = e.target.checked ? { title: puzzle.title, text: '' } : null))}
+        />
+        <span>
+          <span className="font-semibold">📜 A handout to read</span>
+          <span className="block text-xs text-muted">
+            A letter, a map or a note for this puzzle: on its card, or printed in the escape kit and opened from an envelope when the screens say so.
+          </span>
+        </span>
+      </label>
+      {h && (
+        <>
+          <Text label="Its title (written on the envelope)" value={h.title} onChange={(v) => edit((p) => void (p.handout!.title = v))} />
+          <Text label="What's written on it" area rows={6} value={h.text ?? ''} onChange={(v) => edit((p) => void (p.handout!.text = v))} />
+          <p className="text-xs text-muted">
+            Line breaks stay as you write them. It can hold the puzzle's coded message (<code>{'{cipher}'}</code>) or a key (<code>{'{key:…}'}</code>), so it changes
+            every game, but never <code>{'{answer}'}</code>. Different text for each puzzle set goes in the JSON tab (a variant's <code>handoutText</code>).
+          </p>
+          <Text label="Its picture (optional): describe it" area rows={2} value={h.picture ?? ''} onChange={(v) => edit((p) => void (p.handout!.picture = v || null))} />
+          <p className="text-xs text-muted">
+            The AI paints it from this, and players who can't see it read it. Upload your own in Pictures, video & sound once the room is saved. Put nothing the
+            puzzle needs only in the picture: write it in the text too.
+          </p>
+        </>
+      )}
+    </Card>
   )
 }
 

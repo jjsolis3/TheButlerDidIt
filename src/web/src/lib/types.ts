@@ -932,6 +932,8 @@ export interface EscapeRoomSummary {
   coverUrl: string | null
   /** The admin shared it with every host. On other hosts' shelves it sits with the built-in rooms */
   shared: boolean
+  /** Some puzzles have handouts (#153), so the host can print the escape kit. Whether, not how many */
+  printable: boolean
 }
 
 /** Where a room in My escape rooms comes from. */
@@ -1080,6 +1082,24 @@ export interface EscapePuzzleView {
   final: boolean
   /** Once it's solved, in a stage with a final lock: the mark and digit it left for that lock */
   mark: EscapeMarkView | null
+  /** Its handout (#153), or null when it has none */
+  handout: EscapeHandoutView | null
+}
+
+/**
+ * A puzzle's handout (#153). With the kit printed, only which envelope to open: the paper has the rest.
+ * On the screens, what's on it.
+ */
+export interface EscapeHandoutView {
+  title: string
+  /** Its envelope's number while the party plays with the printed kit; null when it's on the screens */
+  envelopeNumber: number | null
+  /** What's written on it, when it's on the screens */
+  text: string | null
+  /** Its picture, when it's on the screens and one has been painted or uploaded */
+  pictureUrl: string | null
+  /** What the picture shows, for players who can't see it (with pictureUrl only) */
+  picture: string | null
 }
 
 /** A mark a solved puzzle left for its stage's final lock ("⚓" and 7) */
@@ -1213,6 +1233,14 @@ export interface EscapeStageView {
   searchPenaltySeconds: number
   /** The AI's clip of the stage in front of the group (never a later one), played silently in place of its picture at the reveal, or null */
   stageFilmUrl: string | null
+  /** The host printed the escape kit (#153): handouts are in envelopes, and the cards say which one to open */
+  printedHandouts: boolean
+}
+
+/** What the host's kit panel shows (#153): how many envelopes this game has, and whether the party plays with them. */
+export interface EscapeKitInfo {
+  envelopes: number
+  printed: boolean
 }
 
 /** What a room's media place holds (C# MediaKind; a room never holds a "photo", which is a guest's selfie). */
@@ -1230,6 +1258,8 @@ export interface RoomMediaSlot {
   /** Someone uploaded it, rather than the AI painting it */
   uploaded: boolean
   sizeBytes: number | null
+  /** For a handout's picture (#153): the handout's title */
+  handout: string | null
 }
 
 export interface MediaLimits {

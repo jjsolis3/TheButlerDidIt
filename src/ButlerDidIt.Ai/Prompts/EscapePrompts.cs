@@ -108,6 +108,8 @@ public static class EscapePrompts
                 _ => "a lock opened with the right item",
             },
             puzzle.Prompt,
+            // What's on its handout (#153): the group has it, on paper or on the screens.
+            Handout = puzzle.Handout is { } h ? new { h.Title, h.Text, Printed = state.PrintedHandouts } : null,
             // Whether they've found the cipher's key yet (never the key itself: if they have it, it's in their notebook).
             CipherKeyFound = puzzle.Decoder is null ? (bool?)null : EscapeEngine.KeyFound(state, puzzle),
             Needs = puzzle.Requires.Select(Item),

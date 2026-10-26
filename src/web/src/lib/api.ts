@@ -5,6 +5,7 @@ import type {
   LegalPage,
   SignUpsView,
   EscapeDifficulty,
+  EscapeKitInfo,
   AiProviderKind,
   AiRole,
   AiStatus,
@@ -190,7 +191,11 @@ export const api = {
     minutes: number | null,
     difficulty: EscapeDifficulty = 'normal',
     answering: AnswerRule = 'anyone',
-  ) => request<PartyInfo>('POST', '/api/parties/escape', { roomId, mode, puzzles, puzzleSet, useAi, minutes, difficulty, answering }),
+    printHandouts = false,
+  ) => request<PartyInfo>('POST', '/api/parties/escape', { roomId, mode, puzzles, puzzleSet, useAi, minutes, difficulty, answering, printHandouts }),
+  /** The host's escape kit (#153): how many envelopes, and whether the party plays with them. */
+  escapeKit: (code: string) => request<EscapeKitInfo>('GET', `/api/parties/${encodeURIComponent(code)}/escape-kit`),
+  escapeKitUrl: (code: string) => `/api/parties/${encodeURIComponent(code)}/escape-kit.pdf`,
   leaderboard: (roomId: string, daily: boolean, minutes: number, party?: string, difficulty: EscapeDifficulty = 'normal') =>
     request<Leaderboard>(
       'GET',

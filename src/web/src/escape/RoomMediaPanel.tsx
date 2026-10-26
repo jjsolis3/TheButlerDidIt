@@ -7,6 +7,13 @@ import type { RoomMediaSlot, RoomMediaView } from '../lib/types'
 /** What each place is for, in the words the editor shows. */
 function describe(slot: RoomMediaSlot): { label: string; hint: string; empty: string } {
   const stage = slot.stageId !== null
+  // A handout's picture (#153): on its puzzle's card, and on its page of the printed kit.
+  if (slot.handout !== null)
+    return {
+      label: `Handout: ${slot.handout}`,
+      hint: "On its puzzle's card once the group finds it, and on its page of the printed kit. Nothing the puzzle needs: that's in the handout's text.",
+      empty: 'None yet: the AI paints one from its description in a game with the AI on.',
+    }
   switch (slot.kind) {
     case 'image':
       return stage
@@ -66,7 +73,7 @@ export function RoomMediaPanel({ roomId }: { roomId: string }) {
         url={s.url}
         uploaded={s.uploaded}
         label={label}
-        title={s.stageTitle ? `${label} for ${s.stageTitle}` : label}
+        title={s.stageTitle && s.handout === null ? `${label} for ${s.stageTitle}` : label}
         hint={hint}
         empty={empty}
         limits={media.limits}

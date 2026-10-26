@@ -67,7 +67,9 @@ public sealed record EscapeStageView(
     /// <summary>What a search that turns up nothing new costs, in seconds (0 on Easy).</summary>
     int SearchPenaltySeconds = 0,
     /// <summary>The AI's clip of the stage in front of the group (never a later one), played silently in place of its picture at the reveal (#110), or null.</summary>
-    string? StageFilmUrl = null);
+    string? StageFilmUrl = null,
+    /// <summary>The host printed the escape kit (#153): handouts are in envelopes, and the cards say which one to open.</summary>
+    bool PrintedHandouts = false);
 
 public sealed record EscapeSceneView(int Width, int Height, string Backdrop, IReadOnlyList<EscapeSpotView> Objects);
 
@@ -125,7 +127,19 @@ public sealed record EscapePuzzleView(
     /// <summary>The stage's final lock (#134): its code is built from the marks the other puzzles here left.</summary>
     bool Final = false,
     /// <summary>Once it's solved, in a stage with a final lock: the mark and digit it left for that lock.</summary>
-    EscapeMarkView? Mark = null);
+    EscapeMarkView? Mark = null,
+    /// <summary>Its handout (#153), or null when it has none.</summary>
+    EscapeHandoutView? Handout = null);
+
+/// <summary>
+/// A puzzle's handout (#153). With the kit printed, only which envelope to open: the paper has the rest, and sending it
+/// too would let the group skip the envelope. On the screens, what's on it.
+/// </summary>
+/// <param name="EnvelopeNumber">Its envelope's number while the party plays with the printed kit; null when it's on the screens.</param>
+/// <param name="Text">What's written on it, when it's on the screens.</param>
+/// <param name="PictureUrl">Its picture, when it's on the screens and one has been painted or uploaded.</param>
+/// <param name="Picture">What the picture shows, for players who can't see it (with <see cref="PictureUrl"/> only).</param>
+public sealed record EscapeHandoutView(string Title, int? EnvelopeNumber, string? Text, string? PictureUrl, string? Picture);
 
 /// <summary>A mark a solved puzzle left for its stage's final lock ("⚓" and 7).</summary>
 public sealed record EscapeMarkView(string Mark, int Digit);

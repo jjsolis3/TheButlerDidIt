@@ -41,6 +41,8 @@ export function NewEscapeParty({ locked = false }: { locked?: boolean }) {
   // The AI game master is offered only when an admin has set up the models it uses.
   const [ai, setAi] = useState<AiStatus | null>(null)
   const [useAi, setUseAi] = useState(true)
+  // The printable escape kit (#153): off unless the host asks, and never on a video call, where nobody shares the paper.
+  const [printKit, setPrintKit] = useState(false)
 
   // The host's usual settings (#102) are where the page starts. A link that names a room, length or difficulty
   // ("Play this room again") still wins for those.
@@ -108,13 +110,14 @@ export function NewEscapeParty({ locked = false }: { locked?: boolean }) {
   const roomId = room?.id
   const minutes = room && room.lengths.some((l) => l.minutes === chosenMinutes) ? chosenMinutes! : room?.timeLimitMinutes
   const aiAvailable = !!ai && (ai.actor || ai.inspector)
+  const canPrint = !!room?.printable && mode !== 'remote'
 
   const create = async () => {
     if (!roomId) return
     setBusy(true)
     setError(null)
     try {
-      const party = await api.createEscapeParty(roomId, mode, puzzles, puzzles === 'replay' ? Number(puzzleSet) : null, aiAvailable && useAi, minutes ?? null, difficulty, answering)
+      const party = await api.createEscapeParty(roomId, mode, puzzles, puzzles === 'replay' ? Number(puzzleSet) : null, aiAvailable && useAi, minutes ?? null, difficulty, answering, canPrint && printKit)
       navigate(`/stage/${party.code}`)
     } catch (e) {
       setError((e as Error).message)
@@ -260,6 +263,18 @@ export function NewEscapeParty({ locked = false }: { locked?: boolean }) {
           ))}
         </div>
         <p className="text-xs text-muted">With a puzzle each, only its holder can find what it needs by searching: its hidden clue pieces and its key.</p>
+        {canPrint && (
+          <label className="flex items-start gap-3 rounded-xl border border-line bg-surface p-4">
+            <input type="checkbox" className="mt-1 accent-[var(--theme-accent)]" checked={printKit} onChange={(e) => setPrintKit(e.target.checked)} />
+            <span>
+              <span className="font-semibold">📩 Print the escape kit</span>
+              <span className="block text-xs text-muted">
+                Some puzzles here come with a letter or a picture. Print them from the TV before you start and seal each in its own envelope: the
+                screens say when to open one. Without the kit, they show on the screens. You can switch to the screens at any time.
+              </span>
+            </span>
+          </label>
+        )}
       </section>
 
       {aiAvailable && ai && (

@@ -4,14 +4,15 @@ using ButlerDidIt.Escape.Rooms;
 namespace ButlerDidIt.Ai.Media;
 
 /// <summary>
-/// The pictures and voice clips an escape room needs: a cover for the lobby and the ending, and one picture per
-/// stage; the game master reading the intro and each stage's description at its reveal (#127); and, with the
+/// The pictures and voice clips an escape room needs: a cover for the lobby and the ending, one picture per
+/// stage, and one per handout that has a picture (#153); the game master reading the intro and each stage's description at its reveal (#127); and, with the
 /// Filmmaker role, each stage's picture brought to life as a short clip for its reveal (#110).
 ///
 /// Like <see cref="MediaPlan"/> it's a pure function, so the same room always asks for the same
 /// files, and MediaService's cache means each is only ever paid for once. The prompts use only
-/// what the TV already shows: the room's title, synopsis and look, and each stage's title and
-/// description. Never a puzzle, a clue piece or an answer, since a picture or a line could give one away.
+/// what the TV already shows: the room's title, synopsis and look, each stage's title and
+/// description, and a handout's description of its picture (shown with it). Never a puzzle's text,
+/// a clue piece or an answer, since a picture or a line could give one away.
 /// </summary>
 public static class EscapeMediaPlan
 {
@@ -62,6 +63,13 @@ public static class EscapeMediaPlan
         {
             items.Add(new MediaItem(EscapeArt.Stage(stage.Id), AiRole.Illustrator,
                 $"Inside an escape room game called \"{room.Title}\": {stage.Title}. {stage.Description} Style: {style}. {tone} {rules}", "", ImageShape.Landscape));
+        }
+        // A handout's picture sets the scene (#153): the puzzle itself is in its text, which picture models can't be trusted with.
+        foreach (var p in room.Puzzles.Where(p => p.Handout?.Picture is { Length: > 0 }))
+        {
+            items.Add(new MediaItem(EscapeArt.Handout(p.Id), AiRole.Illustrator,
+                $"A prop from an escape room game called \"{room.Title}\": {p.Handout!.Picture}. Style: {style}. {tone} " +
+                "The object alone, close up, on a plain background. No text, no letters, no numbers, no watermark.", "", ImageShape.Landscape));
         }
         return items;
     }

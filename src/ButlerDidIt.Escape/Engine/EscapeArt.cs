@@ -33,4 +33,7 @@ public static class EscapeArt
 
     /// <summary>A recorded background sound for one stage, played instead of the room's.</summary>
     public static string StageAmbience(string stageId) => $"ambience:{stageId}";
+
+    /// <summary>The picture on a puzzle's handout (#153): uploaded by the host, or painted from its description.</summary>
+    public static string Handout(string puzzleId) => $"handout:{puzzleId}";
 }

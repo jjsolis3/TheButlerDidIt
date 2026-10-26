@@ -304,6 +304,32 @@ public sealed record EscapePuzzle
     /// for the puzzles the game keeps; never written by hand. A final lock comes into sight once the rest of its stage is solved.
     /// </summary>
     public FinalLock? Final { get; init; }
+
+    /// <summary>A sheet that goes with the puzzle (#153): a coded letter, a map, a picture to study. Null: none.</summary>
+    public EscapeHandout? Handout { get; init; }
+}
+
+/// <summary>
+/// A sheet that goes with a puzzle (#153). At a party that prints the escape kit, it's a page in a numbered envelope, opened
+/// when the puzzle comes into sight (see <see cref="Handouts"/>); otherwise it shows on the puzzle's card on the screens.
+/// </summary>
+public sealed record EscapeHandout
+{
+    /// <summary>What the envelope and the card call it: "A water-stained letter".</summary>
+    public required string Title { get; init; }
+
+    /// <summary>
+    /// What's written on it. The same placeholders as the prompt ({cipher}, {sequence}, {items}, {key:&lt;id&gt;},
+    /// {order:&lt;id&gt;}…), so it changes every play with the rest of the puzzle. A key written here is found when the
+    /// puzzle comes into sight, as one written in its prompt.
+    /// </summary>
+    public string Text { get; init; } = "";
+
+    /// <summary>
+    /// What its picture shows: what the AI Illustrator paints, and what players who can't see it are told. Null: no picture.
+    /// The picture sets the scene; everything the puzzle needs goes in <see cref="Text"/>, which the validator can check.
+    /// </summary>
+    public string? Picture { get; init; }
 }
 
 /// <param name="Parts">One for each other puzzle in the stage, in the order the code reads them.</param>
@@ -337,6 +363,9 @@ public sealed class PuzzleVariant
     public List<string>? Pieces { get; init; }
     public List<string>? Hints { get; init; }
     public string? SolvedText { get; init; }
+
+    /// <summary>The handout's text for this variant (#153); its title and picture stay the puzzle's.</summary>
+    public string? HandoutText { get; init; }
 }
 
 public enum GeneratorType

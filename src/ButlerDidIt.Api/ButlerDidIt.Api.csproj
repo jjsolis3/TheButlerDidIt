@@ -28,6 +28,11 @@
     <PackageReference Include="Stripe.net" Version="53.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Fonts for the PDFs: QuestPDF registers the font files it finds in the app's own folder (and ignores the system's). -->
+    <None Update="Fonts\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>

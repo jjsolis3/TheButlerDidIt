@@ -6,6 +6,7 @@ import { useParty } from '../lib/hub'
 import type { EscapePlayerView, EscapePuzzleView, EscapeStageView } from '../lib/types'
 import { EscapeClock } from './EscapeClock'
 import { ItemInspector } from './ItemInspector'
+import { HandoutCard } from './Handouts'
 import { LocksFound, MarkBadge, MarksSoFar } from './Locks'
 import { Notebook } from './Notebook'
 import { CipherTool, DeductionHelper, SequenceTerms, SwitchGrid } from './PuzzleWidgets'
@@ -204,6 +205,7 @@ function PuzzleCard({ code, puzzle: p, stage, me, invoke }: { code: string; puzz
         )}
       </p>
       <p className="mt-1 text-sm text-ink/90">{p.prompt}</p>
+      {p.handout && !p.solved && <HandoutCard handout={p.handout} />}
       {p.final && !p.solved && <MarksSoFar stage={stage} />}
       {!p.solved && p.piecesHidden > 0 && (
         <p className="mt-1 text-xs text-accent">

@@ -132,6 +132,8 @@ If the site is behind Cloudflare's proxy (the orange cloud), its free plan refus
 - **`curl: not found` / `wget: not found`, then "New container is unhealthy".** Coolify checks the health by running `curl` inside the container. Images built before curl was added to the Dockerfile don't have it, so the check fails even though the app is fine. Update to the current code, or switch the health check off until you do. CI checks that curl is in the image, so this can't come back unnoticed.
 - **`Cannot load library libgssapi_krb5.so.2` in the log.** This is harmless. The PostgreSQL driver looks for Kerberos (a corporate sign-in system) before using the normal password. The image now includes the library, so the line no longer appears.
 
+**Fonts for the printed kits.** The PDFs use only the fonts that ship with the app (in `src/ButlerDidIt.Api/Fonts`), so they print the same everywhere. Emoji in an escape kit's handouts (a final lock's 🐚 and 🦜) come from the `fonts-noto-color-emoji` package, which the Dockerfile installs. If you run the app some other way, install that package too, or those emoji print blank.
+
 ## Data and backups
 
 The compose file declares four named volumes, which Coolify keeps across redeploys:

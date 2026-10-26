@@ -257,6 +257,9 @@ builder.Services.AddProblemDetails();
 // QuestPDF is free under its Community licence for individuals, open-source
 // projects and companies under $1M revenue; this line records that choice.
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+// A character none of a kit's fonts has (an emoji typed into a handout, a name in another script) prints blank,
+// rather than failing the whole kit. The fonts cover everything the game itself writes (see EscapeKitTests).
+QuestPDF.Settings.ThrowOnMissingTextGlyphs = false;
 
 var app = builder.Build();
 
@@ -335,6 +338,7 @@ app.MapAiEndpoints();
 app.MapGenerationEndpoints();
 app.MapMediaApi();
 app.MapKitEndpoints();
+app.MapEscapeKitEndpoints();
 app.MapHub<PartyHub>("/hubs/party");
 
 // Any other URL (/join/ABC123, /stage/ABC123…) is a page in the React app.

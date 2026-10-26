@@ -42,7 +42,7 @@ All of them play with 3–8 guests in about two hours, and **each comes in three
 - hear a personalised verdict at the reveal
 - hear real voices for the narrator and NPCs, and see generated portraits and scene art
 
-Hosts can also print a party kit (invitations with QR codes, name tags, character booklets, clue cards), guests can upload costume selfies, and adult parties can switch on toast prompts with themed cocktails and mocktails.
+Hosts can also print a party kit (invitations with QR codes, name tags, character booklets, clue cards) or an escape room's handouts to seal in envelopes, guests can upload costume selfies, and adult parties can switch on toast prompts with themed cocktails and mocktails.
 
 See [docs/ai-setup.md](docs/ai-setup.md).
 

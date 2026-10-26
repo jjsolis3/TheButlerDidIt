@@ -492,7 +492,12 @@
       "id": "apple-barrel",
       "title": "The Riddle Barrel",
       "kind": "text",
-      "prompt": "One barrel has a word lock, and the cook has carved a riddle into the lid: 'I have lots of eyes but I can't see a thing. What am I?'",
+      "prompt": "One barrel has a word lock, and the cook has carved a riddle into the lid. The lock wants the answer.",
+      "handout": {
+        "title": "The cook's riddle",
+        "text": "Carved into the lid of the barrel:\n\n'I have lots of eyes but I can't see a thing. What am I?'",
+        "picture": "The round wooden lid of an apple barrel, with a riddle carved into it in wobbly letters"
+      },
       "answers": [
         "potato",
         "a potato",
@@ -509,7 +514,6 @@
       "variants": [
         {},
         {
-          "prompt": "One barrel has a word lock, and the cook has carved a riddle into the lid: 'I have a head and a foot, but no body at all, and you climb into me when night starts to fall.'",
           "answers": [
             "bed",
             "a bed",
@@ -519,10 +523,10 @@
           "hints": [
             "Where do pirates sleep?",
             "You sleep in it every night."
-          ]
+          ],
+          "handoutText": "Carved into the lid of the barrel:\n\n'I have a head and a foot, but no body at all, and you climb into me when night starts to fall.'"
         },
         {
-          "prompt": "One barrel has a word lock, and the cook has carved a riddle into the lid: 'I'm full of teeth but I never bite, I keep your hair looking just right.'",
           "answers": [
             "comb",
             "a comb",
@@ -532,7 +536,8 @@
           "hints": [
             "Think about what the captain uses before she puts her hat on.",
             "You pull it through your hair."
-          ]
+          ],
+          "handoutText": "Carved into the lid of the barrel:\n\n'I'm full of teeth but I never bite, I keep your hair looking just right.'"
         }
       ]
     },
@@ -672,7 +677,12 @@
       "title": "The Captain's Letters",
       "kind": "text",
       "revealedBy": "spot:letters-wall",
-      "prompt": "The captain signs her letters in secret symbols. The newest one ends with a word from a pirate's life: {cipher}. The letter box lock wants the word.",
+      "prompt": "The captain signs her letters in secret symbols. The newest one ends with a word from a pirate's life. The letter box lock wants the word.",
+      "handout": {
+        "title": "The captain's newest letter",
+        "text": "My dear crew,\n\nThe sea is calm and the biscuits are stale. Keep the decks tidy, feed the parrot, and DON'T touch my treasure.\n\nAnd remember, as every pirate knows:\n\n{cipher}\n\nYours,\nCaptain Salty Sal",
+        "picture": "A folded letter on old paper, sealed with red wax stamped with a little anchor"
+      },
       "generator": {
         "type": "cipher",
         "cipher": "symbols",
@@ -831,7 +841,12 @@
       "title": "The Message in a Bottle",
       "kind": "text",
       "revealedBy": "puzzle:knots-log",
-      "prompt": "The message in the bottle is in the captain's back-to-front alphabet: {cipher}",
+      "prompt": "The message in the bottle is in the captain's back-to-front alphabet. What does it say?",
+      "handout": {
+        "title": "The message in the bottle",
+        "text": "Smudged by the sea, in the captain's back-to-front alphabet:\n\n{cipher}",
+        "picture": "A green glass bottle with a rolled-up note inside, tangled in seaweed"
+      },
       "generator": {
         "type": "cipher",
         "cipher": "mirror",

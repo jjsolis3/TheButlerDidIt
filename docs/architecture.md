@@ -345,7 +345,9 @@ Piper and Stable Diffusion are logged as free, like Ollama. "Test connection" on
 - **Phones learn it** from `PartyInfo.SelfiesAllowed` (read again after each reconnect) and the `selfies` hub message, and show the selfie card only while it's on.
 - **A Family party's recap has no selfies** (`RecapEndpoints`, both games): a recap link can travel far beyond the party.
 
-**The printable kit** (`/api/parties/{code}/kit/*.pdf`, host only) is drawn with QuestPDF: invitations with a QR code (QRCoder), name tags, character booklets (with secrets) and clue cards with a sealed solution.
+**The printable kit** (`/api/parties/{code}/kit/*.pdf`, host only) is drawn with QuestPDF: invitations with a QR code (QRCoder), name tags, character booklets (with secrets) and clue cards with a sealed solution. Escape rooms have their own kit of handouts (`EscapeKit`, below).
+- **Fonts:** QuestPDF (since 2026.9) uses only fonts registered with it, never the system's, so the output doesn't depend on the server. It finds font files in the app's folder: DejaVu Sans ships in `src/ButlerDidIt.Api/Fonts` (copied to the output) for the cipher symbols, which Lato lacks. Noto Color Emoji, too big for the repository, is registered from the system when it's installed (the Docker image installs it).
+- **Missing glyphs print blank** (`Settings.ThrowOnMissingTextGlyphs = false`): one emoji typed into a handout must not fail the whole kit. `EscapeKitTests` reads the bundled font's character map to prove every cipher symbol is in it.
 
 **Toast prompts** are a `toast` cue type. `ViewProjector` drops them unless the host switched on drinking prompts, which is always off for Family parties. Every toast carries a non-alcoholic alternative.
 
@@ -467,6 +469,11 @@ A party has a `GameKind`: `Mystery` or `EscapeRoom` (#67). Everything around the
   - `EscapeService` runs escape commands (and refuses other kinds of party);
   - the hub's escape actions are in `PartyHub.Escape.cs`;
   - rooms are listed at `/api/escape-rooms`, and a party is created with `POST /api/parties/escape`.
+- **Handouts and the escape kit** (#153): a puzzle's `handout` (title, text, picture description) is built with the puzzle, so its text takes the variant's `handoutText` and the generators' placeholders, and `{cipher}` can live there instead of the prompt.
+  - **The projector** sends a handout only with its puzzle, so only once it's in sight. With `EscapeState.PrintedHandouts` it sends just the title and envelope number (`EscapeHandoutView`), since the paper has the rest.
+  - **Envelopes** are numbered by `Handouts.Envelopes` from the built and cut room, so the PDF and the screens always agree. `OpenEnvelopes` logs "📩 Open envelope n" as each comes into sight.
+  - **Printing** is set when the party is created (`CreateEscapePartyRequest.PrintHandouts`, ignored on video calls), or in the lobby with the hub's `EscapeHandouts`. During play it can only go back to the screens (`SetPrintedHandouts`).
+  - **The kit** (`Kit/EscapeKit.cs`, host only) draws the party's own handouts with their pictures (`EscapeArt.Handout`, painted by `EscapeMediaPlan` or uploaded as a room media slot) and envelope labels. Neither the shelf nor any public view counts handouts, since that would tell players how many puzzles are still hidden: `/api/parties/{code}/escape-kit` tells the host.
 - **Front end:** `src/web/src/escape/` holds the shelf, the TV (`EscapeStage`) and the phone (`EscapePhone`). The game routes pick them by `PartyInfo.kind`. The shelf (`RoomShelf`, `useRoomShelf`) is shared by the landing page and the host page:
   - Each card shows the room's cover picture once the media pipeline has painted one (`EscapeRoomSummary.CoverUrl`, read in one query for the whole shelf). Until then it shows a backdrop and an icon for the room's mood, keyed by its soundscape (`moods.ts`, shared with `SceneView`), so a room the AI wrote gets one too.
   - Covers are safe to show anyone: they're drawn only from text the TV shows before the game starts.
