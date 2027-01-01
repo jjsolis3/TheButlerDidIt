@@ -165,6 +165,17 @@ public sealed record LaughAt(DateTimeOffset Now, Guid SeatId, int Round, int Cou
 /// <summary>The host takes an answer off every screen, or puts it back.</summary>
 public sealed record HideWit(DateTimeOffset Now, int Round, int Course, int Answer, bool Hidden) : ParlorCommand(Now);
 
+// ---- A Pinch of Truth. Everything says which question it's about.
+
+/// <summary>A player makes up an answer. Nothing in it: nothing came to mind.</summary>
+public sealed record MakeUp(DateTimeOffset Now, Guid SeatId, int Round, int Question, string? Text) : ParlorCommand(Now);
+
+/// <summary>A player picks the answer they believe.</summary>
+public sealed record Believe(DateTimeOffset Now, Guid SeatId, int Round, int Question, int Option) : ParlorCommand(Now);
+
+/// <summary>The host takes an answer off every screen, or puts it back.</summary>
+public sealed record HideFib(DateTimeOffset Now, int Round, int Question, int Option, bool Hidden) : ParlorCommand(Now);
+
 // ---- Nobody Leaves This House. Everything says which night it's about, or the day after it.
 
 /// <summary>A player taps a name at night. What it does depends on their part.</summary>

@@ -58,8 +58,12 @@ public static class ParlorGames
         "A storm, a locked house, and one of you keeps taking the silver and locking people in the cellar. Everyone taps a name in the dark. By day you talk, and vote. Catch the culprit before the storm is over.",
         MinPlayers: 4, MaxPlayers: MaxPlayers);
 
+    public static readonly ParlorGame PinchOfTruth = new("a-pinch-of-truth", "A Pinch of Truth", "🧂",
+        "A question with a true answer that nobody would believe. Everyone makes up another, and then you look for the true one. Two for finding it, and one for everybody who falls for yours.",
+        MinPlayers: 3, MaxPlayers: MaxPlayers);
+
     /// <summary>In the order the picker shows them.</summary>
-    public static readonly IReadOnlyList<ParlorGame> All = [DoodleRelay, FlockTogether, BlendIn, SlipUp, MindTheButler, RingForService, BestServedWitty, NobodyLeaves, Blackjack, Poker];
+    public static readonly IReadOnlyList<ParlorGame> All = [DoodleRelay, FlockTogether, BlendIn, SlipUp, MindTheButler, RingForService, BestServedWitty, NobodyLeaves, PinchOfTruth, Blackjack, Poker];
 
     public static ParlorGame? Find(string id) => All.FirstOrDefault(g => g.Id == id);
 }

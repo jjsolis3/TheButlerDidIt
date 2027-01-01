@@ -11,7 +11,7 @@ public interface IParlorDeck
 }
 
 /// <summary>Every game's prompts, written by us in content/parlor: one file per game.</summary>
-public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogether, TopicDeck BlendIn, SlipDeck SlipUp, WordDeck MindTheButler, TriviaDeck RingForService, WitDeck BestServedWitty, HouseDeck NobodyLeaves)
+public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogether, TopicDeck BlendIn, SlipDeck SlipUp, WordDeck MindTheButler, TriviaDeck RingForService, WitDeck BestServedWitty, HouseDeck NobodyLeaves, TruthDeck PinchOfTruth)
 {
     /// <summary>The longest text a card can be remembered by: what a host's parties have seen is kept in the database.</summary>
     public const int MaxCard = 160;
@@ -20,18 +20,18 @@ public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogethe
     {
         T Deck<T>(ParlorGame game) => GameJson.Deserialize<T>(File.ReadAllText(Path.Combine(root, $"{game.Id}.json")));
         return new(Deck<PromptDeck>(ParlorGames.DoodleRelay), Deck<PromptDeck>(ParlorGames.FlockTogether), Deck<TopicDeck>(ParlorGames.BlendIn), Deck<SlipDeck>(ParlorGames.SlipUp), Deck<WordDeck>(ParlorGames.MindTheButler),
-            Deck<TriviaDeck>(ParlorGames.RingForService), Deck<WitDeck>(ParlorGames.BestServedWitty), Deck<HouseDeck>(ParlorGames.NobodyLeaves));
+            Deck<TriviaDeck>(ParlorGames.RingForService), Deck<WitDeck>(ParlorGames.BestServedWitty), Deck<HouseDeck>(ParlorGames.NobodyLeaves), Deck<TruthDeck>(ParlorGames.PinchOfTruth));
     }
 
     public IEnumerable<(ParlorGame Game, IParlorDeck Deck)> All =>
         [(ParlorGames.DoodleRelay, DoodleRelay), (ParlorGames.FlockTogether, FlockTogether), (ParlorGames.BlendIn, BlendIn), (ParlorGames.SlipUp, SlipUp), (ParlorGames.MindTheButler, MindTheButler),
-            (ParlorGames.RingForService, RingForService), (ParlorGames.BestServedWitty, BestServedWitty), (ParlorGames.NobodyLeaves, NobodyLeaves)];
+            (ParlorGames.RingForService, RingForService), (ParlorGames.BestServedWitty, BestServedWitty), (ParlorGames.NobodyLeaves, NobodyLeaves), (ParlorGames.PinchOfTruth, PinchOfTruth)];
 
     /// <summary>Every card, board and rule a party of this kind can be dealt, by the text that remembers it's been seen.</summary>
     public IEnumerable<string> CardsFor(ContentRating rating) =>
         [.. DoodleRelay.For(rating), .. FlockTogether.For(rating), .. BlendIn.For(rating).Select(b => b.Topic), .. SlipUp.For(rating), .. SlipUp.Rules, .. MindTheButler.For(rating),
             .. RingForService.For(rating).Select(q => q.Question), .. BestServedWitty.For(rating),
-            .. NobodyLeaves.Houses.Select(h => h.Name), .. NobodyLeaves.For(rating)];
+            .. NobodyLeaves.Houses.Select(h => h.Name), .. NobodyLeaves.For(rating), .. PinchOfTruth.For(rating).Select(c => c.Question)];
 
     /// <summary>Every problem with every deck. The app refuses to start with any, like a broken mystery or room.</summary>
     public List<string> Problems() => All.SelectMany(d => d.Deck.Problems().Select(p => $"{d.Game.Id}: {p}")).ToList();
@@ -220,7 +220,7 @@ public sealed record TriviaDeck : IParlorDeck
 
 /// <param name="Wrong">Three that somebody might believe.</param>
 /// <param name="Note">A line to go with the answer: why, or what else is true. Can be left out.</param>
-public sealed record TriviaCard(string Question, string Answer, IReadOnlyList<string> Wrong, string? Note = null)
+public record TriviaCard(string Question, string Answer, IReadOnlyList<string> Wrong, string? Note = null)
 {
     public const int WrongAnswers = 3;
 
@@ -233,13 +233,50 @@ public sealed record TriviaCard(string Question, string Answer, IReadOnlyList<st
 
     internal IEnumerable<string> Texts => [Question, Answer, .. Wrong, Note ?? ""];
 
-    public IEnumerable<string> Problems()
+    public virtual IEnumerable<string> Problems()
     {
         foreach (var p in DeckChecks.Lengths([Question], MaxQuestion).Concat(DeckChecks.Lengths([Answer, .. Wrong], MaxAnswer))) yield return p;
         if (Note is not null) foreach (var p in DeckChecks.Lengths([Note], MaxNote)) yield return p;
         if (Wrong.Count != WrongAnswers) yield return $"“{Question}” needs {WrongAnswers} wrong answers, and has {Wrong.Count}";
         foreach (var p in DeckChecks.SameWords($"“{Question}”", [Answer, .. Wrong])) yield return p;
     }
+}
+
+/// <summary>A Pinch of Truth's questions: their answers are true, and hard to believe.</summary>
+public sealed record TruthDeck : IParlorDeck
+{
+    public IReadOnlyList<TruthCard> Family { get; init; } = [];
+
+    /// <summary>Extra ones for grown-ups.</summary>
+    public IReadOnlyList<TruthCard> Mature { get; init; } = [];
+
+    /// <summary>A dozen rounds. Like trivia, a question only works once.</summary>
+    public const int MinQuestions = 60;
+
+    public int Count => Family.Count + Mature.Count;
+
+    public IReadOnlyList<TruthCard> For(ContentRating rating) => rating == ContentRating.Family ? Family : [.. Family, .. Mature];
+
+    public IEnumerable<string> Problems()
+    {
+        var all = For(ContentRating.Mature);
+        return
+        [
+            .. Family.Count < MinQuestions ? [$"the family deck needs at least {MinQuestions} questions, and has {Family.Count}"] : Array.Empty<string>(),
+            .. DeckChecks.Twice("the deck", all.Select(c => c.Question)), .. all.SelectMany(c => c.Problems()),
+            .. all.Where(c => string.IsNullOrWhiteSpace(c.Source)).Select(c => $"“{c.Question}” needs a source: is it true?"),
+            .. DeckChecks.ForFamilies(Family.SelectMany(c => c.Texts)),
+        ];
+    }
+}
+
+/// <param name="Also">Other ways to say the answer. Somebody who writes one of these knows it.</param>
+/// <param name="Source">Where it can be looked up. For whoever keeps the deck: no screen shows it.</param>
+public sealed record TruthCard(string Question, string Answer, IReadOnlyList<string> Wrong, string? Note = null, IReadOnlyList<string>? Also = null, string? Source = null)
+    : TriviaCard(Question, Answer, Wrong, Note)
+{
+    public override IEnumerable<string> Problems() =>
+        [.. base.Problems(), .. Wrong.Where(w => (Also ?? []).Any(a => LooseText.SameThing(a, w))).Select(w => $"“{w}” is both true and false in “{Question}”")];
 }
 
 /// <summary>Nobody Leaves This House: the houses, what goes missing in them, and how the TV tells the morning's news.</summary>

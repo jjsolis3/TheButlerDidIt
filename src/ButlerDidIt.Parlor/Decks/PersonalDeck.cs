@@ -39,6 +39,9 @@ public sealed record PersonalDeck
     /// <summary>Things that go missing in Nobody Leaves This House.</summary>
     public IReadOnlyList<string> NobodyLeaves { get; init; } = [];
 
+    /// <summary>Questions for A Pinch of Truth: what's true, and what the house makes up about it.</summary>
+    public IReadOnlyList<TriviaCard> PinchOfTruth { get; init; } = [];
+
     public const int MaxTitle = 60;
 
     /// <summary>The most of anything in one deck. The whole deck travels with its party, so it can't grow without end.</summary>
@@ -46,7 +49,7 @@ public sealed record PersonalDeck
     public const int MaxBoards = 30;
     public const int MaxQuestions = 100;
 
-    public int Count => DoodleRelay.Count + FlockTogether.Count + BlendIn.Count + SlipUp.Count + MindTheButler.Count + RingForService.Count + BestServedWitty.Count + NobodyLeaves.Count;
+    public int Count => DoodleRelay.Count + FlockTogether.Count + BlendIn.Count + SlipUp.Count + MindTheButler.Count + RingForService.Count + BestServedWitty.Count + NobodyLeaves.Count + PinchOfTruth.Count;
 
     /// <summary>
     /// What's wrong with it, in words its host can act on. There's no check for Family words here: the host knows their
@@ -66,9 +69,14 @@ public sealed record PersonalDeck
         foreach (var p in Problems(ParlorGames.NobodyLeaves, NobodyLeaves, HouseDeck.MaxLoot)) yield return p;
         if (BlendIn.Count > MaxBoards) yield return $"{ParlorGames.BlendIn.Title}: at most {MaxBoards} boards";
         foreach (var p in DeckChecks.Twice(ParlorGames.BlendIn.Title, BlendIn.Select(b => b.Topic)).Concat(BlendIn.SelectMany(b => b.Problems()))) yield return p;
-        if (RingForService.Count > MaxQuestions) yield return $"{ParlorGames.RingForService.Title}: at most {MaxQuestions} questions";
-        foreach (var p in DeckChecks.Twice(ParlorGames.RingForService.Title, RingForService.Select(q => q.Question)).Concat(RingForService.SelectMany(q => q.Problems()))) yield return p;
+        foreach (var p in Problems(ParlorGames.RingForService, RingForService).Concat(Problems(ParlorGames.PinchOfTruth, PinchOfTruth))) yield return p;
     }
+
+    private static IEnumerable<string> Problems(ParlorGame game, IReadOnlyList<TriviaCard> cards) =>
+    [
+        .. cards.Count > MaxQuestions ? [$"{game.Title}: at most {MaxQuestions} questions"] : Array.Empty<string>(),
+        .. DeckChecks.Twice(game.Title, cards.Select(q => q.Question)), .. cards.SelectMany(q => q.Problems()),
+    ];
 
     private static IEnumerable<string> Problems(ParlorGame game, IReadOnlyList<string> cards, int max) =>
     [
@@ -106,15 +114,19 @@ public sealed record PersonalDeck
             if (words.Count >= TopicDeck.WordsPerTopic) boards.Add(new(topic, words.Take(TopicDeck.WordsPerTopic).ToList()));
         }
 
-        var questions = new List<TriviaCard>();
-        foreach (var card in RingForService ?? [])
+        List<TriviaCard> Questions(IEnumerable<TriviaCard?>? cards)
         {
-            var (question, answer, note) = (Clean(card?.Question), Clean(card?.Answer), Clean(card?.Note));
-            var wrong = new List<string>();
-            foreach (var w in (card?.Wrong ?? []).Select(Clean))
-                if (w.Length is > 0 and <= TriviaCard.MaxAnswer && !LooseText.SameThing(w, answer) && !wrong.Any(x => LooseText.SameThing(x, w))) wrong.Add(w);
-            var tidy = new TriviaCard(question, answer, wrong.Take(TriviaCard.WrongAnswers).ToList(), note.Length is > 0 and <= TriviaCard.MaxNote ? note : null);
-            if (questions.Count < MaxQuestions && !tidy.Problems().Any() && tidy.Texts.All(Suits) && !questions.Any(q => LooseText.Normalize(q.Question) == LooseText.Normalize(question))) questions.Add(tidy);
+            var kept = new List<TriviaCard>();
+            foreach (var card in cards ?? [])
+            {
+                var (question, answer, note) = (Clean(card?.Question), Clean(card?.Answer), Clean(card?.Note));
+                var wrong = new List<string>();
+                foreach (var w in (card?.Wrong ?? []).Select(Clean))
+                    if (w.Length is > 0 and <= TriviaCard.MaxAnswer && !LooseText.SameThing(w, answer) && !wrong.Any(x => LooseText.SameThing(x, w))) wrong.Add(w);
+                var tidy = new TriviaCard(question, answer, wrong.Take(TriviaCard.WrongAnswers).ToList(), note.Length is > 0 and <= TriviaCard.MaxNote ? note : null);
+                if (kept.Count < MaxQuestions && !tidy.Problems().Any() && tidy.Texts.All(Suits) && !kept.Any(q => LooseText.Normalize(q.Question) == LooseText.Normalize(question))) kept.Add(tidy);
+            }
+            return kept;
         }
 
         var title = Clean(Title);
@@ -123,7 +135,7 @@ public sealed record PersonalDeck
             Title = title.Length > MaxTitle ? title[..MaxTitle].TrimEnd() : title,
             DoodleRelay = Cards(DoodleRelay, PromptDeck.MaxLength), FlockTogether = Cards(FlockTogether, PromptDeck.MaxLength),
             BlendIn = boards, SlipUp = Cards(SlipUp, SlipDeck.MaxPhrase), MindTheButler = Cards(MindTheButler, WordDeck.MaxLength, LooseText.SameThing),
-            RingForService = questions, BestServedWitty = Cards(BestServedWitty, WitDeck.MaxLength), NobodyLeaves = Cards(NobodyLeaves, HouseDeck.MaxLoot),
+            RingForService = Questions(RingForService), PinchOfTruth = Questions(PinchOfTruth), BestServedWitty = Cards(BestServedWitty, WitDeck.MaxLength), NobodyLeaves = Cards(NobodyLeaves, HouseDeck.MaxLoot),
         };
 
         bool Suits(string text) => Rating != ContentRating.Family || !DeckChecks.ForFamilies([text]).Any();
@@ -144,12 +156,14 @@ public sealed record PersonalDeck
     public PersonalDeck Trimmed()
     {
         static List<string> Lines(IEnumerable<string?>? lines) => (lines ?? []).Select(x => x?.Trim() ?? "").Where(x => x.Length > 0).ToList();
+        static List<TriviaCard> Questions(IEnumerable<TriviaCard?>? cards) => (cards ?? [])
+            .Select(q => new TriviaCard(q?.Question?.Trim() ?? "", q?.Answer?.Trim() ?? "", Lines(q?.Wrong), q?.Note?.Trim() is { Length: > 0 } note ? note : null))
+            .Where(q => q.Texts.Any(x => x.Length > 0)).ToList();
         return this with
         {
             Title = Title?.Trim() ?? "", DoodleRelay = Lines(DoodleRelay), FlockTogether = Lines(FlockTogether), SlipUp = Lines(SlipUp), MindTheButler = Lines(MindTheButler), BestServedWitty = Lines(BestServedWitty), NobodyLeaves = Lines(NobodyLeaves),
             BlendIn = (BlendIn ?? []).Select(b => new WordGrid(b?.Topic?.Trim() ?? "", Lines(b?.Words))).Where(b => b.Topic.Length > 0 || b.Words.Count > 0).ToList(),
-            RingForService = (RingForService ?? []).Select(q => new TriviaCard(q?.Question?.Trim() ?? "", q?.Answer?.Trim() ?? "", Lines(q?.Wrong), q?.Note?.Trim() is { Length: > 0 } note ? note : null))
-                .Where(q => q.Texts.Any(x => x.Length > 0)).ToList(),
+            RingForService = Questions(RingForService), PinchOfTruth = Questions(PinchOfTruth),
         };
     }
 }

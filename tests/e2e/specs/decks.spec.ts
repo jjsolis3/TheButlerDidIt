@@ -44,14 +44,15 @@ test('parlor decks: one written about the evening is dealt, and one by hand take
   await tv.getByRole('button', { name: 'Remove this board' }).click()
 
   // Trivia needs its three wrong answers (#176).
-  await tv.getByRole('button', { name: '+ Add a question' }).click()
+  const trivia = tv.getByRole('group', { name: 'Ring for Service' })
+  await trivia.getByRole('button', { name: '+ Add a question' }).click()
   await tv.getByLabel('Question', { exact: true }).fill('Where did Grandma learn to drive?')
   await tv.getByLabel('The right answer').fill('In a tractor')
   await tv.getByLabel(/Wrong answers: 0 of 3/).fill('In a taxi\nIn a car park')
   await tv.getByRole('button', { name: 'Save' }).click()
   await expect(tv.getByRole('alert')).toContainText('needs 3 wrong answers')
   await tv.getByLabel(/Wrong answers: 2 of 3/).fill('In a taxi\nIn a car park\nShe never did')
-  await tv.getByTestId('trivia').scrollIntoViewIfNeeded()
+  await trivia.scrollIntoViewIfNeeded()
   await tv.screenshot({ path: `${SHOTS}/99-decks-trivia-phone.png` })
   await tv.getByRole('button', { name: 'Save' }).click()
   await tv.waitForURL('**/parlor/decks')

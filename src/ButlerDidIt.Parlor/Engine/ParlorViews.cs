@@ -26,6 +26,7 @@ public sealed record ParlorStageView(
     RingView? Ring,
     WitView? Wit,
     HouseView? House,
+    PinchView? Pinch,
     /// <summary>The standings of the host's season, tonight included. Only between rounds and at the end; null without a season.</summary>
     SeasonView? Season,
     /// <summary>There's something for the recap to tell.</summary>
@@ -108,7 +109,9 @@ public sealed record ParlorPlayerScreen(int Version, ParlorStageView Stage, Guid
     /// <summary>Best Served Witty: what this player still has to write, and their vote; null when they aren't in the round.</summary>
     WitPartView? Wit,
     /// <summary>Nobody Leaves This House: who this player is, and what they can do now; null when they aren't in the round.</summary>
-    HousePartView? House);
+    HousePartView? House,
+    /// <summary>A Pinch of Truth: what this player made up, and what they believe; null when they aren't in the round.</summary>
+    PinchPartView? Pinch);
 
 /// <summary>The one page a player works from: nothing else about the pad, not even whose it is.</summary>
 /// <param name="Phrase">The words to draw.</param>
@@ -343,6 +346,30 @@ public sealed record WitSeatView(Guid SeatId, string Name, bool Done, int Laughs
 public sealed record WitPartView(int Round, IReadOnlyList<WitPromptView> ToWrite, int Prompts, int? Mine, bool CanVote, int? Vote, bool CanGoOn);
 
 public sealed record WitPromptView(int Course, string Prompt);
+
+/// <summary>A round of A Pinch of Truth on the TV.</summary>
+/// <param name="Number">Which question it is, from 0: sent back with every tap.</param>
+/// <param name="Options">Once everyone has written: what there is to pick from.</param>
+/// <param name="Note">Once it's told: one more true thing about it.</param>
+/// <param name="CutShort">It stopped early, because there weren't two people left.</param>
+public sealed record PinchView(PinchStage Stage, int Number, int Count, DateTimeOffset? Deadline, string? Question, IReadOnlyList<PinchOptionView> Options, string? Note,
+    IReadOnlyList<PinchSeatView> Seats, bool CutShort);
+
+/// <param name="Text">Null while the host has it hidden.</param>
+/// <param name="True">Only once it's told.</param>
+/// <param name="By">Once it's told: who made it up. Empty for the truth, and for the house's own.</param>
+/// <param name="Believers">Once it's told: who picked it.</param>
+public sealed record PinchOptionView(int Number, string? Text, bool Hidden, bool? True, IReadOnlyList<string> By, IReadOnlyList<string> Believers);
+
+/// <param name="Done">They've written, or picked.</param>
+/// <param name="Pinches">What they've collected so far.</param>
+/// <param name="Points">Once the round is over: what it gave them.</param>
+public sealed record PinchSeatView(Guid SeatId, string Name, bool Done, int Pinches, int? Points);
+
+/// <param name="Wrote">What they made up for this question.</param>
+/// <param name="Mine">Which of the options is theirs, and so can't be picked.</param>
+/// <param name="CanGoOn">Anyone can go on once it's told, since there's no clock to do it.</param>
+public sealed record PinchPartView(int Round, bool CanWrite, string? Wrote, int? Mine, bool CanPick, int? Pick, bool CanGoOn);
 
 /// <summary>A game of Nobody Leaves This House on the TV: only what everybody in the room may know.</summary>
 /// <param name="Night">Which night it is, or the day after it, from 1: sent back with every tap.</param>

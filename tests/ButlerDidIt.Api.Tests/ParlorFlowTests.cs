@@ -316,6 +316,57 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_round_of_a_pinch_of_truth_hides_the_truth_among_what_the_guests_make_up()
+    {
+        var (_, cookie, party) = await EveningAsync();
+        await using var tv = await app.ConnectAsync(cookie: cookie);
+        var phones = new List<HubConnection>();
+        try
+        {
+            foreach (var name in new[] { "Ada", "Ben", "Cleo" }) phones.Add(await app.ConnectAsync((await JoinAsync(party.Code, name)).Token));
+            await tv.InvokeAsync("ParlorStart", party.Code, ParlorGames.PinchOfTruth.Id, Pace.NoClock);
+            async Task<PinchView> View() => (await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code)).Pinch!;
+            async Task<PinchPartView> Part(HubConnection phone) => (await phone.InvokeAsync<ParlorPlayerScreen>("JoinSeat")).Pinch!;
+
+            for (var question = 0; question < PinchOfTruth.Questions; question++)
+            {
+                await phones[0].InvokeAsync("PinchWrite", 1, question, "a borrowed tuba.");
+                await phones[1].InvokeAsync("PinchWrite", 1, question, "Nine angry geese");
+                await phones[2].InvokeAsync("PinchWrite", 1, question, null);
+                var view = await View();
+                Assert.Equal((PinchStage.Picking, question, 4), (view.Stage, view.Number, view.Options.Count));
+                Assert.All(view.Options, o => Assert.Equal((null, 0, 0), (o.True, o.By.Count, o.Believers.Count)));
+                var (tuba, geese) = (view.Options.Single(o => o.Text == "A borrowed tuba").Number, view.Options.Single(o => o.Text == "Nine angry geese").Number);
+                Assert.Equal(tuba, (await Part(phones[0])).Mine);
+                Assert.Contains("yourself", (await Assert.ThrowsAsync<HubException>(() => phones[0].InvokeAsync("PinchPick", 1, question, tuba))).Message);
+
+                if (question == 0)
+                {
+                    await tv.InvokeAsync("PinchHide", party.Code, 1, 0, geese, true);
+                    Assert.Null((await View()).Options[geese].Text);
+                    await tv.InvokeAsync("PinchHide", party.Code, 1, 0, geese, false);
+                }
+                await phones[0].InvokeAsync("PinchPick", 1, question, geese);
+                await phones[1].InvokeAsync("PinchPick", 1, question, tuba);
+                await phones[2].InvokeAsync("PinchPick", 1, question, tuba);
+                view = await View();
+                Assert.Equal((PinchStage.Told, 1), (view.Stage, view.Options.Count(o => o.True == true)));
+                Assert.Equal(["Ben", "Cleo"], view.Options[tuba].Believers);
+                Assert.Equal(["Ada"], view.Options[tuba].By);
+                await phones[2].InvokeAsync("ParlorNext", 1, question);
+            }
+            var over = await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code);
+            Assert.Equal((PinchStage.Scores, true), (over.Pinch!.Stage, over.BetweenRounds));
+            Assert.Equal([10, 5, 0], over.Pinch.Seats.Select(s => s.Pinches));
+            Assert.Equal([3, 2, 0], over.Players.Select(p => p.Score));
+        }
+        finally
+        {
+            foreach (var phone in phones) await phone.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task A_round_of_best_served_witty_is_written_in_secret_and_voted_on_without_names()
     {
         var (_, cookie, party) = await EveningAsync();
@@ -629,7 +680,7 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
             ("FlockMerge", [party.Code, 0, 1, 2]), ("FlockSplit", [party.Code, 0, 1]), ("FlockCount", [party.Code, 0]), ("FlockNext", [party.Code, 0]),
             ("FlockHide", [party.Code, 0, 1, true]),
             ("BlendHide", [party.Code, 1, 0, true]), ("SlipHostBegin", [party.Code, 1, 0]), ("SlipHostSettle", [party.Code, 1, 0, 1, true]),
-            ("ButlerHostPassPlan", [party.Code, 1, Guid.NewGuid()]), ("ButlerHide", [party.Code, 1, 0, true]), ("ParlorHostNext", [party.Code, 1, 0]), ("WitHide", [party.Code, 1, 0, 0, true]),
+            ("ButlerHostPassPlan", [party.Code, 1, Guid.NewGuid()]), ("ButlerHide", [party.Code, 1, 0, true]), ("ParlorHostNext", [party.Code, 1, 0]), ("WitHide", [party.Code, 1, 0, 0, true]), ("PinchHide", [party.Code, 1, 0, 0, true]),
             ("HostNextHand", [party.Code, 1, 1]), ("HostLastHand", [party.Code, 1]), ("ParlorStartCards", [party.Code, ParlorGames.Poker.Id, Pace.Normal, 10, 6, true]),
         })
             Assert.Contains("Only the host", (await Assert.ThrowsAsync<HubException>(() => phone.InvokeCoreAsync(method, typeof(object), args))).Message);

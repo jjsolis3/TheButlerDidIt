@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Atmosphere } from '../lib/sound'
 import { narrator } from '../lib/speech'
-import type { ParlorStageView, WitView } from '../lib/types'
+import type { ParlorStageView, PinchView } from '../lib/types'
 import { houseAloud } from './houseText'
 
 /**
  * The games' sounds on the TV: Slip-Up's buzzer and gong (#159), Ring for Service's bell, chime and questions read out loud
- * (#176), the answers in Best Served Witty (#177), and the news in Nobody Leaves This House (#178). It belongs to the page,
- * not to the round: browsers keep a page silent until someone has clicked it, and the click that starts the round comes
+ * (#176), the answers in Best Served Witty (#177) and A Pinch of Truth (#179), and the news in Nobody Leaves This House
+ * (#178). It belongs to the page, not to the round: browsers keep a page silent until someone has clicked it, and the click that starts the round comes
  * before the round does. `quiet` is the butler's mute button: no reading, but the bell stays.
  */
 export function useGameSounds(stage: ParlorStageView | null, quiet: boolean) {
@@ -51,10 +51,16 @@ export function useGameSounds(stage: ParlorStageView | null, quiet: boolean) {
     else if (hour?.startsWith('day')) sound.sting('bell')
   }, [sound, hour])
 
+  const pinch = stage?.pinch ?? null
+  const told = pinch?.stage === 'told'
+  useEffect(() => {
+    if (told) sound.sting('unlock')
+  }, [sound, told])
+
   // A question is read as its words go up, and stops in the middle of one when somebody rings. Two funny answers are read
   // in the same voice, one after the other. This is the browser talking: nothing a guest wrote goes anywhere.
   const wit = stage?.wit?.stage === 'voting' ? stage.wit : null
-  const question = ring?.askedAt ? ring.question : wit ? spoken(wit) : house ? houseAloud(house, stage?.aiHost != null) : null
+  const question = ring?.askedAt ? ring.question : wit ? spoken(wit.prompt, ...wit.answers.map((a) => a.text)) : house ? houseAloud(house, stage?.aiHost != null) : pinch ? pinchAloud(pinch, stage?.aiHost != null) : null
   // A ref, because the voice comes as a new object with every update, and only a new question is a reason to speak.
   const voice = useRef(stage?.aiHost?.voice)
   useEffect(() => {
@@ -67,5 +73,11 @@ export function useGameSounds(stage: ParlorStageView | null, quiet: boolean) {
   }, [question, quiet])
 }
 
-/** The prompt and its answers, each as a sentence of its own. A hidden one isn't read. */
-const spoken = ({ prompt, answers }: WitView) => [prompt, ...answers.map((a) => a.text)].flatMap((t) => (t ? [/[.!?…]$/.test(t) ? t : `${t}.`] : [])).join(' ')
+/** The question with all its answers, and then the true one. The first question is left to the butler's opening words, if there are any. */
+function pinchAloud({ stage, number, question, options, note }: PinchView, butler: boolean) {
+  if (stage === 'writing') return butler && number === 0 ? null : question
+  return stage === 'picking' ? spoken(question, ...options.map((o) => o.text)) : stage === 'told' ? spoken('The truth is', options.find((o) => o.true)?.text ?? null, note) : null
+}
+
+/** A prompt and its answers, each as a sentence of its own. A hidden one isn't read. */
+const spoken = (...lines: (string | null)[]) => lines.flatMap((t) => (t ? [/[.!?…]$/.test(t) ? t : `${t}.`] : [])).join(' ')

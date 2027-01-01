@@ -71,6 +71,7 @@ internal static class Diary
             RingRound r => About(r),
             WitRound r => About(r),
             HouseRound r => About(r),
+            PinchRound r => About(r),
             _ => ([], []),
         };
         // Called off: there's nothing to tell.
@@ -215,6 +216,23 @@ internal static class Diary
         if (r.Saved.Count > 0)
             moments.Add(new("🛏️", $"{NameOf(r, r.Parts.First(p => p.Value == HousePart.Housekeeper).Key)} kept {Names(r.Saved.Distinct().Select(x => NameOf(r, x)).ToList())} out of the cellar."));
         return (moments, []);
+    }
+
+    private static (List<Moment>, List<Keepsake>) About(PinchRound r)
+    {
+        var moments = new List<Moment>();
+        (int Most, string Who) Best(Dictionary<Guid, int> of)
+        {
+            var most = r.Seats.Select(x => of.GetValueOrDefault(x.SeatId)).DefaultIfEmpty().Max();
+            return (most, Names(r.Seats.Where(x => of.GetValueOrDefault(x.SeatId) == most).Select(x => x.Name).ToList()));
+        }
+        if (Best(r.Fooled) is { Most: > 0 } liar) moments.Add(new("🧂", $"{liar.Who} fooled somebody {(liar.Most == 1 ? "once" : $"{liar.Most} times")}."));
+        // (Once isn't a talent. It's one in four by chance.)
+        if (Best(r.Found) is { Most: > 1 } judge) moments.Add(new("🔍", $"{judge.Who} found the truth {judge.Most} times."));
+        return (moments, r.Fibs.Where(f => !f.Hidden && f.By.Any(x => r.Seats.Any(p => p.SeatId == x))).OrderByDescending(f => f.Fooled).Take(3).Select(f => new Keepsake
+        {
+            By = Names(f.By.Where(x => r.Seats.Any(p => p.SeatId == x)).Select(x => NameOf(r, x)).ToList()), Title = f.Question, Text = f.Text, Foot = $"Fooled {f.Fooled} of you",
+        }).ToList());
     }
 
     private static (List<Moment>, List<Keepsake>) MostChips(ParlorState s)

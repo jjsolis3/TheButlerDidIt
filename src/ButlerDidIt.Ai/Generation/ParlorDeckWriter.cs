@@ -43,6 +43,8 @@ public sealed class ParlorDeckWriter(AiGateway ai)
         new(ParlorGames.BestServedWitty, "bestServedWitty", 18, 8, "prompts for funny answers", d => d.BestServedWitty.Count),
         // One goes missing every night, so that's a few games.
         new(ParlorGames.NobodyLeaves, "nobodyLeaves", 15, 6, "things that go missing", d => d.NobodyLeaves.Count),
+        // Two rounds of five.
+        new(ParlorGames.PinchOfTruth, "pinchOfTruth", 10, 5, "questions with a hard to believe answer", d => d.PinchOfTruth.Count),
     ];
 
     public async Task<ParlorDeckResult> WriteAsync(ParlorDeckRequest request, AiCallContext context, IProgress<string>? progress, CancellationToken ct)
@@ -101,7 +103,7 @@ public sealed class ParlorDeckWriter(AiGateway ai)
         DoodleRelay = [.. deck.DoodleRelay, .. more.DoodleRelay ?? []], FlockTogether = [.. deck.FlockTogether, .. more.FlockTogether ?? []],
         BlendIn = [.. deck.BlendIn, .. more.BlendIn ?? []], SlipUp = [.. deck.SlipUp, .. more.SlipUp ?? []],
         MindTheButler = [.. deck.MindTheButler, .. more.MindTheButler ?? []], RingForService = [.. deck.RingForService, .. more.RingForService ?? []],
-        BestServedWitty = [.. deck.BestServedWitty, .. more.BestServedWitty ?? []], NobodyLeaves = [.. deck.NobodyLeaves, .. more.NobodyLeaves ?? []],
+        BestServedWitty = [.. deck.BestServedWitty, .. more.BestServedWitty ?? []], NobodyLeaves = [.. deck.NobodyLeaves, .. more.NobodyLeaves ?? []], PinchOfTruth = [.. deck.PinchOfTruth, .. more.PinchOfTruth ?? []],
     }).Tidied();
 
     private static string TitleFrom(string about)
@@ -143,7 +145,8 @@ public sealed class ParlorDeckWriter(AiGateway ai)
           "mindTheButler": ["a word for a door, at most {{{WordDeck.MaxLength}}} characters"],
           "ringForService": [{"question": "at most {{{TriviaCard.MaxQuestion}}} characters", "answer": "at most {{{TriviaCard.MaxAnswer}}} characters", "wrong": ["exactly {{{TriviaCard.WrongAnswers}}}, at most {{{TriviaCard.MaxAnswer}}} characters each"], "note": "one more true thing about it, at most {{{TriviaCard.MaxNote}}} characters"}],
           "bestServedWitty": ["a prompt for a funny answer, at most {{{WitDeck.MaxLength}}} characters"],
-          "nobodyLeaves": ["something that goes missing, at most {{{HouseDeck.MaxLoot}}} characters"]
+          "nobodyLeaves": ["something that goes missing, at most {{{HouseDeck.MaxLoot}}} characters"],
+          "pinchOfTruth": [the same fields as ringForService]
         }
 
         - doodleRelay: people draw these badly, and others guess. Something you can see, and two things that don't belong
@@ -166,5 +169,10 @@ public sealed class ParlorDeckWriter(AiGateway ai)
         - nobodyLeaves: a whodunit in a locked house, where something goes missing every night. Things a thief could really
           carry off and somebody would really miss, the sillier the better, as they'd be in a list: "the last clean towel",
           "Dad's car keys". Never money, medicine or anything that would worry somebody.
+        - pinchOfTruth: a question whose true answer nobody would believe. Everyone makes up another, and then looks for the true
+          one. Only two kinds: odd facts that are well known to be true, about the places, food, animals or hobbies of the
+          evening, and things the host wrote down about the people, in the host's own words. Never make up anything about them:
+          with nothing to go on, write only the first kind, and fewer if you aren't sure. The answer is a word or a few, and
+          the question doesn't give it away. The wrong answers are as odd as the true one, and not true.
         """;
 }

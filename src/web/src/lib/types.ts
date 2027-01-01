@@ -1570,9 +1570,11 @@ export interface PersonalDeck {
   bestServedWitty: string[]
   /** Things that go missing in Nobody Leaves This House */
   nobodyLeaves: string[]
+  /** Questions for A Pinch of Truth: what's true, and what the house makes up about it */
+  pinchOfTruth: TriviaCard[]
 }
 
-/** A question for Ring for Service, with its right answer and three wrong ones. */
+/** A question for Ring for Service or A Pinch of Truth, with its right answer and three wrong ones. */
 export interface TriviaCard {
   question: string
   answer: string
@@ -1638,6 +1640,7 @@ export interface ParlorStageView {
   ring: RingView | null
   wit: WitView | null
   house: HouseView | null
+  pinch: PinchView | null
   /** The standings of the host's season, tonight included (#167). Only between rounds and at the end; null without a season */
   season: SeasonView | null
   /** There's something for the recap to tell */
@@ -1818,6 +1821,8 @@ export interface ParlorPlayerScreen {
   wit: WitPartView | null
   /** Nobody Leaves This House: who this player is, and what they can do now; null when they aren't in the round */
   house: HousePartView | null
+  /** A Pinch of Truth: what this player made up, and what they believe; null when they aren't in the round */
+  pinch: PinchPartView | null
 }
 
 /** A playing card: its rank, then its suit. "QS" is the queen of spades, and "TH" the ten of hearts. */
@@ -2316,6 +2321,49 @@ export interface WitPartView {
   mine: number | null
   canVote: boolean
   vote: number | null
+  /** There's no clock, so anyone can go on from the result */
+  canGoOn: boolean
+}
+
+export type PinchStageName = 'writing' | 'picking' | 'told' | 'scores'
+
+/** A round of A Pinch of Truth on the TV (#179). */
+export interface PinchView {
+  stage: PinchStageName
+  /** Which question it is, from 0: sent back with every tap */
+  number: number
+  count: number
+  deadline: string | null
+  question: string | null
+  /** Once everyone has written: what there is to pick from */
+  options: PinchOptionView[]
+  /** Once it's told: one more true thing about it */
+  note: string | null
+  /** done: they've written, or picked. points: once the round is over, what it gave them */
+  seats: { seatId: string; name: string; done: boolean; pinches: number; points: number | null }[]
+  /** Too few people were left */
+  cutShort: boolean
+}
+
+export interface PinchOptionView {
+  number: number
+  /** Null while the host has it hidden */
+  text: string | null
+  hidden: boolean
+  /** Only once it's told, like who made it up (nobody: the truth, or the house's own) and who picked it */
+  true: boolean | null
+  by: string[]
+  believers: string[]
+}
+
+export interface PinchPartView {
+  round: number
+  canWrite: boolean
+  wrote: string | null
+  /** Which option is theirs, and so can't be picked */
+  mine: number | null
+  canPick: boolean
+  pick: number | null
   /** There's no clock, so anyone can go on from the result */
   canGoOn: boolean
 }

@@ -167,6 +167,7 @@ public static class ParlorDeckEndpoints
             [ParlorGames.BlendIn.Id] = deck.BlendIn.Count, [ParlorGames.SlipUp.Id] = deck.SlipUp.Count,
             [ParlorGames.MindTheButler.Id] = deck.MindTheButler.Count, [ParlorGames.RingForService.Id] = deck.RingForService.Count, [ParlorGames.BestServedWitty.Id] = deck.BestServedWitty.Count,
             [ParlorGames.NobodyLeaves.Id] = deck.NobodyLeaves.Count,
+            [ParlorGames.PinchOfTruth.Id] = deck.PinchOfTruth.Count,
         }, row.UpdatedAt);
     }
 }

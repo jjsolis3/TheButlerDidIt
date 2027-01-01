@@ -252,5 +252,13 @@
     "the biggest seashell",
     "the left flip-flop",
     "the lighthouse lamp"
+  ],
+  "pinchOfTruth": [
+    {"question": "What do sea otters hold while they sleep?", "answer": "Each other's paws", "wrong": ["A lucky stone", "Their breath", "A starfish"], "note": "That way nobody floats off in the night."},
+    {"question": "What do some beaches in Hawaii have that nobody expects?", "answer": "Green sand", "wrong": ["An escalator", "Square pebbles", "Warm snow"], "note": "It's from a green mineral in the lava."},
+    {"question": "What is a coconut crab strong enough to do?", "answer": "Open a coconut", "wrong": ["Carry a suitcase", "Turn over a car", "Ring a church bell"]},
+    {"question": "What grew on the old lighthouse in the story Grandpa always tells?", "answer": "A single tomato", "wrong": ["A beard of moss", "A second lighthouse", "A very small palm tree"]},
+    {"question": "What do seahorses do every morning?", "answer": "Dance with their partner", "wrong": ["Race the tide", "Brush their manes", "Count their children"], "note": "It can take a few minutes, and they change color."},
+    {"question": "How do parrotfish get ready for bed?", "answer": "They blow a bubble around themselves", "wrong": ["They brush each other's teeth", "They hide their shoes", "They read to their young"]}
   ]
 }

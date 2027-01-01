@@ -342,6 +342,29 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(party.Id, now => new HideWit(now, round, course, answer, hidden));
     }
 
+    // ------------------------------------------------------------------ A Pinch of Truth (#179)
+
+    /// <summary>A player hands in the answer they made up. Empty: nothing came to mind.</summary>
+    public async Task PinchWrite(int round, int question, string? text)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new MakeUp(now, seatId, round, question, text));
+    }
+
+    /// <summary>A player picks the answer they believe.</summary>
+    public async Task PinchPick(int round, int question, int option)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new Believe(now, seatId, round, question, option));
+    }
+
+    /// <summary>The host takes an answer off every screen, or puts it back.</summary>
+    public async Task PinchHide(string code, int round, int question, int option, bool hidden)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new HideFib(now, round, question, option, hidden));
+    }
+
     // ------------------------------------------------------------------ Nobody Leaves This House (#178)
 
     /// <summary>A player taps a name in the night. The same action for everyone: what it does is the engine's secret.</summary>

@@ -21,7 +21,7 @@ export function PlacesTable({ rows, icon, unit, me }: { rows: Place[]; icon: str
           </li>
         ))}
       </ul>
-      <p className="text-sm text-muted">Most {unit[1]} is worth 3 points, then 2, then 1.</p>
+      <p className="text-sm text-muted">The most {unit[1]} is worth 3 points, then 2, then 1.</p>
     </>
   )
 }
