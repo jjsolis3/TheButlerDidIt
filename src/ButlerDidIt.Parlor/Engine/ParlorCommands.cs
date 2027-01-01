@@ -13,7 +13,8 @@ public sealed record SetParlorPlayerPhoto(DateTimeOffset Now, Guid SeatId, strin
 public sealed record ParlorTick(DateTimeOffset Now) : ParlorCommand(Now);
 
 /// <summary>The host starts a round, of any game, whenever no other round is going.</summary>
-public sealed record StartRound(DateTimeOffset Now, string GameId, Pace Pace) : ParlorCommand(Now);
+/// <param name="Table">For the card games. Without it they're played the usual way.</param>
+public sealed record StartRound(DateTimeOffset Now, string GameId, Pace Pace, CardTable? Table = null) : ParlorCommand(Now);
 
 /// <summary>The host changes which of their own decks is dealt first, or goes back to ours (null), between rounds.</summary>
 public sealed record UseDeck(DateTimeOffset Now, PersonalDeck? Deck) : ParlorCommand(Now);
@@ -130,8 +131,8 @@ public sealed record MakePokerMove(DateTimeOffset Now, Guid SeatId, int Round, i
 /// <summary>Poker: a player shows their cards once the hand is over, though nobody made them.</summary>
 public sealed record ShowCards(DateTimeOffset Now, Guid SeatId, int Round, int Hand) : ParlorCommand(Now);
 
-/// <summary>Poker: the host makes this hand the last one.</summary>
-public sealed record LastPokerHand(DateTimeOffset Now, int Round) : ParlorCommand(Now);
+/// <summary>Both: the host makes this hand the last one.</summary>
+public sealed record LastHand(DateTimeOffset Now, int Round) : ParlorCommand(Now);
 
 /// <summary>Both: everyone has seen how the hand went, on to the next. By a player (a seat), or by the host from the TV (null).</summary>
 public sealed record NextHand(DateTimeOffset Now, Guid? SeatId, int Round, int Hand) : ParlorCommand(Now);

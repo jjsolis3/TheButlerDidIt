@@ -16,11 +16,11 @@ public class BlackjackTests
     private static Guid Seat(int n) => Guid.Parse($"00000000-0000-0000-0000-{n:D12}");
     private static ParlorState Do(ParlorState s, ParlorCommand c) => ParlorEngine.Apply(s, Decks, c);
 
-    private static ParlorState Started(int players = 2, Pace pace = Pace.Normal, long seed = 7, ContentRating rating = ContentRating.Mature)
+    private static ParlorState Started(int players = 2, Pace pace = Pace.Normal, long seed = 7, ContentRating rating = ContentRating.Mature, CardTable? table = null)
     {
         var s = ParlorEngine.NewEvening(seed, rating);
         for (var i = 1; i <= players; i++) s = Do(s, new AddParlorPlayer(T0, Seat(i), $"Player {i}", IsHost: i == 1, IsLocal: false));
-        return Do(s, new StartRound(T0, ParlorGames.Blackjack.Id, pace));
+        return Do(s, new StartRound(T0, ParlorGames.Blackjack.Id, pace, table));
     }
 
     private static ParlorState Bet(ParlorState s, Guid seat, int chips) => Do(s, new PlaceBet(T0, seat, s.Round, s.Blackjack!.Hand, chips));
@@ -91,7 +91,7 @@ public class BlackjackTests
 
         // Nobody at all: on to the next hand, and to the scores in the end.
         s = Started();
-        for (var i = 1; i <= Blackjack.Hands; i++)
+        for (var i = 1; i <= Blackjack.UsualHands; i++)
         {
             Assert.Equal((i, BlackjackStage.Betting), (s.Blackjack!.Hand, s.Blackjack.Stage));
             s = Do(s, new ParlorTick(s.Blackjack.Deadline!.Value.AddSeconds(1)));
@@ -251,7 +251,7 @@ public class BlackjackTests
     {
         var s = Started(4);
         s.Blackjack!.Stage = BlackjackStage.Settled;
-        s.Blackjack.Hand = Blackjack.Hands;
+        s.Blackjack.Hand = Blackjack.UsualHands;
         foreach (var (p, chips) in s.Blackjack.Players.Zip(new[] { 340, 90, 340, 200 })) p.Chips = chips;
         s = Next(s);
         Assert.Equal(BlackjackStage.Scores, s.Blackjack!.Stage);
@@ -285,6 +285,133 @@ public class BlackjackTests
         Assert.Contains("for grown-ups", Assert.Throws<GameRuleException>(() => Do(s, new StartRound(T0, game, Pace.Normal))).Message);
     }
 
+    // ------------------------------------------------------------------ the table (#173)
+
+    /// <summary>A hand nobody bets on.</summary>
+    private static ParlorState PassHand(ParlorState s) => Do(s, new ParlorTick(s.Blackjack!.Deadline!.Value.AddSeconds(1)));
+
+    [Fact]
+    public void The_host_picks_how_many_hands_it_is()
+    {
+        var s = Started(table: new CardTable(Hands: 2));
+        var view = ParlorProjector.Stage(s, T0).Blackjack!;
+        Assert.Equal((1, 2, false), (view.Hand, view.Hands, view.Last));
+        s = PassHand(s);
+        Assert.True(ParlorProjector.Stage(s, T0).Blackjack!.Last);
+        Assert.Equal(BlackjackStage.Scores, PassHand(s).Blackjack!.Stage);
+
+        Assert.Equal((6, 6), (Started().Blackjack!.Hands!.Value, Started().Blackjack!.Decks)); // the usual way, when they don't
+    }
+
+    [Fact]
+    public void Or_they_keep_playing_until_the_host_says_which_hand_is_the_last()
+    {
+        var s = Started(table: new CardTable(Hands: null));
+        for (var i = 1; i <= 80; i++) s = PassHand(s);
+        s = GameJson.Deserialize<ParlorState>(GameJson.Serialize(s)); // also after a restart
+        var view = ParlorProjector.Stage(s, T0).Blackjack!;
+        Assert.Equal((BlackjackStage.Betting, 81, null, false), (view.Stage, view.Hand, view.Hands, view.Last));
+
+        // In the middle of a hand: that one is still played.
+        s = Bet(s, A, 50);
+        var last = new LastHand(T0, s.Round);
+        s = Do(s, last);
+        Assert.Same(s, Do(s, last));
+        Assert.Same(s, Do(s, new LastHand(T0, s.Round - 1))); // about a game before this one
+        Assert.Equal((BlackjackStage.Betting, true), (s.Blackjack!.Stage, ParlorProjector.Stage(s, T0).Blackjack!.Last));
+        s = Bet(s, B, 50);
+        while (s.Blackjack!.Stage == BlackjackStage.Playing) s = PassHand(s);
+        Assert.Equal((BlackjackStage.Settled, 81), (s.Blackjack!.Stage, s.Blackjack.Hand));
+        s = Next(s);
+        Assert.Equal(BlackjackStage.Scores, s.Blackjack!.Stage);
+        Assert.Same(s, Do(s, last));
+    }
+
+    [Fact]
+    public void The_last_hand_ends_the_game_even_when_nobody_bets_on_it()
+    {
+        var s = Do(Started(3, table: new CardTable(Hands: null)), new UseAiHost(T0, On: true, Voice: true));
+        for (var i = 1; i < 5; i++) s = PassHand(s);
+        s = Do(s, new LastHand(T0, s.Round));
+        s = Do(s, new CallTime(T0.AddMinutes(5)));
+        var due = ParlorEngine.NextDueAt(s);
+        Assert.NotNull(due);
+        s = Do(s, new ParlorTick(due.Value));
+        Assert.Equal((BlackjackStage.Scores, true), (s.Blackjack!.Stage, s.BetweenRounds));
+    }
+
+    [Theory]
+    [InlineData(0, 6), InlineData(-1, 6), InlineData(51, 6), InlineData(6, 0), InlineData(6, 5), InlineData(null, 1_000_000)]
+    public void A_table_nobody_offers_is_refused(int? hands, int decks) =>
+        Assert.Throws<GameRuleException>(() => Started(table: new CardTable(hands, decks)));
+
+    [Fact]
+    public void Hands_and_decks_mean_nothing_to_the_other_games()
+    {
+        var s = Do(Started(3), new LastHand(T0, 1));
+        while (!s.BetweenRounds) s = PassHand(s);
+        s = Do(s, new StartRound(T0, ParlorGames.DoodleRelay.Id, Pace.Normal, new CardTable(null)));
+        Assert.Same(s, Do(s, new LastHand(T0, s.Round)));
+    }
+
+    private static IEnumerable<string> OnTheTable(BlackjackRound r) => r.House.Concat(r.Players.SelectMany(p => p.Hands).SelectMany(h => h.Cards));
+
+    [Theory]
+    [InlineData(4, 12), InlineData(6, 3), InlineData(8, 5)]
+    public void The_shoe_holds_every_card_as_often_as_there_are_decks(int decks, int players)
+    {
+        var (splits, shuffles) = (0, 0);
+        for (var seed = 1; seed <= 4; seed++)
+        {
+            var rng = new SeededRandom(seed);
+            var s = Started(players, seed: seed, table: new CardTable(40, decks));
+            var played = new List<string>(); // since the last shuffle, and no longer on the table
+            while (!s.BetweenRounds)
+            {
+                var before = s.Blackjack!;
+                var seat = Seat(1 + rng.Next(players));
+                var me = P(s, seat);
+                if (before.Stage == BlackjackStage.Settled) s = Next(s);
+                else if (before.Stage == BlackjackStage.Betting && me.Bet is null) s = Bet(s, seat, Blackjack.MinBet);
+                else if (Blackjack.Moves(before, me) is { Count: > 0 } can)
+                {
+                    var move = can.Contains(BlackjackMove.Split) ? BlackjackMove.Split : can[rng.Next(can.Count)];
+                    if (move == BlackjackMove.Split) splits++;
+                    s = Play(s, seat, move);
+                }
+                var r = s.Blackjack!;
+                if (r.Hand != before.Hand) played.AddRange(OnTheTable(before));
+                if (r.Shuffles != before.Shuffles)
+                {
+                    // Only between two hands, while there's still plenty to play on with. And then all of it goes back.
+                    Assert.Equal(BlackjackStage.Betting, before.Stage);
+                    Assert.True(before.Shoe.Count < decks * 52 / 4);
+                    played.Clear();
+                    shuffles++;
+                }
+                if (r.Shuffles == 0) continue;
+                // Nothing gets lost and nothing is made up: every card is in the shoe, on the table, or played.
+                Assert.All(r.Shoe.Concat(OnTheTable(r)).Concat(played).CountBy(c => c), c => Assert.Equal(decks, c.Value));
+                Assert.Equal(decks * 52, r.Shoe.Count + OnTheTable(r).Count() + played.Count);
+                Assert.Equal((decks, r.Shoe.Count), (ParlorProjector.Stage(s, T0).Blackjack!.Decks, ParlorProjector.Stage(s, T0).Blackjack!.CardsLeft));
+            }
+        }
+        Assert.True(splits > 0 && shuffles > 4, $"{splits} splits, {shuffles} shuffles");
+    }
+
+    [Fact]
+    public void Should_the_shoe_ever_run_out_the_cards_on_the_table_stay_out_of_the_new_one()
+    {
+        var s = Dealt(house: "KS 8H", a: "2H 3C", b: "2H 7D");
+        s.Blackjack!.Shoe = ["4S"];
+        s = Play(s, A, BlackjackMove.Hit);
+        Assert.Equal(["2H", "3C", "4S"], P(s, A).Hands[0].Cards);
+        s = Play(s, A, BlackjackMove.Hit);
+        var r = s.Blackjack!;
+        Assert.Equal(6 * 52 - 8, r.Shoe.Count); // eight cards are on the table now
+        Assert.Equal(4, r.Shoe.Count(c => c == "2H") + (P(s, A).Hands[0].Cards[3] == "2H" ? 1 : 0));
+    }
+
     // ------------------------------------------------------------------ the one secret
 
     [Fact]
@@ -296,6 +423,11 @@ public class BlackjackTests
         other.Blackjack!.House[1] = "KD";
         Assert.Equal(Screens(s), Screens(other));
         Assert.Equal(["6S"], ParlorProjector.Stage(s, T0).Blackjack!.House);
+        // Nor on which cards are still in the shoe: only on how many.
+        s.Blackjack!.Shoe = [.. Cards.Pack];
+        other = GameJson.Deserialize<ParlorState>(GameJson.Serialize(s));
+        other.Blackjack!.Shoe.Reverse();
+        Assert.Equal(Screens(s), Screens(other));
 
         s = Play(Play(s, A, BlackjackMove.Stand), B, BlackjackMove.Stand);
         var view = ParlorProjector.Stage(s, T0).Blackjack!;

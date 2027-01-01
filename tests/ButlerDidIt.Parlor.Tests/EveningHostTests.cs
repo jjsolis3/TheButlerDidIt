@@ -38,7 +38,7 @@ public class EveningHostTests
     {
         s = With(Start(s, ParlorGames.Blackjack), x =>
         {
-            (x.Blackjack!.Hand, x.Blackjack.Stage) = (Blackjack.Hands, BlackjackStage.Settled);
+            (x.Blackjack!.Hand, x.Blackjack.Stage) = (Blackjack.UsualHands, BlackjackStage.Settled);
             foreach (var p in x.Blackjack.Players) p.Chips = p.SeatId == x.Players[winner].SeatId ? 777 : 20;
         });
         return Do(s, new NextHand(T0, null, s.Round, s.Blackjack!.Hand));

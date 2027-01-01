@@ -1,7 +1,7 @@
 import { Button } from '../components/ui'
 import type { ParlorStageView, PokerSeatView, PokerView } from '../lib/types'
-import { ChipCount } from './CardPages'
-import { pokerOutcome, pokerStatus } from './cardText'
+import { ChipCount, LastHandButton } from './CardPages'
+import { handTitle, pokerOutcome, pokerStatus } from './cardText'
 import { ParlorClock } from './ParlorClock'
 import { CardSlot, PlayingCard } from './PlayingCard'
 import { RemovePlayer, type Act } from './RemovePlayer'
@@ -18,13 +18,12 @@ export function PokerTv({ stage, game, act }: { stage: ParlorStageView; game: Po
   const up = game.players.find((p) => p.seatId === game.up)
   const outcome = over ? pokerOutcome(game) : null
   const few = game.players.length <= 6 // room for larger cards
-  const last = game.hand === game.hands || (over && game.players.filter((p) => p.chips > 0).length < 2)
   return (
     <section data-testid="poker-tv" data-stage={game.stage}>
       <div className="flex flex-wrap items-start justify-between gap-6">
         <div>
           <p className="text-lg text-muted">
-            {game.hand === game.hands ? 'The last hand' : `Hand ${game.hand} of ${game.hands}`} · Blinds {game.smallBlind} and {game.bigBlind}
+            {handTitle(game)} · Blinds {game.smallBlind} and {game.bigBlind}
           </p>
           <div role="status">
             <h1 className="font-display text-5xl leading-tight lining-nums">{outcome ? outcome.title : `${up?.name}'s turn`}</h1>
@@ -36,7 +35,7 @@ export function PokerTv({ stage, game, act }: { stage: ParlorStageView; game: Po
           </div>
           {over && seconds !== null && (
             <p className="mt-1 text-xl text-muted">
-              {last ? 'The scores' : 'The next hand'} in {seconds}
+              {game.last ? 'The scores' : 'The next hand'} in {seconds}
             </p>
           )}
         </div>
@@ -63,18 +62,14 @@ export function PokerTv({ stage, game, act }: { stage: ParlorStageView; game: Po
         <div className="mt-6 flex flex-wrap gap-4">
           {over ? (
             <Button className="px-6 py-3 text-lg" onClick={() => act('HostNextHand', stage.round, game.hand)}>
-              {last ? 'See the scores' : 'Next hand'}
+              {game.last ? 'See the scores' : 'Next hand'}
             </Button>
           ) : (
             <Button variant="ghost" onClick={() => act('ParlorCallTime')} disabled={seconds === 0}>
               {seconds === 0 ? 'Time’s up…' : `Time's up for ${up?.name}`}
             </Button>
           )}
-          {!last && (
-            <Button variant="ghost" onClick={() => confirm('Make this the last hand? The scores come after it.') && act('PokerLastHand', stage.round)}>
-              Make this the last hand
-            </Button>
-          )}
+          {!game.last && <LastHandButton round={stage.round} act={act} />}
         </div>
       )}
       {late.length > 0 && <p className="mt-4 text-sm text-muted">In from the next round: {late.map((p) => p.name).join(', ')}</p>}

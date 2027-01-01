@@ -14,12 +14,21 @@ namespace ButlerDidIt.Parlor.Engine;
 /// - The house draws up to 17 and then stands. It looks at its second card first: with 21 it has won at once, except
 ///   from anyone with 21 themselves.
 /// - 21 with the first two cards pays 3 for every 2. Otherwise a win pays the bet.
-/// - Cards come from an endless shoe, every card as likely every time, so there's nothing to count.
+/// - Cards come from a shoe of 4, 6 or 8 packs, as in a casino. It's shuffled again between two hands, once less than a
+///   quarter of it is left. So a card that has been played won't come again for a while, and counting them works.
 /// - Whoever runs out gets a few chips on the house: they're only a score, and nobody should have to sit and watch.
 /// </summary>
 public static class Blackjack
 {
-    public const int Hands = 6;
+    /// <summary>Hands in a game, and packs in the shoe, when the host hasn't picked.</summary>
+    public const int UsualHands = 6;
+    public const int UsualDecks = 6;
+
+    /// <summary>
+    /// No fewer than four: with twelve players splitting and drawing, one or two packs could run out in the middle of a hand.
+    /// </summary>
+    public static readonly IReadOnlyList<int> DecksToChoose = [4, 6, 8];
+
     public const int StartWith = 200;
     public const int MinBet = 10;
 
@@ -53,8 +62,10 @@ public static class Blackjack
         _ => TimeSpan.FromSeconds(12),
     };
 
-    internal static BlackjackRound Deal(ParlorState s, DateTimeOffset now) => new()
+    internal static BlackjackRound Deal(ParlorState s, CardTable? choice, DateTimeOffset now) => new()
     {
+        Hands = choice is null ? UsualHands : choice.Hands,
+        Decks = choice?.Decks ?? UsualDecks,
         Seats = s.Players.Select(p => new RoundSeat(p.SeatId, p.Name)).ToList(),
         Players = s.Players.Select(p => new BlackjackPlayer { SeatId = p.SeatId, Chips = StartWith }).ToList(),
         Deadline = now + TimeToBet(s.Pace),
@@ -111,6 +122,7 @@ public static class Blackjack
     {
         var playing = r.Players.Where(p => p.Bet is not null).ToList();
         if (playing.Count == 0) { Next(r, s, now); return; }
+        if (r.Shoe.Count < r.Decks * Cards.Pack.Count / 4) Shuffle(r, s);
         foreach (var p in playing) p.Hands = [new BlackjackHand { Bet = p.Bet!.Value, Cards = [Draw(r, s), Draw(r, s)] }];
         r.House = [Draw(r, s), Draw(r, s)];
         r.Stage = BlackjackStage.Playing;
@@ -223,7 +235,7 @@ public static class Blackjack
     /// <summary>The next hand, or the scores after the last.</summary>
     internal static void Next(BlackjackRound r, ParlorState s, DateTimeOffset now)
     {
-        if (r.Hand >= Hands) { Finish(r, s); return; }
+        if (r.IsLastHand) { Finish(r, s); return; }
         r.Hand++;
         r.House = [];
         foreach (var p in r.Players)
@@ -243,6 +255,19 @@ public static class Blackjack
         Chips.Award(s, r.Points, r.Players.Select(p => (p.SeatId, p.Chips)));
     }
 
-    private static string Draw(BlackjackRound r, ParlorState s) =>
-        Cards.Pack[new SeededRandom(s.Seed + 7919L * s.Round + 104_729L * ++r.Drawn).Next(Cards.Pack.Count)];
+    private static string Draw(BlackjackRound r, ParlorState s)
+    {
+        if (r.Shoe.Count == 0) Shuffle(r, s);
+        var card = r.Shoe[^1];
+        r.Shoe.RemoveAt(r.Shoe.Count - 1);
+        return card;
+    }
+
+    /// <summary>Every pack back in the shoe and shuffled, except for the cards on the table: those are still being played with.</summary>
+    private static void Shuffle(BlackjackRound r, ParlorState s)
+    {
+        var cards = Enumerable.Repeat(Cards.Pack, r.Decks).SelectMany(pack => pack).ToList();
+        foreach (var card in r.House.Concat(r.Players.SelectMany(p => p.Hands).SelectMany(h => h.Cards))) cards.Remove(card);
+        r.Shoe = new SeededRandom(s.Seed + 7919L * s.Round + 104_729L * ++r.Shuffles).Pick(cards, cards.Count);
+    }
 }

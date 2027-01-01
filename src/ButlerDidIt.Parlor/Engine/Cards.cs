@@ -42,3 +42,11 @@ internal static class Chips
             }
     }
 }
+
+/// <summary>What the host picks for a card game before it starts (#173).</summary>
+/// <param name="Hands">How many hands it is, or null for as many as they like: until the host says which one is the last.</param>
+/// <param name="Decks">Blackjack only: how many packs are in the shoe. Poker is always played with one.</param>
+public sealed record CardTable(int? Hands, int Decks = Blackjack.UsualDecks)
+{
+    public const int MaxHands = 50;
+}

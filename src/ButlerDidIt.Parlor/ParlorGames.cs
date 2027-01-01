@@ -39,7 +39,7 @@ public static class ParlorGames
 
     // The card games (#165) are only for grown-ups: they play like gambling, even though the chips are only a score.
     public static readonly ParlorGame Blackjack = new("blackjack", "Blackjack", "🃏",
-        "Everyone against the house. Bet your chips, then draw as close to 21 as you dare. All at once, each on your own phone, six hands a game.",
+        "Everyone against the house. Bet your chips, then draw as close to 21 as you dare. All at once, each on your own phone.",
         MinPlayers: 2, MaxPlayers: MaxPlayers, AdultsOnly: true);
 
     public static readonly ParlorGame Poker = new("poker", "Poker", "♦️",

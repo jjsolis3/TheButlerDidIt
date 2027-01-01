@@ -157,6 +157,21 @@ public interface IParlorRound
     TimeSpan Grace => ParlorEngine.Grace;
 }
 
+/// <summary>What Blackjack and Poker share: they're played in hands, and somebody decides when it's been enough (#173).</summary>
+public interface ICardGame : IParlorRound
+{
+    int Hand { get; }
+
+    /// <summary>How many hands the host picked, or null to keep playing until they say so.</summary>
+    int? Hands { get; }
+
+    /// <summary>The host has said that this hand is the last.</summary>
+    bool LastCalled { get; set; }
+
+    /// <summary>The scores come after this one.</summary>
+    bool IsLastHand { get; }
+}
+
 // ---------------------------------------------------------------- Doodle Relay
 
 public enum RelayStage

@@ -97,7 +97,7 @@ public class RecapTests
         s = Do(With(s, x => x.Players[0].Score = 50), new StartRound(T0, ParlorGames.Blackjack.Id, Pace.NoClock));
         s = With(s, x =>
         {
-            (x.Blackjack!.Hand, x.Blackjack.Stage) = (Blackjack.Hands, BlackjackStage.Settled);
+            (x.Blackjack!.Hand, x.Blackjack.Stage) = (Blackjack.UsualHands, BlackjackStage.Settled);
             foreach (var p in x.Blackjack.Players) p.Chips = p.SeatId == x.Players[1].SeatId ? 777 : 20;
         });
         s = Do(s, new NextHand(T0, null, s.Round, s.Blackjack!.Hand));
@@ -238,7 +238,7 @@ public class RecapTests
     {
         var s = With(Started(ParlorGames.Blackjack, 2), x =>
         {
-            (x.Blackjack!.Hand, x.Blackjack.Stage, x.Blackjack.Players[0].Chips, x.Blackjack.Players[1].Chips) = (Blackjack.Hands, BlackjackStage.Settled, 777, 20);
+            (x.Blackjack!.Hand, x.Blackjack.Stage, x.Blackjack.Players[0].Chips, x.Blackjack.Players[1].Chips) = (Blackjack.UsualHands, BlackjackStage.Settled, 777, 20);
         });
         s = Do(s, new NextHand(T0, null, s.Round, s.Blackjack!.Hand));
         Assert.Equal($"{s.Blackjack!.Seats[0].Name} finished with the most chips.", Told(s));

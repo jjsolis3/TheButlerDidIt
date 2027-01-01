@@ -17,14 +17,15 @@ public enum PokerStage
 public enum PokerMove { Fold, Check, Call, Raise }
 
 /// <summary>A game of Poker: some hands of no-limit hold'em, each player with the same chips to start with.</summary>
-public sealed class PokerRound : IParlorRound
+public sealed class PokerRound : ICardGame
 {
     public PokerStage Stage { get; set; }
     public List<RoundSeat> Seats { get; set; } = [];
 
-    /// <summary>Which hand this is, from 1, and how many there are. The host can make this one the last.</summary>
+    /// <summary>Which hand this is, from 1.</summary>
     public int Hand { get; set; }
-    public int Hands { get; set; }
+    public int? Hands { get; set; }
+    public bool LastCalled { get; set; }
 
     /// <summary>Everyone at the table, in the order they sit, clockwise.</summary>
     public List<PokerPlayer> Players { get; set; } = [];
@@ -68,6 +69,10 @@ public sealed class PokerRound : IParlorRound
 
     [JsonIgnore]
     public bool IsOver => Stage == PokerStage.Scores;
+
+    /// <summary>It's also over when one player has every chip.</summary>
+    [JsonIgnore]
+    public bool IsLastHand => LastCalled || Hand >= Hands || (Stage == PokerStage.HandOver && Players.Count(p => p.Chips > 0) < 2);
 
     /// <summary>Nothing is handed in when the time runs out, so it only has to let a tap made in time arrive.</summary>
     [JsonIgnore]

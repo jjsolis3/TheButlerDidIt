@@ -18,6 +18,7 @@ import { ButlerLine } from './ButlerLine'
 import { ButlerResult } from './ButlerPages'
 import { ButlerTv } from './ButlerTv'
 import { CardGameResult } from './CardPages'
+import { USUAL_TABLES, type CardTable } from './cardText'
 import { FlockResult } from './FlockPages'
 import { FlockTv } from './FlockTv'
 import { Keepsakes } from './Keepsakes'
@@ -29,6 +30,7 @@ import { SeasonChoice } from './SeasonChoice'
 import { SeasonTable } from './SeasonTable'
 import { SlipResult } from './SlipPages'
 import { SlipTv } from './SlipTv'
+import { TableChoice } from './TableChoice'
 import { useBuzzerSound } from './useBuzzerSound'
 import { useStepSeconds } from './useStepSeconds'
 import { whoWon } from './whoWon'
@@ -218,6 +220,11 @@ function StartRound({ stage, act, again = false, children }: { stage: ParlorStag
   const [games, setGames] = useState<ParlorGame[]>([])
   const [picked, setPicked] = useState<string | null>(stage.game?.id ?? null)
   const [pace, setPace] = useState<Pace>(stage.round > 0 ? stage.pace : 'normal')
+  // The card games have a table to choose (#173). Another game of the same starts from the last one's.
+  const [tables, setTables] = useState<Record<string, CardTable>>(() => ({
+    blackjack: stage.blackjack ? { hands: stage.blackjack.hands, decks: stage.blackjack.decks } : USUAL_TABLES.blackjack,
+    poker: stage.poker ? { ...USUAL_TABLES.poker, hands: stage.poker.hands } : USUAL_TABLES.poker,
+  }))
   useEffect(() => {
     // The card games are for grown-ups (#165): a Family party doesn't get to see them.
     api.parlorGames().then((all) => setGames(all.filter((g) => !g.adultsOnly || stage.rating === 'mature')), () => {})
@@ -225,10 +232,13 @@ function StartRound({ stage, act, again = false, children }: { stage: ParlorStag
   const game = games.find((g) => g.id === picked) ?? games[0]
   if (!game) return null
   const missing = game.minPlayers - stage.players.length
+  const table: CardTable | undefined = tables[game.id]
+  const start = () => (table ? act('ParlorStartCards', game.id, pace, table.hands, table.decks) : act('ParlorStart', game.id, pace))
 
   return (
-    <div className="max-w-2xl space-y-5">
-      <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Game">
+    <div className="max-w-5xl space-y-5">
+      {/* As many beside each other as fit, so that the start button is still on the TV without scrolling. */}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-3" role="radiogroup" aria-label="Game">
         {games.map((g) => (
           <label key={g.id} className={`cursor-pointer rounded-xl border p-4 ${g.id === game.id ? 'border-accent bg-accent/10' : 'border-line bg-surface'}`}>
             <input type="radio" name="parlor-game" className="sr-only" checked={g.id === game.id} onChange={() => setPicked(g.id)} />
@@ -248,11 +258,12 @@ function StartRound({ stage, act, again = false, children }: { stage: ParlorStag
           </label>
         ))}
       </div>
+      {table && <TableChoice game={game.id} table={table} onChange={(t) => setTables({ ...tables, [game.id]: t })} />}
       <DeckChoice stage={stage} act={act} />
       <SeasonChoice stage={stage} act={act} />
       <ButlerChoice stage={stage} act={act} />
       <div className="flex flex-wrap items-center gap-4">
-        <Button className="px-8 py-3 text-lg" disabled={missing > 0} onClick={() => act('ParlorStart', game.id, pace)}>
+        <Button className="px-8 py-3 text-lg" disabled={missing > 0} onClick={start}>
           {again && game.id === stage.game?.id ? 'Play another round' : `Start ${game.title}`}
         </Button>
         {children}

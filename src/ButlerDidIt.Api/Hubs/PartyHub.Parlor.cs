@@ -19,6 +19,13 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(party.Id, now => new StartRound(now, gameId, pace));
     }
 
+    /// <summary>The host starts a card game (#173): how many hands, or null to keep playing, and how many decks.</summary>
+    public async Task ParlorStartCards(string code, string gameId, Pace pace, int? hands, int decks)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new StartRound(now, gameId, pace, new CardTable(hands, decks)));
+    }
+
     /// <summary>Between rounds, the host deals from another of their own decks (#164), or from ours alone (null).</summary>
     public async Task ParlorUseDeck(string code, Guid? deckId)
     {
@@ -247,10 +254,10 @@ public sealed partial class PartyHub
     }
 
     /// <summary>The host makes this hand the last one.</summary>
-    public async Task PokerLastHand(string code, int round)
+    public async Task HostLastHand(string code, int round)
     {
         var party = await RequireHostParty(code);
-        await parlor.ExecuteAsync(party.Id, now => new LastPokerHand(now, round));
+        await parlor.ExecuteAsync(party.Id, now => new LastHand(now, round));
     }
 
     /// <summary>Anyone at the table is ready for the next hand.</summary>

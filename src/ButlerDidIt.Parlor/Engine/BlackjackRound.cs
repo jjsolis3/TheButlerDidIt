@@ -33,21 +33,29 @@ public enum BlackjackResult
 }
 
 /// <summary>A game of Blackjack: a few hands against the house, everyone at once.</summary>
-public sealed class BlackjackRound : IParlorRound
+public sealed class BlackjackRound : ICardGame
 {
     public BlackjackStage Stage { get; set; }
     public List<RoundSeat> Seats { get; set; } = [];
 
     /// <summary>Which hand this is, from 1.</summary>
     public int Hand { get; set; } = 1;
+    public int? Hands { get; set; } = Blackjack.UsualHands;
+    public bool LastCalled { get; set; }
 
     public List<BlackjackPlayer> Players { get; set; } = [];
 
     /// <summary>The house's cards. The second is a secret until the hand is settled.</summary>
     public List<string> House { get; set; } = [];
 
-    /// <summary>Cards drawn this round. Each draw has its own random number, so a reloaded game draws the same.</summary>
-    public int Drawn { get; set; }
+    /// <summary>How many packs the shoe is made of.</summary>
+    public int Decks { get; set; } = Blackjack.UsualDecks;
+
+    /// <summary>The cards still to come, the next one last. A secret, except for how many there are.</summary>
+    public List<string> Shoe { get; set; } = [];
+
+    /// <summary>How often it has been shuffled. Each time has its own random order, which is the same for a reloaded game.</summary>
+    public int Shuffles { get; set; }
 
     public DateTimeOffset? Deadline { get; set; }
 
@@ -60,6 +68,9 @@ public sealed class BlackjackRound : IParlorRound
 
     [JsonIgnore]
     public bool IsOver => Stage == BlackjackStage.Scores;
+
+    [JsonIgnore]
+    public bool IsLastHand => LastCalled || Hand >= Hands;
 
     /// <summary>Nothing is handed in when the time runs out, so it only has to let a tap made in time arrive.</summary>
     [JsonIgnore]

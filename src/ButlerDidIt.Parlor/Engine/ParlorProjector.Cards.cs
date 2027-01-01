@@ -10,7 +10,7 @@ public static partial class ParlorProjector
     {
         // The house's second card is the one secret on the table.
         var hidden = r.Stage == BlackjackStage.Playing;
-        return new(r.Stage, r.Hand, Engine.Blackjack.Hands, r.Deadline,
+        return new(r.Stage, r.Hand, r.Hands, r.IsLastHand, r.Decks, r.Shoe.Count, r.Deadline,
             hidden ? r.House.Take(1).ToList() : r.House, hidden || r.House.Count == 0 ? null : Engine.Blackjack.Count(r.House).Total,
             r.Players.Select(p => new BlackjackSeatView(p.SeatId, NameOf(r, p.SeatId), p.Chips, p.Bet,
                 Done: r.Stage == BlackjackStage.Betting ? p.Bet is not null : p.Hands.All(h => h.Done), p.OnTheHouse, p.Change,
@@ -34,7 +34,7 @@ public static partial class ParlorProjector
     // ------------------------------------------------------------------ Poker
 
     private static PokerView Poker(PokerRound r) => new(
-        r.Stage, r.Hand, r.Hands, r.Deadline, r.SmallBlind, r.BigBlind, r.Board.Take(r.Shown).ToList(), r.Players.Sum(p => p.InPot), r.Up,
+        r.Stage, r.Hand, r.Hands, r.IsLastHand, r.Deadline, r.SmallBlind, r.BigBlind, r.Board.Take(r.Shown).ToList(), r.Players.Sum(p => p.InPot), r.Up,
         r.Players.Where(p => !p.Gone).Select(p => new PokerSeatView(p.SeatId, NameOf(r, p.SeatId), p.Chips, p.Street, Button: r.Button == p.SeatId,
             InHand: p.Cards.Count > 0, p.Folded, p.IsAllIn, p.Away, p.LastMove,
             // Somebody's own cards leave their phone only when they're on the table.

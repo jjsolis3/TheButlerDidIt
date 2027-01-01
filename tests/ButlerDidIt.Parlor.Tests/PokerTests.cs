@@ -15,11 +15,11 @@ public class PokerTests
     private static Guid Seat(int n) => Guid.Parse($"00000000-0000-0000-0000-{n:D12}");
     private static ParlorState Do(ParlorState s, ParlorCommand c) => ParlorEngine.Apply(s, Decks, c);
 
-    private static ParlorState Started(int players, Pace pace = Pace.Normal, long seed = 7)
+    private static ParlorState Started(int players, Pace pace = Pace.Normal, long seed = 7, CardTable? table = null)
     {
         var s = ParlorEngine.NewEvening(seed, ContentRating.Mature);
         for (var i = 1; i <= players; i++) s = Do(s, new AddParlorPlayer(T0, Seat(i), $"Player {i}", IsHost: i == 1, IsLocal: false));
-        return Do(s, new StartRound(T0, ParlorGames.Poker.Id, pace));
+        return Do(s, new StartRound(T0, ParlorGames.Poker.Id, pace, table));
     }
 
     /// <summary>Whoever is up does this.</summary>
@@ -346,12 +346,35 @@ public class PokerTests
     [Fact]
     public void The_host_can_make_this_hand_the_last()
     {
-        var s = Do(Started(3), new LastPokerHand(T0, 1));
-        Assert.Equal(1, ParlorProjector.Stage(s, T0).Poker!.Hands);
+        var s = Do(Started(3), new LastHand(T0, 1));
+        var view = ParlorProjector.Stage(s, T0).Poker!;
+        Assert.Equal((1, 10, true), (view.Hand, view.Hands, view.Last));
         s = Next(Moves(s, PokerMove.Fold, PokerMove.Fold));
         Assert.Equal(PokerStage.Scores, s.Poker!.Stage);
         // 1,010, then 1,000, then 990.
         Assert.Equal([3, 2, 0], new[] { 1, 2, 0 }.Select(i => s.FindPlayer(Table(s)[i].SeatId)!.Score));
+    }
+
+    [Fact]
+    public void The_host_picks_how_many_hands_it_is_or_plays_until_one_player_has_every_chip()
+    {
+        var s = Started(3, table: new CardTable(Hands: 2));
+        s = Next(Moves(s, PokerMove.Fold, PokerMove.Fold));
+        Assert.True(ParlorProjector.Stage(s, T0).Poker!.Last);
+        Assert.Equal(PokerStage.Scores, Next(Moves(s, PokerMove.Fold, PokerMove.Fold)).Poker!.Stage);
+
+        // Without a number: far past the usual ten, while two still have chips.
+        s = Started(3, table: new CardTable(Hands: null));
+        for (var i = 1; i <= 30; i++)
+        {
+            Assert.Equal((i, null, false), (ParlorProjector.Stage(s, T0).Poker!.Hand, ParlorProjector.Stage(s, T0).Poker!.Hands, ParlorProjector.Stage(s, T0).Poker!.Last));
+            foreach (var p in s.Poker!.Players) (p.Chips, p.InPot, p.Street) = (1_000, 0, 0); // the blinds would have eaten them up
+            s = Next(Moves(s, PokerMove.Fold, PokerMove.Fold));
+        }
+        foreach (var p in s.Poker!.Players.Skip(1)) (p.Chips, p.InPot, p.Street) = (0, 0, 0);
+        s.Poker.Stage = PokerStage.HandOver;
+        Assert.True(ParlorProjector.Stage(s, T0).Poker!.Last);
+        Assert.Equal(PokerStage.Scores, Next(s).Poker!.Stage);
     }
 
     [Fact]

@@ -32,10 +32,14 @@ test('blackjack and poker: bet, play, and keep your cards to yourself', async ({
   // ---- Blackjack
   await tv.getByRole('radiogroup', { name: 'Game' }).getByText(/Blackjack/).first().click()
   await expect(tv.getByText('20 seconds to bet, 45 to play')).toBeVisible()
+  await expect(tv.getByLabel('Hands')).toHaveValue('6')
+  await tv.getByLabel('Hands').selectOption('3')
+  await tv.getByLabel('Decks').selectOption('8')
   await tv.screenshot({ path: `${SHOTS}/100-cards-lobby-tv.png` })
   await tv.getByRole('button', { name: 'Start Blackjack' }).click()
   const table = tv.getByTestId('blackjack-tv')
   await expect(table).toHaveAttribute('data-stage', 'betting')
+  await expect(table).toContainText('Hand 1 of 3 · 8 decks')
   await phones[0].screenshot({ path: `${SHOTS}/100-blackjack-bet-phone.png`, fullPage: true })
   await phones[0].getByRole('radiogroup', { name: 'Your bet' }).getByText('50', { exact: true }).click()
   await phones[0].getByRole('button', { name: 'Bet 50' }).click()
@@ -62,21 +66,38 @@ test('blackjack and poker: bet, play, and keep your cards to yourself', async ({
   await tv.screenshot({ path: `${SHOTS}/100-blackjack-settled-tv.png` })
   await phones[0].screenshot({ path: `${SHOTS}/100-blackjack-settled-phone.png`, fullPage: true })
   await phones[0].getByRole('button', { name: 'Next hand' }).click()
-  await expect(table).toContainText('Hand 2 of 6')
+  await expect(table).toContainText('Hand 2 of 3')
+  await expect(table).toContainText(/\d{3} cards left in the shoe/)
 
   // The rest without anyone betting: the host deals, and whoever hasn't bet sits it out.
-  for (let hand = 2; hand <= 6; hand++) {
-    await expect(table).toContainText(`Hand ${hand} of 6`)
-    await tv.getByRole('button', { name: /^Deal now/ }).click()
-    await expect(hand < 6 ? table.getByText(`Hand ${hand + 1} of 6`) : tv.getByTestId('cards-result')).toBeVisible({ timeout: 10_000 })
-  }
+  await tv.getByRole('button', { name: /^Deal now/ }).click()
+  await expect(table).toContainText('The last hand')
+  await expect(tv.getByRole('button', { name: 'Make this the last hand' })).toHaveCount(0)
+  await tv.getByRole('button', { name: /^Deal now/ }).click()
+  await expect(tv.getByTestId('cards-result')).toBeVisible({ timeout: 10_000 })
   await expect(tv.getByTestId('cards-result')).toContainText('the next game starts afresh')
   await expect(phones[0].getByTestId('cards-result')).toContainText('(you)')
   await tv.screenshot({ path: `${SHOTS}/100-blackjack-scores-tv.png` })
   await phones[0].screenshot({ path: `${SHOTS}/100-blackjack-scores-phone.png`, fullPage: true })
 
+  // Again, with the same decks, but now until the host has had enough.
+  await expect(tv.getByLabel('Decks')).toHaveValue('8')
+  await expect(tv.getByLabel('Hands')).toHaveValue('3')
+  await tv.getByLabel('Hands').selectOption('Keep playing until I stop it')
+  await tv.getByRole('button', { name: 'Play another round' }).click()
+  for (let hand = 1; hand <= 4; hand++) {
+    await expect(phones[0].getByText(`Hand ${hand}`, { exact: true })).toBeVisible()
+    await tv.getByRole('button', { name: /^Deal now/ }).click()
+  }
+  await expect(phones[0].getByText('Hand 5', { exact: true })).toBeVisible()
+  await tv.getByRole('button', { name: 'Make this the last hand' }).click()
+  await expect(phones[0].getByText('The last hand')).toBeVisible()
+  await tv.getByRole('button', { name: /^Deal now/ }).click()
+  await expect(tv.getByTestId('cards-result')).toBeVisible({ timeout: 10_000 })
+
   // ---- Poker
   await tv.getByRole('radiogroup', { name: 'Game' }).getByText(/Poker/).first().click()
+  await expect(tv.getByLabel('Decks')).toHaveCount(0) // always one
   await tv.getByRole('button', { name: 'Start Poker' }).click()
   const poker = tv.getByTestId('poker-tv')
   await expect(poker).toContainText('Blinds 10 and 20')

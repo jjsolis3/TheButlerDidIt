@@ -1780,7 +1780,13 @@ export type BlackjackResultName = 'lost' | 'bust' | 'push' | 'won' | 'blackjack'
 export interface BlackjackView {
   stage: BlackjackStageName
   hand: number
-  hands: number
+  /** How many the host picked, or null to keep playing until they say so (#173) */
+  hands: number | null
+  /** The scores come after this hand */
+  last: boolean
+  decks: number
+  /** Still in the shoe */
+  cardsLeft: number
   deadline: string | null
   /** Only the first while people are playing */
   house: CardCode[]
@@ -1837,7 +1843,10 @@ export type PokerMove = 'fold' | 'check' | 'call' | 'raise'
 export interface PokerView {
   stage: PokerStageName
   hand: number
-  hands: number
+  /** How many the host picked, or null to keep playing until they say so (#173) */
+  hands: number | null
+  /** The scores come after this hand */
+  last: boolean
   deadline: string | null
   smallBlind: number
   bigBlind: number

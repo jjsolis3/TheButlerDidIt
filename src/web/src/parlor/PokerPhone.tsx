@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button, ErrorText } from '../components/ui'
 import type { ParlorStageView, PokerCardsView, PokerMove, PokerSeatView, PokerView } from '../lib/types'
 import { ChipCount, NextHandButton } from './CardPages'
-import { count, pokerOutcome } from './cardText'
+import { count, handTitle, pokerOutcome } from './cardText'
 import { ParlorClock } from './ParlorClock'
 import { CardSlot, PlayingCard } from './PlayingCard'
 import { useStepSeconds } from './useStepSeconds'
@@ -31,13 +31,12 @@ export function PokerPhone({ stage, game, cards, me, invoke }: { stage: ParlorSt
   }
   const up = game.players.find((p) => p.seatId === game.up)
   const outcome = over ? pokerOutcome(game) : null
-  const last = game.hand === game.hands || game.players.filter((p) => p.chips > 0).length < 2
   const out = cards.cards.length === 0
   return (
     <section className="space-y-5" data-testid="poker-phone" data-up={cards.isUp} data-turn={cards.turn}>
       <header className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold tracking-widest text-accent uppercase">{game.hand === game.hands ? 'The last hand' : `Hand ${game.hand} of ${game.hands}`}</p>
+          <p className="text-xs font-semibold tracking-widest text-accent uppercase">{handTitle(game)}</p>
           <h1 className="font-display text-3xl leading-tight lining-nums">{outcome ? (mine.won > 0 ? `You won ${count(mine.won)}!` : outcome.title) : cards.isUp ? 'Your turn!' : `${up?.name}'s turn`}</h1>
           {outcome?.lines.map((line) => (
             <p key={line} className="text-sm text-muted">
@@ -85,7 +84,7 @@ export function PokerPhone({ stage, game, cards, me, invoke }: { stage: ParlorSt
           Show everyone my cards
         </Button>
       )}
-      {cards.canGoOn && <NextHandButton key={`next-${cards.hand}`} last={last} onPress={() => run('NextHand', cards.hand)} />}
+      {cards.canGoOn && <NextHandButton key={`next-${cards.hand}`} last={game.last} onPress={() => run('NextHand', cards.hand)} />}
       <ErrorText>{error}</ErrorText>
     </section>
   )
