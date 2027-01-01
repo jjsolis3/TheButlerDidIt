@@ -69,7 +69,7 @@ test('blend in: one clue each, a secret vote, and the impostor has one try at th
     await page.getByLabel('Your clue').fill(clue)
     await page.getByRole('button', { name: "That's my clue" }).click()
     if (i === 3) {
-      await expect(tv.getByText('loud')).toBeVisible()
+      await expect(tv.getByText('loud', { exact: true })).toBeVisible() // "Cloud" may be on the board
       await tv.screenshot({ path: `${SHOTS}/99-blend-clues-tv.png` })
     }
   }
