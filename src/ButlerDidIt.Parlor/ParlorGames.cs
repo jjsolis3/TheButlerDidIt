@@ -54,8 +54,12 @@ public static class ParlorGames
         "Two of you get the same silly prompt, and both write an answer. They meet on the TV without names, and everyone else votes for the funnier one. Every vote is a laugh.",
         MinPlayers: 3, MaxPlayers: MaxPlayers);
 
+    public static readonly ParlorGame NobodyLeaves = new("nobody-leaves-this-house", "Nobody Leaves This House", "🕯️",
+        "A storm, a locked house, and one of you keeps taking the silver and locking people in the cellar. Everyone taps a name in the dark. By day you talk, and vote. Catch the culprit before the storm is over.",
+        MinPlayers: 4, MaxPlayers: MaxPlayers);
+
     /// <summary>In the order the picker shows them.</summary>
-    public static readonly IReadOnlyList<ParlorGame> All = [DoodleRelay, FlockTogether, BlendIn, SlipUp, MindTheButler, RingForService, BestServedWitty, Blackjack, Poker];
+    public static readonly IReadOnlyList<ParlorGame> All = [DoodleRelay, FlockTogether, BlendIn, SlipUp, MindTheButler, RingForService, BestServedWitty, NobodyLeaves, Blackjack, Poker];
 
     public static ParlorGame? Find(string id) => All.FirstOrDefault(g => g.Id == id);
 }

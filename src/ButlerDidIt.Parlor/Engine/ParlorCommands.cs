@@ -165,6 +165,17 @@ public sealed record LaughAt(DateTimeOffset Now, Guid SeatId, int Round, int Cou
 /// <summary>The host takes an answer off every screen, or puts it back.</summary>
 public sealed record HideWit(DateTimeOffset Now, int Round, int Course, int Answer, bool Hidden) : ParlorCommand(Now);
 
+// ---- Nobody Leaves This House. Everything says which night it's about, or the day after it.
+
+/// <summary>A player taps a name at night. What it does depends on their part.</summary>
+public sealed record TapName(DateTimeOffset Now, Guid SeatId, int Round, int Night, Guid Target) : ParlorCommand(Now);
+
+/// <summary>A player votes for who goes to the cellar. Null: nobody, today.</summary>
+public sealed record VoteToCellar(DateTimeOffset Now, Guid SeatId, int Round, int Night, Guid? Target) : ParlorCommand(Now);
+
+/// <summary>Somebody in the cellar says who they suspect.</summary>
+public sealed record KnockFor(DateTimeOffset Now, Guid SeatId, int Round, int Night, Guid Target) : ParlorCommand(Now);
+
 // ---- Shared by the games that go from one question to the next by themselves.
 
 /// <summary>On from the result that's on the TV: by the host (null), or without a clock by any player (a seat).</summary>

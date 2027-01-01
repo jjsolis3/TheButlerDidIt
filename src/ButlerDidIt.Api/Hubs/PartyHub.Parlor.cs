@@ -342,6 +342,29 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(party.Id, now => new HideWit(now, round, course, answer, hidden));
     }
 
+    // ------------------------------------------------------------------ Nobody Leaves This House (#178)
+
+    /// <summary>A player taps a name in the night. The same action for everyone: what it does is the engine's secret.</summary>
+    public async Task HouseTap(int round, int night, Guid target)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new TapName(now, seatId, round, night, target));
+    }
+
+    /// <summary>A player votes for who goes to the cellar, or for nobody (null).</summary>
+    public async Task HouseVote(int round, int night, Guid? target)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new VoteToCellar(now, seatId, round, night, target));
+    }
+
+    /// <summary>Somebody in the cellar says who they suspect.</summary>
+    public async Task HouseKnock(int round, int night, Guid target)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new KnockFor(now, seatId, round, night, target));
+    }
+
     // ------------------------------------------------------------------ on from a result, in the games that count questions
 
     /// <summary>A player goes on to the next question, when there's no clock to do it.</summary>

@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Atmosphere } from '../lib/sound'
 import { narrator } from '../lib/speech'
 import type { ParlorStageView, WitView } from '../lib/types'
+import { houseAloud } from './houseText'
 
 /**
- * The games' sounds on the TV: Slip-Up's buzzer and gong (#159), and Ring for Service's bell, chime and questions read out
- * loud (#176), and the answers in Best Served Witty (#177). It belongs to the page, not to the round: browsers keep a page silent until someone has clicked it, and the
- * click that starts the round comes before the round does. `quiet` is the butler's mute button: no reading, but the bell stays.
+ * The games' sounds on the TV: Slip-Up's buzzer and gong (#159), Ring for Service's bell, chime and questions read out loud
+ * (#176), the answers in Best Served Witty (#177), and the news in Nobody Leaves This House (#178). It belongs to the page,
+ * not to the round: browsers keep a page silent until someone has clicked it, and the click that starts the round comes
+ * before the round does. `quiet` is the butler's mute button: no reading, but the bell stays.
  */
 export function useGameSounds(stage: ParlorStageView | null, quiet: boolean) {
   const [sound] = useState(() => new Atmosphere())
@@ -42,10 +44,17 @@ export function useGameSounds(stage: ParlorStageView | null, quiet: boolean) {
     if (got) sound.sting('unlock')
   }, [sound, got])
 
+  const house = stage?.house ?? null
+  const hour = house && `${house.stage}-${house.night}`
+  useEffect(() => {
+    if (hour?.startsWith('night')) sound.sting('minute')
+    else if (hour?.startsWith('day')) sound.sting('bell')
+  }, [sound, hour])
+
   // A question is read as its words go up, and stops in the middle of one when somebody rings. Two funny answers are read
   // in the same voice, one after the other. This is the browser talking: nothing a guest wrote goes anywhere.
   const wit = stage?.wit?.stage === 'voting' ? stage.wit : null
-  const question = ring?.askedAt ? ring.question : wit ? spoken(wit) : null
+  const question = ring?.askedAt ? ring.question : wit ? spoken(wit) : house ? houseAloud(house, stage?.aiHost != null) : null
   // A ref, because the voice comes as a new object with every update, and only a new question is a reason to speak.
   const voice = useRef(stage?.aiHost?.voice)
   useEffect(() => {

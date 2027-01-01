@@ -13,7 +13,8 @@ namespace ButlerDidIt.Parlor.Engine;
 /// This class has what every parlor game shares: who's here, starting a round and ending the evening. Each game's own
 /// rules are in their own class (<see cref="DoodleRelay"/>, <see cref="FlockTogether"/>, <see cref="BlendIn"/>,
 /// <see cref="SlipUp"/>, <see cref="MindTheButler"/>, <see cref="Blackjack"/>, <see cref="Poker"/>,
-/// <see cref="RingForService"/>, <see cref="BestServedWitty"/>), working on that game's round.
+/// <see cref="RingForService"/>, <see cref="BestServedWitty"/>,
+/// <see cref="NobodyLeaves"/>), working on that game's round.
 /// </summary>
 public static class ParlorEngine
 {
@@ -43,7 +44,7 @@ public static class ParlorEngine
         switch (command)
         {
             case AddParlorPlayer c: AddPlayer(s, c); break;
-            case RemoveParlorPlayer c: RemovePlayer(s, c); break;
+            case RemoveParlorPlayer c: RemovePlayer(s, decks, c); break;
             case SetParlorPlayerPhoto c: (s.FindPlayer(c.SeatId) ?? throw new GameRuleException("You're not at this party.")).PhotoUrl = c.PhotoUrl; break;
             case StartRound c: Start(s, decks, c); break;
             case UseDeck c: Use(s, c.Deck); break;
@@ -55,7 +56,7 @@ public static class ParlorEngine
             case SkipCues c: foreach (var cue in s.Cues.Where(x => x.Id < c.BeforeCueId && x.Text is null)) cue.Skipped = true; break;
             // What the butler said goes as well: its recordings are deleted at the same time.
             case ForgetKeepsakes c: s.Keepsakes.RemoveAll(k => c.All || !k.Shown); s.Cues.Clear(); break;
-            case ParlorTick c: TimeIsUp(s, c.Now); break;
+            case ParlorTick c: TimeIsUp(s, decks, c.Now); break;
             case CallTime c: s.Current!.Deadline = c.Now; break;
             case HandInPage c: DoodleRelay.HandIn(Relay(s), s, c); break;
             case TurnPage c: DoodleRelay.Turn(Relay(s), s, c); break;
@@ -93,6 +94,9 @@ public static class ParlorEngine
             case ServeWit c: BestServedWitty.HandIn(Wit(s), s, c); break;
             case LaughAt c: BestServedWitty.Vote(Wit(s), s, c); break;
             case HideWit c: BestServedWitty.Hide(Wit(s), c); break;
+            case TapName c: NobodyLeaves.Tap(House(s), s, decks, c); break;
+            case VoteToCellar c: NobodyLeaves.Vote(House(s), s, c); break;
+            case KnockFor c: NobodyLeaves.Knock(House(s), c); break;
             case GoOn c: OnToTheNext(s, c); break;
             case LastHand: CardGame(s)!.LastCalled = true; break;
             case NextHand c: OnToTheNextHand(s, c); break;
@@ -152,6 +156,9 @@ public static class ParlorEngine
         ServeWit c => s.Wit is not { Stage: WitStage.Writing } r || c.Round != s.Round || !BestServedWitty.ToWrite(r, c.SeatId).Contains(c.Course),
         LaughAt c => s.Wit is not { } r || c.Round != s.Round || c.Course != r.Index || !BestServedWitty.CanVote(r, c.SeatId),
         HideWit c => s.Wit is not { Stage: WitStage.Voting or WitStage.Counted } r || c.Round != s.Round || c.Course != r.Index,
+        TapName c => s.House is not { } r || c.Round != s.Round || c.Night != r.Night || !NobodyLeaves.CanTap(r, c.SeatId),
+        VoteToCellar c => s.House is not { } r || c.Round != s.Round || c.Night != r.Night || !NobodyLeaves.CanVote(r, c.SeatId),
+        KnockFor c => s.House is not { } r || c.Round != s.Round || c.Night != r.Night || !NobodyLeaves.CanKnock(r, c.SeatId),
         GoOn c => c.Round != s.Round || c.Number != ResultUp(s),
         LastHand c => CardGame(s) is not { IsOver: false } r || c.Round != s.Round || r.IsLastHand,
         NextHand c => c.Round != s.Round || c.Hand != (s.Blackjack is { Stage: BlackjackStage.Settled } b ? b.Hand : s.Poker is { Stage: PokerStage.HandOver } p ? p.Hand : -1),
@@ -167,6 +174,7 @@ public static class ParlorEngine
     private static PokerRound PokerTable(ParlorState s) => s.Poker ?? throw NoRound();
     private static RingRound Ring(ParlorState s) => s.Ring ?? throw NoRound();
     private static WitRound Wit(ParlorState s) => s.Wit ?? throw NoRound();
+    private static HouseRound House(ParlorState s) => s.House ?? throw NoRound();
     private static ICardGame? CardGame(ParlorState s) => s.Current as ICardGame;
     private static Keepsake Find(ParlorState s, int id) => s.Keepsakes.Find(k => k.Id == id) ?? throw new GameRuleException("That isn't kept any more.");
     private static GameRuleException NoRound() => new("There's no round of that game going.");
@@ -174,7 +182,7 @@ public static class ParlorEngine
     /// <summary>Time was up, and the tick that says so just hasn't come round yet.</summary>
     private static bool IsLate(ParlorState s, DateTimeOffset now) => NextDueAt(s) is { } due && now >= due;
 
-    private static void TimeIsUp(ParlorState s, DateTimeOffset now)
+    private static void TimeIsUp(ParlorState s, ParlorDecks decks, DateTimeOffset now)
     {
         switch (s.Current)
         {
@@ -187,6 +195,7 @@ public static class ParlorEngine
             case PokerRound r: Poker.TimeIsUp(r, s, now); break;
             case RingRound r: RingForService.TimeIsUp(r, s, now); break;
             case WitRound r: BestServedWitty.TimeIsUp(r, s, now); break;
+            case HouseRound r: NobodyLeaves.TimeIsUp(r, s, decks, now); break;
         }
     }
 
@@ -195,6 +204,7 @@ public static class ParlorEngine
     {
         RingRound { Stage: RingStage.Ready or RingStage.Told } r => r.Index,
         WitRound { Stage: WitStage.Counted } r => r.Index,
+        HouseRound { Stage: HouseStage.Verdict } r => r.Night,
         _ => null,
     };
 
@@ -208,8 +218,12 @@ public static class ParlorEngine
             if (!CanGoOn(s)) throw new GameRuleException("The next one comes by itself.");
             if (s.Current!.Seats.All(x => x.SeatId != seat)) throw new GameRuleException("You're in from the next round.");
         }
-        if (s.Current is RingRound ring) RingForService.Next(ring, s, c.Now);
-        else BestServedWitty.Serve(Wit(s), s, c.Now);
+        switch (s.Current)
+        {
+            case RingRound r: RingForService.Next(r, s, c.Now); break;
+            case WitRound r: BestServedWitty.Serve(r, s, c.Now); break;
+            case HouseRound r: NobodyLeaves.Next(r, s, c.Now); break;
+        }
     }
 
     private static void OnToTheNextHand(ParlorState s, NextHand c)
@@ -233,7 +247,7 @@ public static class ParlorEngine
         s.Players.Add(new ParlorPlayer { SeatId = c.SeatId, Name = name, IsHost = c.IsHost });
     }
 
-    private static void RemovePlayer(ParlorState s, RemoveParlorPlayer c)
+    private static void RemovePlayer(ParlorState s, ParlorDecks decks, RemoveParlorPlayer c)
     {
         s.Players.RemoveAll(p => p.SeatId == c.SeatId);
         // The others shouldn't wait for someone who's gone.
@@ -248,6 +262,7 @@ public static class ParlorEngine
             case PokerRound r: Poker.SomeoneLeft(r, s, c.SeatId, c.Now); break;
             case RingRound r: RingForService.SomeoneLeft(r, s, c.SeatId, c.Now); break;
             case WitRound r: BestServedWitty.SomeoneLeft(r, s, c.SeatId, c.Now); break;
+            case HouseRound r: NobodyLeaves.SomeoneLeft(r, s, decks, c.SeatId, c.Now); break;
         }
     }
 
@@ -279,6 +294,7 @@ public static class ParlorEngine
         else if (game == ParlorGames.Poker) s.Poker = Poker.Deal(s, c.Table, rng, c.Now);
         else if (game == ParlorGames.RingForService) s.Ring = RingForService.Deal(s, decks, rng, c.Now);
         else if (game == ParlorGames.BestServedWitty) s.Wit = BestServedWitty.Deal(s, decks, rng, c.Now);
+        else if (game == ParlorGames.NobodyLeaves) s.House = NobodyLeaves.Deal(s, decks, rng, c.Now);
         else throw new GameRuleException($"{game.Title} isn't ready to play yet.");
         EveningHost.Opens(s, c.Now);
     }

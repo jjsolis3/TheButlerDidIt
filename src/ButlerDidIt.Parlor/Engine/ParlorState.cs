@@ -97,6 +97,9 @@ public sealed class ParlorState
     /// <summary>Best Served Witty's round.</summary>
     public WitRound? Wit { get; set; }
 
+    /// <summary>Nobody Leaves This House's game.</summary>
+    public HouseRound? House { get; set; }
+
     /// <summary>The rounds played so far, for the recap (#167).</summary>
     public List<RoundNote> Notes { get; set; } = [];
 
@@ -117,13 +120,13 @@ public sealed class ParlorState
 
     /// <summary>The round being played or just finished, whichever game it is.</summary>
     [JsonIgnore]
-    public IParlorRound? Current => new IParlorRound?[] { Relay, Flock, Blend, Slip, Butler, Blackjack, Poker, Ring, Wit }.FirstOrDefault(r => r is not null);
+    public IParlorRound? Current => new IParlorRound?[] { Relay, Flock, Blend, Slip, Butler, Blackjack, Poker, Ring, Wit, House }.FirstOrDefault(r => r is not null);
 
     /// <summary>Puts the last round away. What people drew, wrote and voted has done its job, and nothing shows it any more.</summary>
     public void ClearRound()
     {
         (Relay, Flock, Blend, Slip, Butler) = (null, null, null, null, null);
-        (Blackjack, Poker, Ring, Wit) = (null, null, null, null);
+        (Blackjack, Poker, Ring, Wit, House) = (null, null, null, null, null);
     }
 
     public ParlorPlayer? FindPlayer(Guid seatId) => Players.FirstOrDefault(p => p.SeatId == seatId);

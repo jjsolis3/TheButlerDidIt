@@ -36,6 +36,13 @@ Blackjack and Poker (#165) play with ordinary cards, so they have no deck to wri
 // content/parlor/best-served-witty.json
 { "family": ["A terrible name for a hamster", "…"],
   "mature": ["The worst thing to say at the start of a wedding speech", "…"] }
+
+// content/parlor/nobody-leaves-this-house.json: the houses and the morning's news (for everybody), and what goes missing
+{ "houses": [{ "name": "Snowdrop Lodge", "why": "It has snowed up to the second floor, and the shovel is outside." }],
+  "found": ["{name}'s bed hasn't been slept in. The cellar has.", "…"],
+  "quiet": ["All the chairs are taken at breakfast. One of you is counting them again.", "…"],
+  "family": ["the silver teapot", "…"],
+  "mature": ["the corkscrew", "…"] }
 ```
 
 The app checks every deck when it starts, and won't start with a broken one:
@@ -46,6 +53,7 @@ The app checks every deck when it starts, and won't start with a broken one:
   - Mind the Butler: 300 words of up to 16 characters for everyone, which is fifteen boards, and no two the same ("Star" and "Stars" are). Adults get extra words on top;
   - Ring for Service: 80 questions of up to 120 characters, which is eight rounds. The answers can be 40 characters, and the note 140;
   - Best Served Witty: 60 prompts of up to 100 characters;
+  - Nobody Leaves This House: 20 houses, 12 lines for a morning when somebody was locked up (each with `{name}` in it) and 12 for when nobody was, all up to 140 characters, and 60 things to go missing of up to 40;
 - nothing empty, no spaces around anything, and none twice;
 - nothing gruesome, rude or boozy in the Family deck (a short word list: still read them through yourself).
 
@@ -86,6 +94,12 @@ The app checks every deck when it starts, and won't start with a broken one:
 - **A hundred possible answers,** and no fact to know.
 - **Never about somebody in the room.** People go for the easy joke, and it's read out loud.
 
+**Writing for Nobody Leaves This House:**
+- **Nobody is ever hurt.** People are locked in a cellar with the jam, and complain about it.
+- **Silly, and a little bit spooky.** It's read out loud, so read it out loud yourself first.
+- **Nobody is he or she.** `{name}` can be anyone: write "they".
+- **What goes missing is written as in a list:** "the silver teapot", with "the", and no capital.
+
 **For all of them:**
 - **Our own, always.** No lines from other games' cards, and no brands, famous characters or real people.
 - **Adults means cheeky, not crude.** Nothing about hurting people, and nothing you'd be sorry to see on a TV in front of the in-laws.
@@ -105,6 +119,7 @@ A host can write a deck of their own, or have the AI write one about their eveni
 | Mind the Butler, words for doors | asks for 40, happy with 20 | up to 200 |
 | Ring for Service, questions | asks for 20, happy with 10 | up to 100 |
 | Best Served Witty, prompts | asks for 18, happy with 8 | up to 200 |
+| Nobody Leaves This House, things that go missing | asks for 15, happy with 6 | up to 200 |
 
 The lengths are the same as above. Slip-Up's rules are always ours: they're about how people talk, not what about. In Mind the Butler at most ten of a board's twenty words are the host's, and the rest are ours. Trivia an AI wrote can be wrong, so the editor asks hosts to read it through first. To try the AI's side without a real one, the Fake provider always writes *The Fake Vacation* (`FakeParlorDeck.json`).
 

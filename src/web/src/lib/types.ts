@@ -1568,6 +1568,8 @@ export interface PersonalDeck {
   ringForService: TriviaCard[]
   /** Prompts for a funny answer */
   bestServedWitty: string[]
+  /** Things that go missing in Nobody Leaves This House */
+  nobodyLeaves: string[]
 }
 
 /** A question for Ring for Service, with its right answer and three wrong ones. */
@@ -1635,6 +1637,7 @@ export interface ParlorStageView {
   poker: PokerView | null
   ring: RingView | null
   wit: WitView | null
+  house: HouseView | null
   /** The standings of the host's season, tonight included (#167). Only between rounds and at the end; null without a season */
   season: SeasonView | null
   /** There's something for the recap to tell */
@@ -1813,6 +1816,8 @@ export interface ParlorPlayerScreen {
   bell: RingBellView | null
   /** Best Served Witty: what this player still has to write, and their vote; null when they aren't in the round */
   wit: WitPartView | null
+  /** Nobody Leaves This House: who this player is, and what they can do now; null when they aren't in the round */
+  house: HousePartView | null
 }
 
 /** A playing card: its rank, then its suit. "QS" is the queen of spades, and "TH" the ten of hearts. */
@@ -2195,6 +2200,75 @@ export interface RingBellView {
   /** For whoever rang: the answers to pick from. Empty for everyone else */
   choices: { number: number; text: string }[]
   /** There's no clock, so anyone can go on to the next question */
+  canGoOn: boolean
+}
+
+export type HouseStageName = 'night' | 'day' | 'verdict' | 'scores'
+export type HousePart = 'guest' | 'culprit' | 'inspector' | 'housekeeper'
+
+/** A game of Nobody Leaves This House on the TV (#178): only what everybody in the room may know. */
+export interface HouseView {
+  stage: HouseStageName
+  house: string
+  /** Why nobody can leave it */
+  why: string
+  /** Which night it is, or the day after it, from 1: sent back with every tap */
+  night: number
+  /** How many the storm lasts */
+  nights: number
+  deadline: string | null
+  /** What has gone missing so far */
+  loot: string[]
+  /** How many there were at the start */
+  culprits: number
+  /** How many have tapped a name tonight, out of everyone upstairs. Never who */
+  tapped: number
+  upstairs: number
+  /** What the last night brought. By day, until the next night */
+  news: { line: string; taken: string | null; part: HousePart | null; suspects: string[] } | null
+  seats: HouseSeatView[]
+  /** Who the vote sent to the cellar, with the verdict. Null when they couldn't agree */
+  sent: { name: string; part: HousePart } | null
+  outcome: 'caught' | 'gotAway' | 'calledOff' | null
+}
+
+export interface HouseSeatView {
+  seatId: string
+  name: string
+  /** What they were. Only for somebody in the cellar, and for everyone once it's over */
+  part: HousePart | null
+  inCellar: boolean
+  /** By day: they've voted. For whom comes with the verdict */
+  voted: boolean
+  /** With the verdict: the name they voted for, or "nobody" */
+  vote: string | null
+  /** From the cellar: whom they suspect */
+  knock: string | null
+  points: number | null
+}
+
+/** A player's own part in it, and what they know that nobody else does. */
+export interface HousePartView {
+  round: number
+  night: number
+  part: HousePart
+  /** What they tap tonight does nothing yet */
+  practice: boolean
+  /** For a culprit: who's in it with them */
+  partners: string[]
+  /** For the inspector: what they've found out */
+  findings: { night: number; name: string; culprit: boolean }[]
+  /** For the housekeeper: who'd be in the cellar without them */
+  saved: string[]
+  canTap: boolean
+  /** Whom they tapped tonight */
+  tapped: string | null
+  /** For the housekeeper: whom they can't sit with again */
+  notTonight: string | null
+  canVote: boolean
+  canKnock: boolean
+  knock: string | null
+  /** Anyone can go on from the verdict, since there's no clock to do it */
   canGoOn: boolean
 }
 

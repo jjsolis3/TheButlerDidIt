@@ -11,7 +11,7 @@ public interface IParlorDeck
 }
 
 /// <summary>Every game's prompts, written by us in content/parlor: one file per game.</summary>
-public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogether, TopicDeck BlendIn, SlipDeck SlipUp, WordDeck MindTheButler, TriviaDeck RingForService, WitDeck BestServedWitty)
+public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogether, TopicDeck BlendIn, SlipDeck SlipUp, WordDeck MindTheButler, TriviaDeck RingForService, WitDeck BestServedWitty, HouseDeck NobodyLeaves)
 {
     /// <summary>The longest text a card can be remembered by: what a host's parties have seen is kept in the database.</summary>
     public const int MaxCard = 160;
@@ -20,17 +20,18 @@ public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogethe
     {
         T Deck<T>(ParlorGame game) => GameJson.Deserialize<T>(File.ReadAllText(Path.Combine(root, $"{game.Id}.json")));
         return new(Deck<PromptDeck>(ParlorGames.DoodleRelay), Deck<PromptDeck>(ParlorGames.FlockTogether), Deck<TopicDeck>(ParlorGames.BlendIn), Deck<SlipDeck>(ParlorGames.SlipUp), Deck<WordDeck>(ParlorGames.MindTheButler),
-            Deck<TriviaDeck>(ParlorGames.RingForService), Deck<WitDeck>(ParlorGames.BestServedWitty));
+            Deck<TriviaDeck>(ParlorGames.RingForService), Deck<WitDeck>(ParlorGames.BestServedWitty), Deck<HouseDeck>(ParlorGames.NobodyLeaves));
     }
 
     public IEnumerable<(ParlorGame Game, IParlorDeck Deck)> All =>
         [(ParlorGames.DoodleRelay, DoodleRelay), (ParlorGames.FlockTogether, FlockTogether), (ParlorGames.BlendIn, BlendIn), (ParlorGames.SlipUp, SlipUp), (ParlorGames.MindTheButler, MindTheButler),
-            (ParlorGames.RingForService, RingForService), (ParlorGames.BestServedWitty, BestServedWitty)];
+            (ParlorGames.RingForService, RingForService), (ParlorGames.BestServedWitty, BestServedWitty), (ParlorGames.NobodyLeaves, NobodyLeaves)];
 
     /// <summary>Every card, board and rule a party of this kind can be dealt, by the text that remembers it's been seen.</summary>
     public IEnumerable<string> CardsFor(ContentRating rating) =>
         [.. DoodleRelay.For(rating), .. FlockTogether.For(rating), .. BlendIn.For(rating).Select(b => b.Topic), .. SlipUp.For(rating), .. SlipUp.Rules, .. MindTheButler.For(rating),
-            .. RingForService.For(rating).Select(q => q.Question), .. BestServedWitty.For(rating)];
+            .. RingForService.For(rating).Select(q => q.Question), .. BestServedWitty.For(rating),
+            .. NobodyLeaves.Houses.Select(h => h.Name), .. NobodyLeaves.For(rating)];
 
     /// <summary>Every problem with every deck. The app refuses to start with any, like a broken mystery or room.</summary>
     public List<string> Problems() => All.SelectMany(d => d.Deck.Problems().Select(p => $"{d.Game.Id}: {p}")).ToList();
@@ -240,3 +241,48 @@ public sealed record TriviaCard(string Question, string Answer, IReadOnlyList<st
         foreach (var p in DeckChecks.SameWords($"“{Question}”", [Answer, .. Wrong])) yield return p;
     }
 }
+
+/// <summary>Nobody Leaves This House: the houses, what goes missing in them, and how the TV tells the morning's news.</summary>
+public sealed record HouseDeck : IParlorDeck
+{
+    public IReadOnlyList<House> Houses { get; init; } = [];
+
+    /// <summary>Somebody was locked up in the night. Each has <c>{name}</c> in it.</summary>
+    public IReadOnlyList<string> Found { get; init; } = [];
+
+    /// <summary>Nobody was.</summary>
+    public IReadOnlyList<string> Quiet { get; init; } = [];
+
+    /// <summary>Things that go missing, as they'd be in a list: "the silver teapot".</summary>
+    public IReadOnlyList<string> Family { get; init; } = [];
+
+    /// <summary>Extra things for grown-ups.</summary>
+    public IReadOnlyList<string> Mature { get; init; } = [];
+
+    public const int MinHouses = 20;
+    public const int MinLines = 12;
+
+    /// <summary>A dozen games at a full table.</summary>
+    public const int MinLoot = 60;
+    public const int MaxLoot = 40;
+    private const int MaxName = 30;
+    private const int MaxLine = 140;
+
+    public int Count => Houses.Count + Found.Count + Quiet.Count + Family.Count + Mature.Count;
+
+    public IReadOnlyList<string> For(ContentRating rating) => rating == ContentRating.Family ? Family : [.. Family, .. Mature];
+
+    public IEnumerable<string> Problems() =>
+    [
+        .. AtLeast("houses", Houses.Count, MinHouses), .. AtLeast("found lines", Found.Count, MinLines), .. AtLeast("quiet lines", Quiet.Count, MinLines), .. AtLeast("family list", Family.Count, MinLoot),
+        .. DeckChecks.Lengths(Houses.Select(h => h.Name), MaxName), .. DeckChecks.Lengths([.. Houses.Select(h => h.Why), .. Found, .. Quiet], MaxLine), .. DeckChecks.Lengths(For(ContentRating.Mature), MaxLoot),
+        .. DeckChecks.Twice("the houses", Houses.Select(h => h.Name)), .. DeckChecks.Twice("the lines", Found.Concat(Quiet)), .. DeckChecks.Twice("the lists", For(ContentRating.Mature)),
+        .. Found.Where(x => !x.Contains("{name}")).Select(x => $"“{x}” doesn't say who, with {{name}}"),
+        .. DeckChecks.ForFamilies([.. Houses.SelectMany(h => new[] { h.Name, h.Why }), .. Found, .. Quiet, .. Family]),
+    ];
+
+    private static IEnumerable<string> AtLeast(string what, int count, int min) => count < min ? [$"the {what} need at least {min}, and there are {count}"] : [];
+}
+
+/// <param name="Why">Why nobody can leave it tonight.</param>
+public sealed record House(string Name, string Why);

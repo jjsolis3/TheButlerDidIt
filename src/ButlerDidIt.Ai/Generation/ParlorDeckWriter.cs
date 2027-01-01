@@ -41,6 +41,8 @@ public sealed class ParlorDeckWriter(AiGateway ai)
         new(ParlorGames.RingForService, "ringForService", 20, 10, "trivia questions", d => d.RingForService.Count),
         // A round for six. Everyone hears every one of them, so they're used up fast.
         new(ParlorGames.BestServedWitty, "bestServedWitty", 18, 8, "prompts for funny answers", d => d.BestServedWitty.Count),
+        // One goes missing every night, so that's a few games.
+        new(ParlorGames.NobodyLeaves, "nobodyLeaves", 15, 6, "things that go missing", d => d.NobodyLeaves.Count),
     ];
 
     public async Task<ParlorDeckResult> WriteAsync(ParlorDeckRequest request, AiCallContext context, IProgress<string>? progress, CancellationToken ct)
@@ -99,7 +101,7 @@ public sealed class ParlorDeckWriter(AiGateway ai)
         DoodleRelay = [.. deck.DoodleRelay, .. more.DoodleRelay ?? []], FlockTogether = [.. deck.FlockTogether, .. more.FlockTogether ?? []],
         BlendIn = [.. deck.BlendIn, .. more.BlendIn ?? []], SlipUp = [.. deck.SlipUp, .. more.SlipUp ?? []],
         MindTheButler = [.. deck.MindTheButler, .. more.MindTheButler ?? []], RingForService = [.. deck.RingForService, .. more.RingForService ?? []],
-        BestServedWitty = [.. deck.BestServedWitty, .. more.BestServedWitty ?? []],
+        BestServedWitty = [.. deck.BestServedWitty, .. more.BestServedWitty ?? []], NobodyLeaves = [.. deck.NobodyLeaves, .. more.NobodyLeaves ?? []],
     }).Tidied();
 
     private static string TitleFrom(string about)
@@ -140,7 +142,8 @@ public sealed class ParlorDeckWriter(AiGateway ai)
           "slipUp": ["a phrase to describe, at most {{{SlipDeck.MaxPhrase}}} characters"],
           "mindTheButler": ["a word for a door, at most {{{WordDeck.MaxLength}}} characters"],
           "ringForService": [{"question": "at most {{{TriviaCard.MaxQuestion}}} characters", "answer": "at most {{{TriviaCard.MaxAnswer}}} characters", "wrong": ["exactly {{{TriviaCard.WrongAnswers}}}, at most {{{TriviaCard.MaxAnswer}}} characters each"], "note": "one more true thing about it, at most {{{TriviaCard.MaxNote}}} characters"}],
-          "bestServedWitty": ["a prompt for a funny answer, at most {{{WitDeck.MaxLength}}} characters"]
+          "bestServedWitty": ["a prompt for a funny answer, at most {{{WitDeck.MaxLength}}} characters"],
+          "nobodyLeaves": ["something that goes missing, at most {{{HouseDeck.MaxLoot}}} characters"]
         }
 
         - doodleRelay: people draw these badly, and others guess. Something you can see, and two things that don't belong
@@ -160,5 +163,8 @@ public sealed class ParlorDeckWriter(AiGateway ai)
         - bestServedWitty: two people each write a short answer, and the others vote for the funnier one. The prompt sets up
           the joke and leaves the punch line to them, so it must have a hundred answers and never be funny all by itself:
           "The worst thing to hear from your tour guide". Never ask for a joke about one of the people.
+        - nobodyLeaves: a whodunit in a locked house, where something goes missing every night. Things a thief could really
+          carry off and somebody would really miss, the sillier the better, as they'd be in a list: "the last clean towel",
+          "Dad's car keys". Never money, medicine or anything that would worry somebody.
         """;
 }

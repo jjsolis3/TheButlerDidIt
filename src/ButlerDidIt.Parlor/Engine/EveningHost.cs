@@ -75,6 +75,8 @@ public static class EveningHost
             s.Notes.Any(n => n.GameId == game.Id) ? "They've played it before tonight." : $"It's the first time tonight. How it goes: {game.Summary}",
             // In the order they joined. The round's own order can be a secret: in Doodle Relay it says whose drawing you're guessing.
             $"Playing: {Names(s.Players.Where(p => s.Current!.Seats.Any(x => x.SeatId == p.SeatId)).Select(p => p.Name))}.",
+            // A scene to set, out of our own deck. Who did it isn't known to anybody yet, and the butler isn't told either.
+            .. s.House is { } house ? [$"It's set at {house.House}. Nobody can leave, because: {house.Why}"] : Array.Empty<string>(),
             .. InFront(s),
         ]);
     }
@@ -142,7 +144,8 @@ public static class EveningHost
     public static bool Fits(ParlorState s, HostCue cue) => s.AiHost.On && cue.Round == s.Round && cue.Kind switch
     {
         HostCueKind.Opening => s.Phase == ParlorPhase.Playing && s.Current is { IsOver: false } && s.Slip is null or { Turn: 0, Stage: SlipStage.Ready }
-            && s.Ring is null or { Stage: RingStage.Ready } && s.Wit is null or { Stage: WitStage.Writing },
+            && s.Ring is null or { Stage: RingStage.Ready } && s.Wit is null or { Stage: WitStage.Writing }
+            && s.House is null or { Stage: HouseStage.Night, Night: 1 },
         HostCueKind.Result => s.BetweenRounds,
         _ => s.Phase == ParlorPhase.Finished,
     };

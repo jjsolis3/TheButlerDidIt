@@ -70,10 +70,11 @@ internal static class Diary
             BlackjackRound or PokerRound => MostChips(s),
             RingRound r => About(r),
             WitRound r => About(r),
+            HouseRound r => About(r),
             _ => ([], []),
         };
         // Called off: there's nothing to tell.
-        if (round is BlendRound { Outcome: BlendOutcome.CalledOff } or ButlerRound { Outcome: ButlerOutcome.CalledOff }) return null;
+        if (round is BlendRound { Outcome: BlendOutcome.CalledOff } or ButlerRound { Outcome: ButlerOutcome.CalledOff } or HouseRound { Outcome: HouseOutcome.CalledOff }) return null;
 
         var note = new RoundNote { Round = s.Round, GameId = s.GameId!, Winners = Winners(s), Moments = moments };
         s.Notes.Add(note);
@@ -199,6 +200,21 @@ internal static class Diary
         {
             By = NameOf(r, x.Best.SeatId), Title = x.Course.Prompt, Text = x.Best.Text, Foot = x.Best.Laughs == 1 ? "1 laugh" : $"{x.Best.Laughs} laughs",
         }).ToList());
+    }
+
+    private static (List<Moment>, List<Keepsake>) About(HouseRound r)
+    {
+        var culprits = r.Culprits.Select(x => NameOf(r, x)).ToList();
+        var did = $"{Names(culprits)} did it at {r.House}";
+        List<Moment> moments =
+        [
+            new("🕯️", r.Outcome == HouseOutcome.Caught
+                ? $"{did}, and {(culprits.Count == 1 ? "was" : "were both")} in the cellar by day {r.Night}."
+                : $"{did}, and got away with {Names(r.Loot.Take(r.Night).ToList())}."),
+        ];
+        if (r.Saved.Count > 0)
+            moments.Add(new("🛏️", $"{NameOf(r, r.Parts.First(p => p.Value == HousePart.Housekeeper).Key)} kept {Names(r.Saved.Distinct().Select(x => NameOf(r, x)).ToList())} out of the cellar."));
+        return (moments, []);
     }
 
     private static (List<Moment>, List<Keepsake>) MostChips(ParlorState s)

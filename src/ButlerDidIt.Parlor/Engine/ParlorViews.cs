@@ -25,6 +25,7 @@ public sealed record ParlorStageView(
     PokerView? Poker,
     RingView? Ring,
     WitView? Wit,
+    HouseView? House,
     /// <summary>The standings of the host's season, tonight included. Only between rounds and at the end; null without a season.</summary>
     SeasonView? Season,
     /// <summary>There's something for the recap to tell.</summary>
@@ -105,7 +106,9 @@ public sealed record ParlorPlayerScreen(int Version, ParlorStageView Stage, Guid
     /// <summary>Ring for Service: this player's bell, and the answers once they've rung it; null when they aren't in the round.</summary>
     RingBellView? Bell,
     /// <summary>Best Served Witty: what this player still has to write, and their vote; null when they aren't in the round.</summary>
-    WitPartView? Wit);
+    WitPartView? Wit,
+    /// <summary>Nobody Leaves This House: who this player is, and what they can do now; null when they aren't in the round.</summary>
+    HousePartView? House);
 
 /// <summary>The one page a player works from: nothing else about the pad, not even whose it is.</summary>
 /// <param name="Phrase">The words to draw.</param>
@@ -340,6 +343,42 @@ public sealed record WitSeatView(Guid SeatId, string Name, bool Done, int Laughs
 public sealed record WitPartView(int Round, IReadOnlyList<WitPromptView> ToWrite, int Prompts, int? Mine, bool CanVote, int? Vote, bool CanGoOn);
 
 public sealed record WitPromptView(int Course, string Prompt);
+
+/// <summary>A game of Nobody Leaves This House on the TV: only what everybody in the room may know.</summary>
+/// <param name="Night">Which night it is, or the day after it, from 1: sent back with every tap.</param>
+/// <param name="Nights">How many the storm lasts.</param>
+/// <param name="Loot">What has gone missing so far.</param>
+/// <param name="Culprits">How many there were at the start.</param>
+/// <param name="Tapped">How many have tapped a name tonight, out of everyone upstairs. Never who.</param>
+/// <param name="News">What the last night brought. By day, until the next night.</param>
+/// <param name="Sent">Who the vote sent to the cellar, with the verdict. Null when they couldn't agree.</param>
+public sealed record HouseView(HouseStage Stage, string House, string Why, int Night, int Nights, DateTimeOffset? Deadline, IReadOnlyList<string> Loot, int Culprits,
+    int Tapped, int Upstairs, HouseNewsView? News, IReadOnlyList<HouseSeatView> Seats, HouseSentView? Sent, HouseOutcome? Outcome);
+
+/// <param name="Taken">Who was found in the cellar, and what they were.</param>
+/// <param name="Suspects">Whom the guests suspected most.</param>
+public sealed record HouseNewsView(string Line, string? Taken, HousePart? Part, IReadOnlyList<string> Suspects);
+
+/// <param name="Part">What they were. Only for somebody in the cellar, and for everyone once it's over.</param>
+/// <param name="Voted">By day: they've voted. For whom comes with the verdict.</param>
+/// <param name="Vote">With the verdict: the name they voted for, or "nobody".</param>
+/// <param name="Knock">From the cellar: whom they suspect.</param>
+/// <param name="Points">Once the round is over: what it gave them.</param>
+public sealed record HouseSeatView(Guid SeatId, string Name, HousePart? Part, bool InCellar, bool Voted, string? Vote, string? Knock, int? Points);
+
+public sealed record HouseSentView(string Name, HousePart Part);
+
+/// <param name="Practice">What they tap tonight does nothing yet.</param>
+/// <param name="Partners">For a culprit: who's in it with them.</param>
+/// <param name="Findings">For the inspector: what they've found out.</param>
+/// <param name="Saved">For the housekeeper: who'd be in the cellar without them.</param>
+/// <param name="Tapped">Whom they tapped tonight.</param>
+/// <param name="NotTonight">For the housekeeper: whom they can't sit with again.</param>
+/// <param name="CanGoOn">Anyone can go on from the verdict, since there's no clock to do it.</param>
+public sealed record HousePartView(int Round, int Night, HousePart Part, bool Practice, IReadOnlyList<string> Partners, IReadOnlyList<HouseFindingView> Findings, IReadOnlyList<string> Saved,
+    bool CanTap, Guid? Tapped, Guid? NotTonight, bool CanVote, bool CanKnock, Guid? Knock, bool CanGoOn);
+
+public sealed record HouseFindingView(int Night, string Name, bool Culprit);
 
 /// <summary>The evening's recap (#167). No seats, no codes: nothing that leads back to the party.</summary>
 /// <param name="Players">Best first.</param>

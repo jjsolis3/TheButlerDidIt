@@ -360,6 +360,94 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_game_of_nobody_leaves_this_house_goes_from_night_to_day_to_the_verdict()
+    {
+        var (_, cookie, party) = await EveningAsync();
+        await using var tv = await app.ConnectAsync(cookie: cookie);
+        var phones = new Dictionary<Guid, HubConnection>();
+        try
+        {
+            foreach (var name in new[] { "Ada", "Ben", "Cleo", "Dev" }) { var seat = await JoinAsync(party.Code, name); phones[seat.SeatId] = await app.ConnectAsync(seat.Token); }
+            await tv.InvokeAsync("ParlorStart", party.Code, ParlorGames.NobodyLeaves.Id, Pace.NoClock);
+            async Task<HouseView> View() => (await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code)).House!;
+            async Task<HousePartView> Part(Guid seat) => (await phones[seat].InvokeAsync<ParlorPlayerScreen>("JoinSeat")).House!;
+            async Task<Guid> The(HousePart part) { foreach (var seat in phones.Keys) if ((await Part(seat)).Part == part) return seat; throw new InvalidOperationException(); }
+            var (culprit, inspector, keeper, guest) = (await The(HousePart.Culprit), await The(HousePart.Inspector), await The(HousePart.Housekeeper), await The(HousePart.Guest));
+            Assert.All((await View()).Seats, s => Assert.Null(s.Part));
+
+            // The first night: one of them learns something.
+            foreach (var (seat, target) in new[] { (culprit, guest), (inspector, culprit), (keeper, guest), (guest, culprit) }) await phones[seat].InvokeAsync("HouseTap", 1, 1, target);
+            var view = await View();
+            Assert.Equal((HouseStage.Day, 1, null), (view.Stage, view.Night, view.News!.Taken));
+            Assert.True(Assert.Single((await Part(inspector)).Findings).Culprit);
+            Assert.Empty((await Part(guest)).Findings);
+
+            // They don't believe it, and lock up the one who found out.
+            foreach (var seat in new[] { culprit, keeper, guest }) await phones[seat].InvokeAsync("HouseVote", 1, 1, inspector);
+            await phones[inspector].InvokeAsync("HouseVote", 1, 1, null);
+            view = await View();
+            Assert.Equal((HouseStage.Verdict, HousePart.Inspector), (view.Stage, view.Sent!.Part));
+            Assert.Equal("nobody", view.Seats.Single(s => s.SeatId == inspector).Vote);
+            await phones[guest].InvokeAsync("ParlorNext", 1, 1);
+
+            // The second night decides it: nobody is keeping the housekeeper safe.
+            await phones[culprit].InvokeAsync("HouseTap", 1, 2, keeper);
+            await phones[guest].InvokeAsync("HouseTap", 1, 2, culprit);
+            await phones[inspector].InvokeAsync("HouseTap", 1, 2, culprit); // from the cellar: nothing comes of it
+            Assert.Equal((2, 3), ((await View()).Tapped, (await View()).Upstairs));
+            await phones[keeper].InvokeAsync("HouseTap", 1, 2, culprit);
+            var over = await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code);
+            Assert.Equal((HouseOutcome.GotAway, true), (over.House!.Outcome!.Value, over.BetweenRounds));
+            Assert.Equal([0, 0, 0, 3], over.Players.Select(p => p.Score).Order());
+            Assert.All(over.House.Seats, s => Assert.NotNull(s.Part));
+        }
+        finally
+        {
+            foreach (var phone in phones.Values) await phone.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task The_cellar_knocks_and_the_host_goes_on()
+    {
+        var (_, cookie, party) = await EveningAsync();
+        await using var tv = await app.ConnectAsync(cookie: cookie);
+        var phones = new Dictionary<Guid, HubConnection>();
+        try
+        {
+            foreach (var name in new[] { "Ada", "Ben", "Cleo", "Dev", "Eve" }) { var seat = await JoinAsync(party.Code, name); phones[seat.SeatId] = await app.ConnectAsync(seat.Token); }
+            await tv.InvokeAsync("ParlorStart", party.Code, ParlorGames.NobodyLeaves.Id, Pace.NoClock);
+            async Task<HouseView> View() => (await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code)).House!;
+            async Task<HousePartView> Part(Guid seat) => (await phones[seat].InvokeAsync<ParlorPlayerScreen>("JoinSeat")).House!;
+            async Task CallTime(HouseStage stage)
+            {
+                await tv.InvokeAsync("ParlorCallTime", party.Code);
+                for (var i = 0; i < 100 && (await View()).Stage == stage; i++) await Task.Delay(100);
+            }
+
+            // Nobody taps, nobody in the cellar yet. Then a guest goes there, and the next night nobody taps either.
+            await CallTime(HouseStage.Night);
+            Guid? guest = null;
+            foreach (var seat in phones.Keys) if (guest is null && (await Part(seat)).Part == HousePart.Guest) guest = seat;
+            await phones.First(p => p.Key != guest).Value.InvokeAsync("HouseVote", 1, 1, guest!.Value);
+            await CallTime(HouseStage.Day);
+            Assert.Equal(HousePart.Guest, (await View()).Sent!.Part);
+            await tv.InvokeAsync("ParlorHostNext", party.Code, 1, 1);
+            await CallTime(HouseStage.Night);
+
+            var suspect = phones.Keys.First(k => k != guest);
+            await phones[guest.Value].InvokeAsync("HouseKnock", 1, 2, suspect);
+            var view = await View();
+            Assert.Equal((HouseStage.Day, 2), (view.Stage, view.Night));
+            Assert.Equal(view.Seats.Single(s => s.SeatId == suspect).Name, view.Seats.Single(s => s.SeatId == guest).Knock);
+        }
+        finally
+        {
+            foreach (var phone in phones.Values) await phone.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task A_round_of_mind_the_butler_tells_only_who_gives_the_clues_what_is_behind_the_doors()
     {
         var (_, cookie, party) = await EveningAsync();

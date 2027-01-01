@@ -36,6 +36,9 @@ public sealed record PersonalDeck
     /// <summary>Prompts for a funny answer.</summary>
     public IReadOnlyList<string> BestServedWitty { get; init; } = [];
 
+    /// <summary>Things that go missing in Nobody Leaves This House.</summary>
+    public IReadOnlyList<string> NobodyLeaves { get; init; } = [];
+
     public const int MaxTitle = 60;
 
     /// <summary>The most of anything in one deck. The whole deck travels with its party, so it can't grow without end.</summary>
@@ -43,7 +46,7 @@ public sealed record PersonalDeck
     public const int MaxBoards = 30;
     public const int MaxQuestions = 100;
 
-    public int Count => DoodleRelay.Count + FlockTogether.Count + BlendIn.Count + SlipUp.Count + MindTheButler.Count + RingForService.Count + BestServedWitty.Count;
+    public int Count => DoodleRelay.Count + FlockTogether.Count + BlendIn.Count + SlipUp.Count + MindTheButler.Count + RingForService.Count + BestServedWitty.Count + NobodyLeaves.Count;
 
     /// <summary>
     /// What's wrong with it, in words its host can act on. There's no check for Family words here: the host knows their
@@ -60,6 +63,7 @@ public sealed record PersonalDeck
         // (Its own check, and only where the one for exact repeats has nothing to say, so that nothing's reported twice.)
         foreach (var p in DeckChecks.SameWords(ParlorGames.MindTheButler.Title, MindTheButler.DistinctBy(w => w.ToLowerInvariant()).ToList())) yield return p;
         foreach (var p in Problems(ParlorGames.BestServedWitty, BestServedWitty, WitDeck.MaxLength)) yield return p;
+        foreach (var p in Problems(ParlorGames.NobodyLeaves, NobodyLeaves, HouseDeck.MaxLoot)) yield return p;
         if (BlendIn.Count > MaxBoards) yield return $"{ParlorGames.BlendIn.Title}: at most {MaxBoards} boards";
         foreach (var p in DeckChecks.Twice(ParlorGames.BlendIn.Title, BlendIn.Select(b => b.Topic)).Concat(BlendIn.SelectMany(b => b.Problems()))) yield return p;
         if (RingForService.Count > MaxQuestions) yield return $"{ParlorGames.RingForService.Title}: at most {MaxQuestions} questions";
@@ -119,7 +123,7 @@ public sealed record PersonalDeck
             Title = title.Length > MaxTitle ? title[..MaxTitle].TrimEnd() : title,
             DoodleRelay = Cards(DoodleRelay, PromptDeck.MaxLength), FlockTogether = Cards(FlockTogether, PromptDeck.MaxLength),
             BlendIn = boards, SlipUp = Cards(SlipUp, SlipDeck.MaxPhrase), MindTheButler = Cards(MindTheButler, WordDeck.MaxLength, LooseText.SameThing),
-            RingForService = questions, BestServedWitty = Cards(BestServedWitty, WitDeck.MaxLength),
+            RingForService = questions, BestServedWitty = Cards(BestServedWitty, WitDeck.MaxLength), NobodyLeaves = Cards(NobodyLeaves, HouseDeck.MaxLoot),
         };
 
         bool Suits(string text) => Rating != ContentRating.Family || !DeckChecks.ForFamilies([text]).Any();
@@ -142,7 +146,7 @@ public sealed record PersonalDeck
         static List<string> Lines(IEnumerable<string?>? lines) => (lines ?? []).Select(x => x?.Trim() ?? "").Where(x => x.Length > 0).ToList();
         return this with
         {
-            Title = Title?.Trim() ?? "", DoodleRelay = Lines(DoodleRelay), FlockTogether = Lines(FlockTogether), SlipUp = Lines(SlipUp), MindTheButler = Lines(MindTheButler), BestServedWitty = Lines(BestServedWitty),
+            Title = Title?.Trim() ?? "", DoodleRelay = Lines(DoodleRelay), FlockTogether = Lines(FlockTogether), SlipUp = Lines(SlipUp), MindTheButler = Lines(MindTheButler), BestServedWitty = Lines(BestServedWitty), NobodyLeaves = Lines(NobodyLeaves),
             BlendIn = (BlendIn ?? []).Select(b => new WordGrid(b?.Topic?.Trim() ?? "", Lines(b?.Words))).Where(b => b.Topic.Length > 0 || b.Words.Count > 0).ToList(),
             RingForService = (RingForService ?? []).Select(q => new TriviaCard(q?.Question?.Trim() ?? "", q?.Answer?.Trim() ?? "", Lines(q?.Wrong), q?.Note?.Trim() is { Length: > 0 } note ? note : null))
                 .Where(q => q.Texts.Any(x => x.Length > 0)).ToList(),

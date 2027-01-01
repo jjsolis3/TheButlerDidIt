@@ -1,0 +1,236 @@
+{
+  "houses": [
+    {
+      "name": "Crumblewick Hall",
+      "why": "The bridge has just floated past the dining room window."
+    },
+    {
+      "name": "Foghorn Manor",
+      "why": "The fog is so thick that the postman walked into the pond. Twice."
+    },
+    {
+      "name": "Puddlemere House",
+      "why": "The lake has come up to the front door, and knocked."
+    },
+    {
+      "name": "Thistledown Castle",
+      "why": "The drawbridge is stuck, and so is the man who went to look at it."
+    },
+    {
+      "name": "The Whistling Lighthouse",
+      "why": "The waves are as high as the soup is hot, and the only boat has sailed without anyone in it."
+    },
+    {
+      "name": "Snowdrop Lodge",
+      "why": "It has snowed up to the second floor, and the shovel is outside."
+    },
+    {
+      "name": "Wobbleton Grange",
+      "why": "A very large tree is lying across the drive, and it doesn't look like moving."
+    },
+    {
+      "name": "Marrowby Mill",
+      "why": "The river has taken the road. It didn't say when it would bring it back."
+    },
+    {
+      "name": "Gingerly Towers",
+      "why": "The gate is frozen shut, and the gatekeeper is on holiday somewhere warm."
+    },
+    {
+      "name": "Creakmoor Abbey",
+      "why": "Every door in the place has jammed in the damp, except the one to the cellar."
+    },
+    {
+      "name": "The Old Observatory",
+      "why": "The cable car has stopped halfway, with the cook's shopping in it."
+    },
+    {
+      "name": "Bramblethorpe Hall",
+      "why": "The hedges have grown over the gate. Nobody remembers them being this quick."
+    },
+    {
+      "name": "Hootington House",
+      "why": "There's a flock of very angry geese on the drive, and nobody wants to go first."
+    },
+    {
+      "name": "Lanternfish Lodge",
+      "why": "The tide is in, the island is smaller than it was, and the ferry only comes on Tuesdays."
+    },
+    {
+      "name": "Mothball Mansion",
+      "why": "The wind has blown away every umbrella, two hats and the garden shed."
+    },
+    {
+      "name": "Saltmarsh Priory",
+      "why": "The only road is under water, and the ducks are using it."
+    },
+    {
+      "name": "Pepperpot Place",
+      "why": "Somebody has parked a circus in front of the gate, and the elephant is asleep."
+    },
+    {
+      "name": "The Winter Hotel",
+      "why": "The last train left an hour ago, with everybody's luggage."
+    },
+    {
+      "name": "Dustwell Court",
+      "why": "The lock on the front door is so old that the key has given up."
+    },
+    {
+      "name": "Cobblestone Keep",
+      "why": "It's raining sideways, and the carriage has turned into a boat."
+    },
+    {
+      "name": "Larkspur Lodge",
+      "why": "The snowplow is stuck in the snow, and they've sent another one to get it. That's stuck too."
+    },
+    {
+      "name": "Tumbledown Towers",
+      "why": "The staircase to the front door has fallen down. The stairs to the cellar are fine."
+    },
+    {
+      "name": "The Grand Pavilion",
+      "why": "The storm has wrapped the whole place in its own party tent."
+    },
+    {
+      "name": "Nettlebed Nook",
+      "why": "The bees are back, all of them, and they're sitting on the gate."
+    }
+  ],
+  "found": [
+    "At breakfast there was an empty chair. They found {name} in the cellar, sitting on a barrel of pickles.",
+    "The cook went down for potatoes, and came back up with the news: {name} is locked in the cellar.",
+    "Somebody was singing under the floor all night. It was {name}, and the cellar door is locked.",
+    "There's a note on the stairs: “{name} is in the cellar. Please don't wait with breakfast.”",
+    "{name} only went to look for a midnight snack. The cellar door closed behind them, and it wasn't the wind.",
+    "Three knocks from below. It's {name}, down in the cellar with the jam.",
+    "The good news: nobody has to share the bacon with {name}. The bad news: they're in the cellar.",
+    "{name}'s bed hasn't been slept in. The cellar has.",
+    "The bell for the cellar rang at dawn. Nobody knew there was one. It was {name}.",
+    "They looked for {name} in the library, the kitchen and the piano. They were in the cellar.",
+    "The dog found {name}. The dog won't say who did it, but the cellar door was locked from the outside.",
+    "{name} followed a trail of biscuits in the dark. It ended in the cellar, and so did they.",
+    "Somebody asked {name} to fetch the apples. There are no apples, and now there's no {name} either.",
+    "One slipper on the cellar stairs. The other one is still on {name}, who would like to come out.",
+    "“Hello?” said the coal chute, in {name}'s voice. The cellar door is locked."
+  ],
+  "quiet": [
+    "Everybody came down for breakfast, and everybody looked surprised about it.",
+    "Somebody heard steps in the night, and a door that wouldn't open. Nobody is missing this morning.",
+    "The cellar door stood open, and the cellar was empty. Somebody had a very disappointing night.",
+    "All the chairs are taken at breakfast. One of you is counting them again.",
+    "The housekeeper was up and about all night, and nobody was locked up. Nobody at all.",
+    "A floorboard creaked at three. By four it was quiet. At breakfast, everyone's here.",
+    "Somebody spent the night in the wrong corridor. Everybody is present, and the toast is warm.",
+    "There are footprints to the cellar, and footprints back. Everyone's upstairs.",
+    "The key to the cellar was found under the mat, unused. Everybody slept badly, but in their own beds.",
+    "Nobody was locked up in the night. It wasn't for lack of trying.",
+    "All of you are here this morning. One of you seems to have hoped for something else.",
+    "A candle was found burning outside the wrong door. No one is missing.",
+    "The dog barked once in the night, and that was enough. Everyone made it to breakfast."
+  ],
+  "family": [
+    "the silver teapot",
+    "the good spoons",
+    "the grandfather clock",
+    "the last slice of cake",
+    "the key to the piano",
+    "the left shoe of every pair",
+    "Grandmother's reading glasses",
+    "the painting of the surprised horse",
+    "the gong",
+    "the crystal doorknob",
+    "a very large cheese",
+    "the chess queen",
+    "the umbrella stand",
+    "the captain's telescope",
+    "the golden egg cup",
+    "the map of the garden maze",
+    "the butler's white gloves",
+    "the biscuit tin",
+    "the biggest candlestick",
+    "the weathervane",
+    "the emerald hairpin",
+    "the stuffed owl",
+    "the recipe for the secret sauce",
+    "the music box",
+    "the ship in a bottle",
+    "the library ladder",
+    "the sugar tongs",
+    "the teddy bear in the tower room",
+    "the snow globe collection",
+    "the silver bell",
+    "the peacock feather hat",
+    "the pocket watch",
+    "the jar of marbles",
+    "the cuckoo from the cuckoo clock",
+    "the crown from the costume box",
+    "the wedding cake figures",
+    "the globe with the wrong countries",
+    "the left half of the curtains",
+    "the pearl buttons",
+    "the trumpet in the hallway",
+    "the giant magnifying glass",
+    "the prize pumpkin",
+    "the velvet cushion",
+    "the box of old letters",
+    "the velvet rope",
+    "the rocking horse's tail",
+    "the star from the top of the tree",
+    "the marble foot of the statue",
+    "the gravy boat",
+    "the toast rack",
+    "the lucky horseshoe",
+    "the bath plug",
+    "the rubber duck",
+    "the opera glasses",
+    "the silver thimble",
+    "the hot water bottles",
+    "the conductor's baton",
+    "the jewelry box",
+    "the knight's helmet",
+    "the collection of rare stamps",
+    "the blue vase",
+    "the jam for the whole winter",
+    "the fortune teller's crystal ball",
+    "the doorbell",
+    "the old treasure map",
+    "the silver sleigh bells",
+    "the garden gnome",
+    "the piano stool",
+    "the peppermint drops",
+    "the birthday candles"
+  ],
+  "mature": [
+    "the champagne for midnight",
+    "the corkscrew",
+    "the good gin",
+    "the cocktail shaker",
+    "the letters from the gardener",
+    "the lodger's silk bathrobe",
+    "the host's diary, with the lock",
+    "the whisky from behind the books",
+    "the lace garter in the glass case",
+    "the guest list, with the notes",
+    "the last bottle of port",
+    "the will, and both of the older ones",
+    "the receipt from the hotel",
+    "the portrait nobody talks about",
+    "the olives for the martinis",
+    "the divorce papers",
+    "the spare key to the summer house",
+    "the love letters under the floorboard",
+    "the host's second toothbrush",
+    "the casino chips",
+    "the velvet blindfold",
+    "the silver hip flask",
+    "the photographs from the yacht",
+    "the recipe for the punch",
+    "the hangover cure",
+    "the cigar box",
+    "the wig",
+    "the false mustache",
+    "the invitation that was never sent",
+    "the landlord's monocle"
+  ]
+}
