@@ -2,6 +2,7 @@ using ButlerDidIt.Escape.Engine;
 using ButlerDidIt.Escape.Rooms;
 using ButlerDidIt.Game;
 using ButlerDidIt.Game.Engine;
+using ButlerDidIt.Tests.Shared;
 
 namespace ButlerDidIt.Escape.Tests;
 

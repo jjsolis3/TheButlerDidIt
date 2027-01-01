@@ -23,7 +23,7 @@ public sealed record AccountView(string DisplayName, string Email, bool EmailCon
     /// <summary>Which games the host may start, and the plan that gives them.</summary>
     AccessView Access);
 
-public sealed record AccountUsage(int MysteriesThisMonth, int EscapeRoomsThisMonth, int PartiesAllTime, decimal AiSpentThisMonthUsd, decimal AiBudgetUsd);
+public sealed record AccountUsage(int MysteriesThisMonth, int EscapeRoomsThisMonth, int ParlorThisMonth, int PartiesAllTime, decimal AiSpentThisMonthUsd, decimal AiBudgetUsd);
 
 /// <param name="Parties">On the host's list (not removed from it).</param>
 /// <param name="Mysteries">Their own copies and AI-written mysteries.</param>
@@ -69,6 +69,7 @@ public static class AccountEndpoints
             var usage = new AccountUsage(
                 thisMonth.Where(x => x.Kind == GameKind.Mystery).Sum(x => x.Count),
                 thisMonth.Where(x => x.Kind == GameKind.EscapeRoom).Sum(x => x.Count),
+                thisMonth.Where(x => x.Kind == GameKind.Parlor).Sum(x => x.Count),
                 await parties.CountAsync(ct),
                 await DbAiBudget.SpentThisMonthAsync(db, user.Id, clock, ct),
                 // The allowance of the host's plan (#147), or the site's.

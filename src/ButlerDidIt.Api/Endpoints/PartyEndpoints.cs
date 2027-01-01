@@ -32,6 +32,8 @@ public sealed record CreateEscapePartyRequest(string RoomId, PartyMode Mode, Dat
     ButlerDidIt.Escape.Engine.AnswerRule Answering = ButlerDidIt.Escape.Engine.AnswerRule.Anyone,
     /// <summary>The host will print the escape kit (#153): handouts come in envelopes. Ignored on video calls, where nobody shares the paper.</summary>
     bool PrintHandouts = false);
+/// <summary>Create an evening of parlor games (#156). The host picks each round's game from the TV, so there's only the deck to choose.</summary>
+public sealed record CreateParlorPartyRequest(ContentRating Rating, PartyMode Mode, DateTimeOffset? ScheduledFor = null);
 public sealed record JoinRequest(string Name);
 public sealed record AddSeatRequest(string Name, bool IsLocal);
 public sealed record SeatResponse(Guid SeatId, string Token, string Code);
@@ -56,7 +58,9 @@ public sealed record PartyInfo(
     // Whether people can watch the TV on their own devices (#112).
     bool AllowSpectators,
     // Whether guests can add a costume selfie (#150): off at first for a Family party, until the host says the parents are OK.
-    bool SelfiesAllowed);
+    bool SelfiesAllowed,
+    // Whether people can still join now: in the lobby, or all evening for a game that deals latecomers in (#156).
+    bool CanJoin);
 
 public static class PartyEndpoints
 {
@@ -188,6 +192,34 @@ public static class PartyEndpoints
             return Results.Ok(await ToInfo(party, db, modules, isHost: true, ct));
         }).RequireAuthorization(AuthPolicies.Host).AddEndpointFilter(AuthEndpoints.RequireConfirmedHost).AddEndpointFilter(Access.RequireGame(GameKind.EscapeRoom));
 
+        // ---- Host: start an evening of parlor games.
+        group.MapPost("/parlor", async (CreateParlorPartyRequest req, ClaimsPrincipal user, AppDbContext db, GameModules modules, PartyService parties, CancellationToken ct) =>
+        {
+            if (!Enum.IsDefined(req.Rating)) return Results.Problem("Choose Adults or Family.", statusCode: 400);
+            // Everyone draws and guesses at once, so one shared device can't play.
+            if (req.Mode is not (PartyMode.SharedScreen or PartyMode.Remote)) return Results.Problem("Parlor games are played together or on a video call.", statusCode: 400);
+            var party = new Party
+            {
+                Id = Guid.NewGuid(),
+                Code = await UniqueCodeAsync(db, ct),
+                HostUserId = user.FindFirstValue(ClaimTypes.NameIdentifier)!,
+                Kind = GameKind.Parlor,
+                ScenarioId = ButlerDidIt.Api.Parlor.ParlorModule.ContentId,
+                Mode = req.Mode,
+                ContentLevel = req.Rating,
+                SelfiesAllowed = req.Rating != ContentRating.Family,
+                Status = PartyStatus.Lobby,
+                CreatedAt = parties.Now,
+                UpdatedAt = parties.Now,
+                ScheduledFor = req.ScheduledFor,
+                State = GameJson.Serialize(ButlerDidIt.Parlor.Engine.ParlorEngine.NewEvening(
+                    System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MaxValue), req.Rating)),
+            };
+            db.Parties.Add(party);
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(await ToInfo(party, db, modules, isHost: true, ct));
+        }).RequireAuthorization(AuthPolicies.Host).AddEndpointFilter(AuthEndpoints.RequireConfirmedHost).AddEndpointFilter(Access.RequireGame(GameKind.Parlor));
+
         // ---- Host: remove a party from their list.
         // An unfinished party (never started, or abandoned halfway) is deleted outright: its code
         // stops working and any phones still open are told their seat is gone. A finished party
@@ -219,7 +251,7 @@ public static class PartyEndpoints
         {
             var party = await parties.FindByCodeAsync(code, ct);
             if (party is null) return Results.Problem("No party with that code.", statusCode: 404);
-            if (party.Status != PartyStatus.Lobby)
+            if (party.Status != PartyStatus.Lobby && !(await runtime.LoadAsync(party.Id, ct)).Session.OpenToLatecomers)
                 return Results.Problem("This party has already started. Ask the host to add you as a pass-and-play seat.", statusCode: 409);
             return Results.Ok(await AddSeatAsync(party, req.Name, isHost: false, isLocal: false, runtime, db, ct));
         }).RequireRateLimiting(JoinRateLimit);
@@ -300,8 +332,10 @@ public static class PartyEndpoints
 
     private static async Task<PartyInfo> ToInfo(Party p, AppDbContext db, GameModules modules, bool isHost, CancellationToken ct)
     {
-        var game = (await modules.For(p.Kind).LoadAsync(db, p, ct)).Describe(isHost);
+        var session = await modules.For(p.Kind).LoadAsync(db, p, ct);
+        var game = session.Describe(isHost);
         return new PartyInfo(p.Code, game.ContentId, game.Title, game.ThemeSlug, p.Mode, p.ContentLevel, p.Status,
-            p.CreatedAt, p.ScheduledFor, game.PlayerCount, game.MaxPlayers, isHost, isHost && p.DealAtStart, p.Kind, p.AllowSpectators, p.SelfiesAllowed);
+            p.CreatedAt, p.ScheduledFor, game.PlayerCount, game.MaxPlayers, isHost, isHost && p.DealAtStart, p.Kind, p.AllowSpectators, p.SelfiesAllowed,
+            CanJoin: p.Status == PartyStatus.Lobby || session.OpenToLatecomers);
     }
 }

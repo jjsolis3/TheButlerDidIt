@@ -419,20 +419,21 @@ Everything here is off by default: one server behaves exactly as described above
 
 ## 14. Game kinds: one platform, several games
 
-A party has a `GameKind`: `Mystery` or `EscapeRoom` (#67). Everything around the game is shared, and only the rules and screens differ per kind:
+A party has a `GameKind`: `Mystery`, `EscapeRoom` (#67) or `Parlor` (#156). Everything around the game is shared, and only the rules and screens differ per kind:
 
 | Shared by every game (the platform) | Per game |
 |---|---|
-| Host accounts, join codes, seats and seat tokens, the hub and its groups, reconnects | The pure rules engine (`ButlerDidIt.Game` for mysteries, `ButlerDidIt.Escape` for escape rooms) |
+| Host accounts, join codes, seats and seat tokens, the hub and its groups, reconnects | The pure rules engine (`ButlerDidIt.Game` for mysteries, `ButlerDidIt.Escape` for escape rooms, `ButlerDidIt.Parlor` for parlor games) |
 | `PartyRuntime`: the party lock, load, save (state, status, next wake-up), broadcast | Its views and their privacy rules (`ViewProjector` for mysteries) |
 | Joining, removing a seat, costume selfies, the ticker, retention | Its hub actions and pages (the mystery's `PartyService`, dealer, AI game master, kit, recap) |
-| AI gateway, media pipeline, scaling, backups | Its content (scenarios, and later escape rooms) |
+| AI gateway, media pipeline, scaling, backups | Its content (scenarios, escape rooms, parlor decks) |
 
 **How a game plugs in:**
 - **The module:** a game is an `IGameModule` (`src/ButlerDidIt.Api/Games/`). It loads a party's row into a `GameSession`, which gives the platform what it needs:
   - the seats, status and next wake-up;
   - the stage and player views;
-  - the four commands every game supports: add or remove a player, set a player's photo, and tick.
+  - the four commands every game supports: add or remove a player, set a player's photo, and tick;
+  - whether people may join once it has begun (`OpenToLatecomers`, off unless a game says so). `PartyInfo.CanJoin` tells the join page.
 - **Registration:** `GameModules` finds the module by the party's kind. A kind with no module is a friendly "can't run … games yet", not a crash.
 - **The mystery:** `MysteryModule` wraps the existing engine. `PartyService` keeps its mystery-typed API (`ExecuteAsync`, `ChangeAsync`, `PartySnapshot`) on top of `PartyRuntime`, and refuses parties of another kind. So a mystery action can never run against another game.
 - **The front end:**
@@ -623,3 +624,16 @@ A party has a `GameKind`: `Mystery` or `EscapeRoom` (#67). Everything around the
   - An edit saved on another server therefore reaches this one's next command; `EscapeEditorTests` checks this, and fails with the old "cached for ever" rule.
   - A deleted room is now gone on every server at once.
 
+### Parlor games
+
+Quick games for the whole room (#156). One party is a whole **evening**: people join once, and each round is one game, picked on the TV. So there's one `GameKind` for all of them, and the lobby, latecomers, rounds and scores are written once. A new game adds its rules and its screens; [Parlor games](parlor-games.md) says how.
+
+- **The engine** (`ButlerDidIt.Parlor`) is pure, like the others: `ParlorEngine.Apply(state, decks, command)`. `ParlorState` holds the players with their scores, the round's number, the prompts already used, and each game's current round in its own property (`Relay` for Doodle Relay).
+- **Doodle Relay** (`DoodleRelay`): a pad per player. In step `s`, pad `i` is with player `i + s − 1`, so nobody gets the same pad twice, for as many steps as there are players (8 at most).
+  - **What a player does follows from the last page with anything on it,** not from the step: words are drawn, a drawing is guessed. So a blank page (time ran out, the phone slept, the player left) never breaks the chain; the next player works from the page before.
+  - **A step closes** when everyone has handed in, or `Grace` (4 seconds) after its time is up. Phones hand in what they have when they see the time run out, and the grace lets that arrive. Without a clock, the host's **Call time** does the same.
+  - **Every tap says what it's about** (round and step, or pad and page). Phones, the TV and the clock race each other, so a tap that comes too late changes nothing and isn't an error.
+- **Drawings are lines, not pictures** (`Drawing`): strokes on a 1000 × 1000 page, checked by `Drawing.Problem`. They're a few KB, so they live in the party's state. That means no uploads and no files to clean up, they're sharp on any screen, and the TV can draw them again in the order they were made. The phone takes out points that don't change a line (`simplify` in `ink.ts`). The hub's message limit is 64 KB, for the largest drawing allowed.
+- **Privacy is the game.** While the pads are passed, the TV gets only who's done, and a phone gets only the page it works from. Seats are listed as people joined, since the passing order would say whose drawing you're guessing. In the reveal, only the pages turned so far are sent. `DoodleRelayTests` walks a whole round and searches every screen after every page.
+- **The host can hide a page** from every screen: guests draw what they like, and children may be playing. Ending the evening deletes the last round's drawings.
+- **Access:** either plan gives them (`AccessView.Allows`) until they have one of their own (#161).

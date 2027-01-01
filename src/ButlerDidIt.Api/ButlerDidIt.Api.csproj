@@ -4,6 +4,7 @@
     <ProjectReference Include="..\ButlerDidIt.Game\ButlerDidIt.Game.csproj" />
     <ProjectReference Include="..\ButlerDidIt.Ai\ButlerDidIt.Ai.csproj" />
     <ProjectReference Include="..\ButlerDidIt.Escape\ButlerDidIt.Escape.csproj" />
+    <ProjectReference Include="..\ButlerDidIt.Parlor\ButlerDidIt.Parlor.csproj" />
   </ItemGroup>
 
   <ItemGroup>

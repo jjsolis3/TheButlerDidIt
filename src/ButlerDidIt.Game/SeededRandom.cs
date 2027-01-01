@@ -1,4 +1,4 @@
-namespace ButlerDidIt.Escape.Rooms;
+namespace ButlerDidIt.Game;
 
 /// <summary>
 /// SplitMix64: small, fast, and the same sequence forever. Used instead of System.Random, whose

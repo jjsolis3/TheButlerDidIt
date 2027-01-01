@@ -81,6 +81,20 @@ body {
   .kenburns, .candle { animation: none; }
 }
 
+/* A parlor drawing (#156) drawn again on the TV, line by line, in the order it was made. */
+@keyframes draw-line {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+.draw-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw-line linear forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .draw-line { animation: none; stroke-dasharray: none; }
+}
+
 /* Cheers from people watching (#112): each rises up the TV and fades. With reduced motion they only fade. */
 @keyframes cheer-float {
   0% { transform: translateY(0) scale(0.6); opacity: 0; }

@@ -9,6 +9,7 @@ using ButlerDidIt.Api.Content;
 using ButlerDidIt.Api.Data;
 using ButlerDidIt.Api.Endpoints;
 using ButlerDidIt.Api.Escape;
+using ButlerDidIt.Api.Parlor;
 using ButlerDidIt.Api.Games;
 using ButlerDidIt.Api.Hubs;
 using ButlerDidIt.Api.Insights;
@@ -177,6 +178,9 @@ builder.Services.AddSingleton<EscapeCatalog>();
 builder.Services.AddSingleton<IGameModule, EscapeModule>();
 builder.Services.AddScoped<EscapeService>();
 builder.Services.AddScoped<EscapeGameMaster>();
+builder.Services.AddSingleton<ParlorCatalog>();
+builder.Services.AddSingleton<IGameModule, ParlorModule>();
+builder.Services.AddScoped<ParlorService>();
 builder.Services.AddSingleton<NarrationQueue>();
 builder.Services.AddSingleton<IPartySavedHandler, NarrationTrigger>();
 builder.Services.AddHostedService<NarrationWorker>();
@@ -238,7 +242,12 @@ builder.Services.AddScoped<BillingService>();
 builder.Services.AddSingleton<LegalPages>();
 
 var signalR = builder.Services
-    .AddSignalR(o => o.AddFilter<GameRuleHubFilter>())
+    .AddSignalR(o =>
+    {
+        o.AddFilter<GameRuleHubFilter>();
+        // The default is 32 KB, and a full drawing (Drawing.MaxPoints) is a little more. Everything else a phone sends is tiny.
+        o.MaximumReceiveMessageSize = 64 * 1024;
+    })
     .AddJsonProtocol(o =>
     {
         o.PayloadSerializerOptions.PropertyNamingPolicy = GameJson.Options.PropertyNamingPolicy;
@@ -282,6 +291,7 @@ if (migrateOnly || !app.Configuration.GetValue<bool>("SkipStartupTasks"))
         var contentRoot = Path.Combine(app.Environment.ContentRootPath, app.Services.GetRequiredService<IOptions<ContentOptions>>().Value.Root);
         await app.Services.GetRequiredService<ContentCatalog>().SeedAsync(contentRoot);
         app.Logger.LogInformation("Loaded {Count} escape rooms", app.Services.GetRequiredService<EscapeCatalog>().Rooms.Count); // fails fast if one is broken
+        app.Logger.LogInformation("Loaded {Count} parlor phrases", app.Services.GetRequiredService<ParlorCatalog>().Decks.DoodleRelay is var d ? d.Family.Count + d.Mature.Count : 0); // and so do these
         await AiConfigSeeder.SeedAsync(app.Services);
     }
     if (migrateOnly)
@@ -329,6 +339,7 @@ app.MapThemeEndpoints();
 app.MapEscapeEndpoints(app.Configuration);
 app.MapEscapeEditorEndpoints();
 app.MapEscapeMediaEndpoints();
+app.MapParlorEndpoints();
 app.MapMysteryMediaEndpoints();
 app.MapInsightsEndpoints();
 app.MapPartyEndpoints();

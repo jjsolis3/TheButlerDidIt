@@ -1,0 +1,305 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { CheerBar, CheerOverlay } from '../components/Cheers'
+import { QrCode } from '../components/Scene'
+import { Button, ErrorText, StatusPill } from '../components/ui'
+import { WatchersPanel } from '../components/WatchersPanel'
+import { api } from '../lib/api'
+import { useCheers } from '../lib/cheers'
+import { useParty } from '../lib/hub'
+import { PACES } from '../lib/partyOptions'
+import type { WatchingAs } from '../lib/seats'
+import { PARLOR_PALETTE, usePalette } from '../lib/theme'
+import type { Pace, ParlorGame, ParlorPlayerScreen, ParlorStageView, PartyInfo, RelayView } from '../lib/types'
+import { ParlorClock } from './ParlorClock'
+import { PageShown, Scoreboard } from './RelayPages'
+import { useStepSeconds } from './useStepSeconds'
+
+/** How long a drawing takes to draw itself again when its page is turned. */
+const REPLAY_SECONDS = 2.5
+
+/**
+ * An evening of parlor games on the TV (#156): who's here, the round being played, and the scores. While the pads are
+ * passed it shows only who's done; then it opens them one page at a time. The host, signed in, gets the controls here.
+ */
+export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?: string; watcher?: WatchingAs }) {
+  usePalette(PARLOR_PALETTE)
+  const cheers = useCheers()
+  const [audience, setAudience] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  const { stage, status, fatal, invoke } = useParty<ParlorStageView, ParlorPlayerScreen>({
+    code: info.code,
+    token,
+    watchStage: true,
+    onRemoved: watcher?.onRemoved,
+    onCheer: cheers.add,
+    onAudience: info.isHost ? () => setAudience((n) => n + 1) : undefined,
+  })
+  if (fatal) return <Centered>{fatal}</Centered>
+  if (!stage) return <Centered>Sharpening the pencils…</Centered>
+
+  /** Host actions, with what went wrong shown at the top. Undefined for everyone else, and so are the buttons. */
+  const act = info.isHost
+    ? (method: string, ...args: unknown[]) => {
+        setError(null)
+        invoke(method, info.code, ...args).catch((e: Error) => setError(e.message))
+      }
+    : undefined
+  const relay = stage.relay
+  const joining = stage.phase === 'lobby'
+
+  return (
+    <div className={`grain min-h-dvh ${watcher ? 'pb-28' : ''}`}>
+      <StatusPill status={status} />
+      <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-8">
+        <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <p className="text-xs tracking-[0.3em] text-accent uppercase">
+            {info.title}
+            {stage.round > 0 && ` · Round ${stage.round}`}
+            {stage.rating === 'family' && ' · Family'}
+          </p>
+          {!joining && stage.phase !== 'finished' && (
+            <p className="text-sm text-muted">
+              Late? Join at {window.location.host}/join with <span className="font-mono text-ink">{info.code}</span>
+            </p>
+          )}
+        </header>
+        <ErrorText>{error}</ErrorText>
+        {joining && <Lobby stage={stage} info={info} act={act} />}
+        {relay?.stage === 'passing' && <Passing stage={stage} relay={relay} act={act} />}
+        {relay?.stage === 'reveal' && <Reveal relay={relay} act={act} />}
+        {relay?.stage === 'scores' && (
+          <div className="grid gap-8 lg:grid-cols-2">
+            <section>
+              <h1 className="font-display mb-5 text-5xl">Scores so far</h1>
+              <Scoreboard players={stage.players} large />
+            </section>
+            {act && (
+              <section className="space-y-6">
+                <StartRound stage={stage} act={act} again />
+                <Button variant="ghost" onClick={() => confirm('End the evening? The scores stay up, and nobody can start another round.') && act('ParlorEnd')}>
+                  End the evening
+                </Button>
+              </section>
+            )}
+          </div>
+        )}
+        {stage.phase === 'finished' && (
+          <section className="mx-auto max-w-2xl text-center">
+            <p className="text-7xl" aria-hidden>
+              🏆
+            </p>
+            <h1 className="font-display mt-4 mb-8 text-5xl">{winners(stage)}</h1>
+            <div className="text-left">
+              <Scoreboard players={stage.players} large />
+            </div>
+          </section>
+        )}
+        {info.isHost && (
+          <div className="mt-10">
+            <WatchersPanel code={info.code} refresh={audience} />
+          </div>
+        )}
+      </main>
+      <CheerOverlay cheers={cheers.cheers} />
+      {watcher && <CheerBar invoke={invoke} name={watcher.name} onLeave={watcher.onLeave} />}
+    </div>
+  )
+}
+
+type Act = ((method: string, ...args: unknown[]) => void) | undefined
+
+function Centered({ children }: { children: ReactNode }) {
+  return <div className="grid min-h-dvh place-items-center p-6 text-center text-muted">{children}</div>
+}
+
+function winners(stage: ParlorStageView) {
+  const best = Math.max(0, ...stage.players.map((p) => p.score))
+  const names = stage.players.filter((p) => p.score === best).map((p) => p.name)
+  if (best === 0 || names.length === 0) return 'What an evening!'
+  return names.length === 1 ? `${names[0]} wins!` : `${names.slice(0, -1).join(', ')} and ${names.at(-1)} win!`
+}
+
+function Lobby({ stage, info, act }: { stage: ParlorStageView; info: PartyInfo; act: Act }) {
+  return (
+    <div className="grid gap-8 lg:grid-cols-[1fr_auto]">
+      <div>
+        <h1 className="font-display text-5xl">Who's playing?</h1>
+        {stage.players.length === 0 ? (
+          <p className="mt-3 text-lg text-muted">Nobody yet. Scan the code with your phone to join.</p>
+        ) : (
+          <ul className="mt-4 flex flex-wrap gap-2 text-xl" data-testid="parlor-players">
+            {stage.players.map((p) => (
+              <li key={p.seatId} className="fade-in rounded-full border border-line bg-surface px-4 py-2">
+                {p.name}
+                <RemovePlayer name={p.name} seatId={p.seatId} act={act} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {act ? (
+          <div className="mt-10">
+            <StartRound stage={stage} act={act} />
+          </div>
+        ) : (
+          <p className="mt-8 text-muted">The host starts the first game.</p>
+        )}
+      </div>
+      <div className="text-center">
+        <QrCode url={`${window.location.origin}/join/${info.code}`} size={220} />
+        <p className="mt-3 text-sm text-muted">Join at {window.location.host}/join</p>
+        <p className="font-display text-4xl tracking-widest">{info.code}</p>
+      </div>
+    </div>
+  )
+}
+
+/** The host's way to take someone out: they left, or typed a name that isn't right for this party. */
+function RemovePlayer({ name, seatId, act }: { name: string; seatId: string; act: Act }) {
+  if (!act) return null
+  return (
+    <button className="ml-3 text-base text-muted hover:text-red-300" aria-label={`Remove ${name}`} onClick={() => confirm(`Remove ${name} from the party?`) && act('RemoveSeat', seatId)}>
+      ✕
+    </button>
+  )
+}
+
+/** Pick a game and how long everyone gets. The next round starts from the last one's choices. */
+function StartRound({ stage, act, again = false }: { stage: ParlorStageView; act: NonNullable<Act>; again?: boolean }) {
+  const [games, setGames] = useState<ParlorGame[]>([])
+  const [picked, setPicked] = useState<string | null>(stage.game?.id ?? null)
+  const [pace, setPace] = useState<Pace>(stage.round > 0 ? stage.pace : 'normal')
+  useEffect(() => {
+    api.parlorGames().then(setGames, () => {})
+  }, [])
+  const game = games.find((g) => g.id === picked) ?? games[0]
+  if (!game) return null
+  const missing = game.minPlayers - stage.players.length
+
+  return (
+    <div className="max-w-2xl space-y-5">
+      <div className="grid gap-3" role="radiogroup" aria-label="Game">
+        {games.map((g) => (
+          <label key={g.id} className={`cursor-pointer rounded-xl border p-4 ${g.id === game.id ? 'border-accent bg-accent/10' : 'border-line bg-surface'}`}>
+            <input type="radio" name="parlor-game" className="sr-only" checked={g.id === game.id} onChange={() => setPicked(g.id)} />
+            <span className="font-display text-2xl">
+              {g.icon} {g.title}
+            </span>
+            <span className="mt-1 block text-sm text-muted">{g.summary}</span>
+          </label>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="How long everyone gets">
+        {PACES.map((p) => (
+          <label key={p.id} className={`cursor-pointer rounded-xl border p-3 ${pace === p.id ? 'border-accent bg-accent/10' : 'border-line bg-surface'}`}>
+            <input type="radio" name="parlor-pace" className="sr-only" checked={pace === p.id} onChange={() => setPace(p.id)} />
+            <span className="text-sm font-semibold">{p.title}</span>
+            <span className="mt-1 block text-xs text-muted">{p.body}</span>
+          </label>
+        ))}
+      </div>
+      <Button className="px-8 py-3 text-lg" disabled={missing > 0} onClick={() => act('ParlorStart', game.id, pace)}>
+        {again ? 'Play another round' : `Start ${game.title}`}
+      </Button>
+      {missing > 0 && (
+        <p className="text-sm text-muted">
+          {game.title} needs at least {game.minPlayers} players: {missing} more to go.
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** While the pads travel: how far they've got, who's done, and the clock. What's on them is nobody's business yet. */
+function Passing({ stage, relay, act }: { stage: ParlorStageView; relay: RelayView; act: Act }) {
+  const seconds = useStepSeconds(stage)
+  const left = relay.seats.filter((s) => !s.done).length
+  const late = stage.players.filter((p) => !p.inRound)
+  return (
+    <section className="text-center" data-testid="passing">
+      <p className="text-lg text-muted">
+        Pass {relay.step} of {relay.steps}
+      </p>
+      <h1 className="font-display mt-2 text-5xl">{relay.step === 1 ? 'Draw your secret phrase!' : relay.step % 2 === 0 ? 'What on earth is that?' : 'Draw what it says!'}</h1>
+      <p className="mt-3 text-lg text-muted">Eyes on your own phone. No peeking!</p>
+      <div className="mt-8 min-h-20">
+        <ParlorClock seconds={seconds} large />
+      </div>
+      <ul className="mx-auto mt-6 flex max-w-4xl flex-wrap justify-center gap-3 text-xl">
+        {relay.seats.map((s) => (
+          <li key={s.seatId} data-done={s.done} className={`rounded-full border px-5 py-2 transition ${s.done ? 'border-accent bg-accent/15' : 'border-line bg-surface text-muted'}`}>
+            {s.done ? '✅' : '✏️'} {s.name}
+            <RemovePlayer name={s.name} seatId={s.seatId} act={act} />
+          </li>
+        ))}
+      </ul>
+      {late.length > 0 && <p className="mt-5 text-sm text-muted">In from the next round: {late.map((p) => p.name).join(', ')}</p>}
+      {act && (
+        <div className="mt-10">
+          <Button variant="ghost" onClick={() => act('ParlorCallTime')} disabled={seconds === 0}>
+            {seconds === 0 ? 'Collecting the pads…' : `Call time (${left} still at it)`}
+          </Button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** The reveal: one pad at a time, the newest page large and the ones before it in a strip, so the whole story stays in sight. */
+function Reveal({ relay, act }: { relay: RelayView; act: Act }) {
+  const pad = relay.pad!
+  const shown = pad.pages.length
+  const last = pad.pages.at(-1)
+  const more = shown < pad.pageCount
+  const turn = () => act?.('ParlorHostTurn', pad.number, shown)
+  return (
+    <section data-testid="reveal">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm text-muted">
+            {pad.ownerName}'s pad · {pad.number + 1} of {relay.padCount}
+          </p>
+          <h1 className="font-display text-4xl sm:text-5xl">It started as “{pad.phrase}”</h1>
+        </div>
+        {act && (
+          <Button className="px-6 py-3 text-lg" onClick={turn}>
+            {more ? 'Turn the page' : pad.number + 1 < relay.padCount ? 'Next pad' : 'See the scores'}
+          </Button>
+        )}
+      </div>
+
+      <div className="mt-6 grid min-h-[50vh] gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        {/* Keyed on the page, so each one arrives, and each drawing draws itself, anew. */}
+        <div key={`${pad.number}-${shown}`} className="fade-in grid place-items-center" data-testid="page-on-tv">
+          {last ? (
+            <div className="w-full text-center">
+              <PageShown page={last} favorite={pad.favorite === shown - 1} size="tv" seconds={REPLAY_SECONDS} className={last.kind === 'drawing' ? 'mx-auto w-full max-w-[min(62vh,100%)]' : ''} />
+              {act && last.kind !== 'blank' && (
+                <button className="mt-4 text-sm text-muted underline hover:text-ink" onClick={() => act('ParlorHide', pad.number, shown - 1, !last.hidden)}>
+                  {last.hidden ? 'Show this page' : '🙈 Hide this page'}
+                </button>
+              )}
+            </div>
+          ) : (
+            <p className="text-2xl text-muted">What became of it? {pad.ownerName}, turn the page…</p>
+          )}
+        </div>
+        <ol className="grid content-start gap-4 sm:grid-cols-2" aria-label="The story so far">
+          {pad.pages.slice(0, -1).map((p, i) => (
+            <li key={i}>
+              <PageShown page={p} size="small" favorite={pad.favorite === i} />
+            </li>
+          ))}
+        </ol>
+      </div>
+      {!more && (
+        <p className="mt-4 text-center text-xl" role="status">
+          {pad.favorite !== null
+            ? `⭐ ${pad.ownerName}'s favorite: a point for ${pad.pages[pad.favorite].name}!`
+            : pad.canPick.length > 0
+              ? `${pad.ownerName} is picking a favorite page…`
+              : ''}
+        </p>
+      )}
+    </section>
+  )
+}

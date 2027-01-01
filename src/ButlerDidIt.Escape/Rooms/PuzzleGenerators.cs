@@ -1,3 +1,5 @@
+using ButlerDidIt.Game;
+
 namespace ButlerDidIt.Escape.Rooms;
 
 /// <summary>

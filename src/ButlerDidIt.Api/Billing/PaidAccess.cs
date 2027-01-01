@@ -70,7 +70,12 @@ public static class PaidAccess
     {
         if (g.PeriodStart is not { } from) return null;
         var games = starts.Count(s => s.At >= from && (g.EndsAt is null || s.At < g.EndsAt)
-            && g.Games.HasFlag(s.Kind == GameKind.EscapeRoom ? GameAccess.EscapeRooms : GameAccess.Mysteries));
+            && s.Kind switch
+            {
+                GameKind.EscapeRoom => g.Games.HasFlag(GameAccess.EscapeRooms),
+                GameKind.Parlor => g.Games != GameAccess.None, // any plan gives them (AccessView.Allows)
+                _ => g.Games.HasFlag(GameAccess.Mysteries),
+            });
         // Only money that's in counts: not a subscription's free days, a renewal that failed, or one already given back.
         var paid = (g.Status is PaidStatus.Active or PaidStatus.Ending) && (g.Kind is GrantKind.Pass or GrantKind.Subscription);
         var until = from.AddDays(refundDays);

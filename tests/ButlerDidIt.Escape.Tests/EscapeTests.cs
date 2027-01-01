@@ -4,6 +4,7 @@ using ButlerDidIt.Escape.Testing;
 using ButlerDidIt.Game;
 using ButlerDidIt.Game.Engine;
 using ButlerDidIt.Game.Scenarios;
+using ButlerDidIt.Tests.Shared;
 
 namespace ButlerDidIt.Escape.Tests;
 

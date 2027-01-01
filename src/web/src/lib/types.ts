@@ -386,6 +386,8 @@ export interface PartyInfo {
   allowSpectators: boolean
   /** Whether guests can add a costume selfie (#150): off at first for a Family party, until the host says the parents are OK */
   selfiesAllowed: boolean
+  /** Whether people can still join now: in the lobby, or all evening for parlor games (#156) */
+  canJoin: boolean
 }
 
 /** Someone watching the TV (#112): their token opens only the TV's view and the cheers. */
@@ -414,7 +416,7 @@ export interface CheerEvent {
 }
 
 /** Kinds of game night. Escape rooms (#67) are on their way. */
-export type GameKind = 'mystery' | 'escapeRoom'
+export type GameKind = 'mystery' | 'escapeRoom' | 'parlor'
 
 export interface SeatResponse {
   seatId: string
@@ -571,6 +573,7 @@ export interface AccountView {
 export interface AccountUsage {
   mysteriesThisMonth: number
   escapeRoomsThisMonth: number
+  parlorThisMonth: number
   partiesAllTime: number
   aiSpentThisMonthUsd: number
   aiBudgetUsd: number
@@ -645,7 +648,7 @@ export interface HostView {
 export interface AdminOverview {
   hosts: { total: number; newThisWeek: number; newThisMonth: number; active: number }
   plans: { plan: AccessPlan; hosts: number }[]
-  parties: { liveNow: number; mysteries: number; escapeRooms: number; guests: number }
+  parties: { liveNow: number; mysteries: number; escapeRooms: number; parlor: number; guests: number }
   /** Games played to the end, per week (Monday, UTC), oldest first. */
   weeks: { week: string; mysteries: number; escapeRooms: number }[]
   ai: { spentUsd: number; budgetPerHostUsd: number; calls: number; failed: number }
@@ -1514,4 +1517,118 @@ export interface EscapeInsights {
   escaped: number
   /** In stage order. averageSeconds: from the stage opening to the solve; hintRate: share of games that bought a hint; stuck: games that ran out of time on it */
   puzzles: { puzzleId: string; title: string; stageTitle: string; plays: number; solved: number; averageSeconds: number | null; hintRate: number; stuck: number }[]
+}
+
+// ---- Parlor games (#156): mirrors ButlerDidIt.Parlor/Engine/ParlorViews.cs
+
+/** A parlor game: its name and rules come from the server, which is the one place they're written. */
+export interface ParlorGame {
+  id: string
+  title: string
+  icon: string
+  summary: string
+  minPlayers: number
+  maxPlayers: number
+}
+
+export type ParlorPhase = 'lobby' | 'playing' | 'finished'
+export type Pace = 'normal' | 'quick' | 'relaxed' | 'noClock'
+export type RelayStage = 'passing' | 'reveal' | 'scores'
+export type RelayTaskKind = 'draw' | 'guess'
+export type PageKind = 'drawing' | 'guess' | 'blank'
+
+/** One line, from finger down to finger up, on a 1000 × 1000 page. */
+export interface Stroke {
+  color: number
+  width: number
+  /** x, y, x, y… */
+  points: number[]
+}
+
+export interface Drawing {
+  strokes: Stroke[]
+}
+
+/** The TV: public to everyone in the room. */
+export interface ParlorStageView {
+  version: number
+  phase: ParlorPhase
+  rating: ContentRating
+  players: ParlorPlayerView[]
+  round: number
+  /** The game being played, or the last one; null before the first round */
+  game: ParlorGame | null
+  pace: Pace
+  /** The host can start a round now */
+  betweenRounds: boolean
+  relay: RelayView | null
+  serverNow: string
+}
+
+export interface ParlorPlayerView {
+  seatId: string
+  name: string
+  photoUrl: string | null
+  score: number
+  /** Playing this round. Someone who came late is in from the next one */
+  inRound: boolean
+}
+
+export interface RelayView {
+  stage: RelayStage
+  step: number
+  steps: number
+  deadline: string | null
+  /** While the pads are passed: who has handed in their page. Never what's on it */
+  seats: { seatId: string; name: string; done: boolean }[]
+  /** In the reveal: the pad on the TV, as far as its pages have been turned */
+  pad: RelayPadView | null
+  padCount: number
+}
+
+export interface RelayPadView {
+  /** Which pad it is, from 0: sent back with every tap */
+  number: number
+  ownerSeatId: string
+  ownerName: string
+  /** The secret phrase it started with */
+  phrase: string
+  /** Only the ones turned so far */
+  pages: RelayPageView[]
+  pageCount: number
+  /** Its owner's favorite page, once picked */
+  favorite: number | null
+  /** The pages its owner can choose between, once every page is turned */
+  canPick: number[]
+}
+
+/** A page that has been turned. A hidden one comes without what's on it. */
+export interface RelayPageView {
+  seatId: string
+  name: string
+  kind: PageKind
+  drawing: Drawing | null
+  text: string | null
+  hidden: boolean
+}
+
+/** One player's phone: the TV's view, and what only they may see. */
+export interface ParlorPlayerScreen {
+  version: number
+  stage: ParlorStageView
+  seatId: string
+  /** What to do with the pad in front of them; null when there's nothing to do */
+  task: RelayTaskView | null
+}
+
+export interface RelayTaskView {
+  round: number
+  step: number
+  kind: RelayTaskKind
+  /** The words to draw */
+  phrase: string | null
+  /** The drawing to guess */
+  drawing: Drawing | null
+  /** It's the secret phrase itself, not someone's guess */
+  first: boolean
 }

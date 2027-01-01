@@ -341,8 +341,11 @@ public enum GameKind
     /// <summary>A murder mystery: the original game.</summary>
     Mystery,
 
-    /// <summary>An escape room (#67). Not playable yet.</summary>
+    /// <summary>An escape room (#67).</summary>
     EscapeRoom,
+
+    /// <summary>An evening of parlor games (#156): quick games for the whole room, each round one of them.</summary>
+    Parlor,
 }
 
 public enum PartyStatus

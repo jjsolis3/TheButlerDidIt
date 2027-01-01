@@ -21,6 +21,9 @@ public abstract class GameSession
 
     public abstract PartyStatus Status { get; }
 
+    /// <summary>True when people may still join after the game has begun. Most games deal everyone in at the start, so they can't.</summary>
+    public virtual bool OpenToLatecomers => false;
+
     /// <summary>When the ticker should next wake this party (a timed event), or null.</summary>
     public abstract DateTimeOffset? NextDueAt { get; }
 
@@ -78,6 +81,7 @@ public sealed class GameModules(IEnumerable<IGameModule> modules)
     {
         GameKind.Mystery => "murder-mystery",
         GameKind.EscapeRoom => "escape-room",
+        GameKind.Parlor => "parlor-game",
         _ => kind.ToString(),
     };
 }

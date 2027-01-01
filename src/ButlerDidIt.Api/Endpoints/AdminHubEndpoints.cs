@@ -37,8 +37,9 @@ public sealed record PlanCount(AccessPlan Plan, int Hosts);
 /// <param name="LiveNow">Games under way right now: past the lobby, not over, with a move in the last two hours.</param>
 /// <param name="Mysteries">Mystery parties that began in the last 7 days.</param>
 /// <param name="EscapeRooms">Escape room parties that began in the last 7 days.</param>
+/// <param name="Parlor">Evenings of parlor games that began in the last 7 days.</param>
 /// <param name="Guests">Seats at those parties, pass-and-play guests included.</param>
-public sealed record AdminPartyCounts(int LiveNow, int Mysteries, int EscapeRooms, int Guests);
+public sealed record AdminPartyCounts(int LiveNow, int Mysteries, int EscapeRooms, int Parlor, int Guests);
 
 /// <summary>Games played to the end in one week, Monday to Sunday (UTC).</summary>
 public sealed record WeekCount(DateOnly Week, int Mysteries, int EscapeRooms);
@@ -143,7 +144,7 @@ public static class AdminHubEndpoints
             var twoHoursAgo = now.AddHours(-2);
             var parties = new AdminPartyCounts(
                 await db.Parties.AsNoTracking().CountAsync(p => p.Status == PartyStatus.InProgress && p.UpdatedAt > twoHoursAgo, ct),
-                byKind.GetValueOrDefault(GameKind.Mystery), byKind.GetValueOrDefault(GameKind.EscapeRoom),
+                byKind.GetValueOrDefault(GameKind.Mystery), byKind.GetValueOrDefault(GameKind.EscapeRoom), byKind.GetValueOrDefault(GameKind.Parlor),
                 await began.SelectMany(p => p.Seats).CountAsync(ct));
 
             // The weekly chart counts games played to the end from the play records (#130), not the parties: the

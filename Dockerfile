@@ -20,11 +20,13 @@ WORKDIR /src
 COPY global.json Directory.Build.targets ./
 COPY src/ButlerDidIt.Game/ButlerDidIt.Game.csproj src/ButlerDidIt.Game/
 COPY src/ButlerDidIt.Escape/ButlerDidIt.Escape.csproj src/ButlerDidIt.Escape/
+COPY src/ButlerDidIt.Parlor/ButlerDidIt.Parlor.csproj src/ButlerDidIt.Parlor/
 COPY src/ButlerDidIt.Ai/ButlerDidIt.Ai.csproj src/ButlerDidIt.Ai/
 COPY src/ButlerDidIt.Api/ButlerDidIt.Api.csproj src/ButlerDidIt.Api/
 RUN dotnet restore src/ButlerDidIt.Api/ButlerDidIt.Api.csproj
 COPY src/ButlerDidIt.Game/ src/ButlerDidIt.Game/
 COPY src/ButlerDidIt.Escape/ src/ButlerDidIt.Escape/
+COPY src/ButlerDidIt.Parlor/ src/ButlerDidIt.Parlor/
 COPY src/ButlerDidIt.Ai/ src/ButlerDidIt.Ai/
 COPY src/ButlerDidIt.Api/ src/ButlerDidIt.Api/
 COPY --from=web /src/src/ButlerDidIt.Api/wwwroot src/ButlerDidIt.Api/wwwroot

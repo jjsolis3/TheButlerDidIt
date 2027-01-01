@@ -1,9 +1,10 @@
 import type { AccessView, GameKind, PlanOfferView } from './types'
 
 /** May this host start this game? (The server checks it again; this is so the page can say so first.) */
-export const allows = (access: AccessView, game: GameKind) => (game === 'escapeRoom' ? access.escapeRooms : access.mysteries)
+export const allows = (access: AccessView, game: GameKind) => 
+  game === 'escapeRoom' ? access.escapeRooms : game === 'parlor' ? access.escapeRooms || access.mysteries : access.mysteries
 
-export const gameName = (game: GameKind) => (game === 'escapeRoom' ? 'Escape rooms' : 'Murder mysteries')
+export const gameName = (game: GameKind) => (game === 'escapeRoom' ? 'Escape rooms' : game === 'parlor' ? 'Parlor games' : 'Murder mysteries')
 
 const DAY = 86_400_000
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })

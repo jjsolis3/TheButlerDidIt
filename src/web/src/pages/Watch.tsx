@@ -4,6 +4,7 @@ import { buttonClass } from '../components/buttonClass'
 import { Button, Card, ErrorText, Field, Heading, inputClass, Shell } from '../components/ui'
 import { UnsupportedGame } from '../components/UnsupportedGame'
 import { EscapeStage } from '../escape/EscapeStage'
+import { ParlorStage } from '../parlor/ParlorStage'
 import { api } from '../lib/api'
 import { watching, type StoredWatcher } from '../lib/seats'
 import type { PartyInfo } from '../lib/types'
@@ -66,6 +67,7 @@ export default function Watch() {
     },
   }
   if (info.kind === 'escapeRoom') return <EscapeStage info={info} token={me.token} watcher={watcher} />
+  if (info.kind === 'parlor') return <ParlorStage info={info} token={me.token} watcher={watcher} />
   if (info.kind !== 'mystery') return <UnsupportedGame kind={info.kind} />
   return <StageScreen info={info} token={me.token} watcher={watcher} />
 }

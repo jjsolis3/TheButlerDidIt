@@ -115,8 +115,8 @@ export default function AdminOverview() {
         <Stat label="Hosts" value={hosts.total} detail={`${hosts.newThisWeek} new this week · ${hosts.active} hosted this month`} />
         <Stat
           label="Parties this week"
-          value={parties.mysteries + parties.escapeRooms}
-          detail={`🔎 ${parties.mysteries} · 🔐 ${parties.escapeRooms} · ${plural(parties.guests, 'guest')}`}
+          value={parties.mysteries + parties.escapeRooms + parties.parlor}
+          detail={`🔎 ${parties.mysteries} · 🔐 ${parties.escapeRooms} · ✏️ ${parties.parlor} · ${plural(parties.guests, 'guest')}`}
         />
         <Stat label="Rating, 30 days" value={ratings.average === null ? '—' : `★ ${ratings.average}`} detail={plural(ratings.count, 'rating')} />
         <Stat

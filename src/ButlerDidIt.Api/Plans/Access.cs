@@ -86,7 +86,13 @@ public enum AccessPlan
 public sealed record AccessView(bool Mysteries, bool EscapeRooms, AccessPlan Plan, DateTimeOffset? EndsAt,
     PaidStatus? Status = null, DateTimeOffset? RenewsAt = null, bool Payments = false)
 {
-    public bool Allows(GameKind kind) => kind == GameKind.EscapeRoom ? EscapeRooms : Mysteries;
+    /// <summary>Parlor games come with access to either of the others, until they have a plan of their own (#161).</summary>
+    public bool Allows(GameKind kind) => kind switch
+    {
+        GameKind.EscapeRoom => EscapeRooms,
+        GameKind.Parlor => EscapeRooms || Mysteries,
+        _ => Mysteries,
+    };
 }
 
 /// <summary>
@@ -158,7 +164,7 @@ public static class Access
             access = await ForAsync(db, user, clock.GetUtcNow(), ct);
             if (access.Allows(kind)) return await next(ctx);
         }
-        var game = kind == GameKind.EscapeRoom ? "escape rooms" : "murder mysteries";
+        var game = kind switch { GameKind.EscapeRoom => "escape rooms", GameKind.Parlor => "parlor games", _ => "murder mysteries" };
         // With payments on (#101) the host can sort it out themselves; otherwise only the admin can.
         var message = (access.Plan, payments) switch
         {

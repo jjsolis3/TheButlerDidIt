@@ -85,6 +85,7 @@ public class IsolationTests(IsolationFactory app) : IClassFixture<IsolationFacto
         ["GET /api/legal/{page}"] = "the terms, privacy and refund pages",
         ["GET /api/themes"] = "the mystery shelf: only what a card shows",
         ["GET /api/escape-rooms"] = "the escape room shelf: only what a card shows",
+        ["GET /api/parlor-games"] = "the parlor games' names and rules",
         ["GET /api/escape-rooms/{id}/leaderboard"] = "times only; a host's own room only for them or with a party's code",
         ["GET /api/parties/{code}"] = "the join page (the code is the invitation)",
         ["POST /api/parties/{code}/join"] = "a guest taking a seat (rate-limited)",
@@ -323,6 +324,7 @@ public class IsolationTests(IsolationFactory app) : IClassFixture<IsolationFacto
             : p.ParameterType == typeof(Guid) ? Guid.NewGuid()
             : p.ParameterType == typeof(int) ? 5
             : p.ParameterType == typeof(bool) ? false
+            : p.ParameterType.IsEnum ? Enum.GetValues(p.ParameterType).GetValue(0)
             : (object)"x").ToArray();
 
     private static async Task<string> RefusedAsync(HubConnection hub, string method, params object?[] args)

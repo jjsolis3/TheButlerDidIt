@@ -54,6 +54,7 @@ import type {
   ThemeCard,
   Tone,
   UsageReport,
+  ParlorGame,
 } from './types'
 import type { EditableRoom, EscapeRoomDoc, SavedRoom } from './escapeDoc'
 import type { ScenarioDoc } from './scenarioDoc'
@@ -193,6 +194,8 @@ export const api = {
     answering: AnswerRule = 'anyone',
     printHandouts = false,
   ) => request<PartyInfo>('POST', '/api/parties/escape', { roomId, mode, puzzles, puzzleSet, useAi, minutes, difficulty, answering, printHandouts }),
+  parlorGames: () => request<ParlorGame[]>('GET', '/api/parlor-games'),
+  createParlorParty: (rating: ContentRating, mode: PartyMode) => request<PartyInfo>('POST', '/api/parties/parlor', { rating, mode }),
   /** The host's escape kit (#153): how many envelopes, and whether the party plays with them. */
   escapeKit: (code: string) => request<EscapeKitInfo>('GET', `/api/parties/${encodeURIComponent(code)}/escape-kit`),
   escapeKitUrl: (code: string) => `/api/parties/${encodeURIComponent(code)}/escape-kit.pdf`,

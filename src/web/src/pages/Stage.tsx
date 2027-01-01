@@ -18,6 +18,7 @@ import { NpcTypingContext, useJobUpdates, useParty } from '../lib/hub'
 import { NpcAnswer } from '../components/NpcAnswer'
 import { UnsupportedGame } from '../components/UnsupportedGame'
 import { EscapeStage } from '../escape/EscapeStage'
+import { ParlorStage } from '../parlor/ParlorStage'
 import { seats, type WatchingAs } from '../lib/seats'
 import { narrator } from '../lib/speech'
 import { useThemePalette, useThemes } from '../lib/theme'
@@ -64,6 +65,7 @@ export default function Stage() {
   }
   const token = info.isHost ? undefined : guestSeat?.token
   if (info.kind === 'escapeRoom') return <EscapeStage info={info} token={token} />
+  if (info.kind === 'parlor') return <ParlorStage info={info} token={token} />
   if (info.kind !== 'mystery') return <UnsupportedGame kind={info.kind} />
   return <StageScreen info={info} token={token} />
 }
