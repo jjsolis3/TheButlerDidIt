@@ -39,6 +39,8 @@ public sealed class ParlorDeckWriter(AiGateway ai)
         new(ParlorGames.MindTheButler, "mindTheButler", 40, 20, "words for doors", d => d.MindTheButler.Count),
         // Two rounds of ten.
         new(ParlorGames.RingForService, "ringForService", 20, 10, "trivia questions", d => d.RingForService.Count),
+        // A round for six. Everyone hears every one of them, so they're used up fast.
+        new(ParlorGames.BestServedWitty, "bestServedWitty", 18, 8, "prompts for funny answers", d => d.BestServedWitty.Count),
     ];
 
     public async Task<ParlorDeckResult> WriteAsync(ParlorDeckRequest request, AiCallContext context, IProgress<string>? progress, CancellationToken ct)
@@ -97,6 +99,7 @@ public sealed class ParlorDeckWriter(AiGateway ai)
         DoodleRelay = [.. deck.DoodleRelay, .. more.DoodleRelay ?? []], FlockTogether = [.. deck.FlockTogether, .. more.FlockTogether ?? []],
         BlendIn = [.. deck.BlendIn, .. more.BlendIn ?? []], SlipUp = [.. deck.SlipUp, .. more.SlipUp ?? []],
         MindTheButler = [.. deck.MindTheButler, .. more.MindTheButler ?? []], RingForService = [.. deck.RingForService, .. more.RingForService ?? []],
+        BestServedWitty = [.. deck.BestServedWitty, .. more.BestServedWitty ?? []],
     }).Tidied();
 
     private static string TitleFrom(string about)
@@ -136,7 +139,8 @@ public sealed class ParlorDeckWriter(AiGateway ai)
           "blendIn": [{"topic": "at most {{{TopicDeck.MaxLength}}} characters", "words": ["exactly {{{TopicDeck.WordsPerTopic}}} words, at most {{{TopicDeck.MaxLength}}} characters each"]}],
           "slipUp": ["a phrase to describe, at most {{{SlipDeck.MaxPhrase}}} characters"],
           "mindTheButler": ["a word for a door, at most {{{WordDeck.MaxLength}}} characters"],
-          "ringForService": [{"question": "at most {{{TriviaCard.MaxQuestion}}} characters", "answer": "at most {{{TriviaCard.MaxAnswer}}} characters", "wrong": ["exactly {{{TriviaCard.WrongAnswers}}}, at most {{{TriviaCard.MaxAnswer}}} characters each"], "note": "one more true thing about it, at most {{{TriviaCard.MaxNote}}} characters"}]
+          "ringForService": [{"question": "at most {{{TriviaCard.MaxQuestion}}} characters", "answer": "at most {{{TriviaCard.MaxAnswer}}} characters", "wrong": ["exactly {{{TriviaCard.WrongAnswers}}}, at most {{{TriviaCard.MaxAnswer}}} characters each"], "note": "one more true thing about it, at most {{{TriviaCard.MaxNote}}} characters"}],
+          "bestServedWitty": ["a prompt for a funny answer, at most {{{WitDeck.MaxLength}}} characters"]
         }
 
         - doodleRelay: people draw these badly, and others guess. Something you can see, and two things that don't belong
@@ -153,5 +157,8 @@ public sealed class ParlorDeckWriter(AiGateway ai)
           what doesn't change from year to year: how things work, where they come from, what words mean. About the places, food,
           animals and hobbies of the evening, or about what the host wrote, and never a guess about the people. The wrong
           answers are the kind somebody would believe, and clearly wrong. Nobody has to be an expert: half the room should know it.
+        - bestServedWitty: two people each write a short answer, and the others vote for the funnier one. The prompt sets up
+          the joke and leaves the punch line to them, so it must have a hundred answers and never be funny all by itself:
+          "The worst thing to hear from your tour guide". Never ask for a joke about one of the people.
         """;
 }

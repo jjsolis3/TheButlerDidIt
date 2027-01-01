@@ -50,8 +50,12 @@ public static class ParlorGames
         "Trivia with a bell. The question goes up word by word, and the first to ring answers it. Right earns two tips, wrong costs one, and early means guessing what it was going to ask.",
         MinPlayers: 2, MaxPlayers: MaxPlayers);
 
+    public static readonly ParlorGame BestServedWitty = new("best-served-witty", "Best Served Witty", "🍽️",
+        "Two of you get the same silly prompt, and both write an answer. They meet on the TV without names, and everyone else votes for the funnier one. Every vote is a laugh.",
+        MinPlayers: 3, MaxPlayers: MaxPlayers);
+
     /// <summary>In the order the picker shows them.</summary>
-    public static readonly IReadOnlyList<ParlorGame> All = [DoodleRelay, FlockTogether, BlendIn, SlipUp, MindTheButler, RingForService, Blackjack, Poker];
+    public static readonly IReadOnlyList<ParlorGame> All = [DoodleRelay, FlockTogether, BlendIn, SlipUp, MindTheButler, RingForService, BestServedWitty, Blackjack, Poker];
 
     public static ParlorGame? Find(string id) => All.FirstOrDefault(g => g.Id == id);
 }

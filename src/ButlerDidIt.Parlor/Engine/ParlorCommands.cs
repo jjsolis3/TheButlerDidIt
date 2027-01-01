@@ -154,8 +154,22 @@ public sealed record AnswerRing(DateTimeOffset Now, Guid SeatId, int Round, int 
 /// <summary>A player doesn't know it. When nobody else can ring either, there's nothing to wait for.</summary>
 public sealed record PassQuestion(DateTimeOffset Now, Guid SeatId, int Round, int Question) : ParlorCommand(Now);
 
-/// <summary>On to the next question: by the host from the TV (null), or without a clock by any player (a seat).</summary>
-public sealed record GoOn(DateTimeOffset Now, Guid? SeatId, int Round, int Question) : ParlorCommand(Now);
+// ---- Best Served Witty. A course is one prompt with its answers.
+
+/// <summary>A player answers one of their prompts. Empty: nothing came to mind.</summary>
+public sealed record ServeWit(DateTimeOffset Now, Guid SeatId, int Round, int Course, string? Text) : ParlorCommand(Now);
+
+/// <summary>A player votes for the answer that made them laugh.</summary>
+public sealed record LaughAt(DateTimeOffset Now, Guid SeatId, int Round, int Course, int Answer) : ParlorCommand(Now);
+
+/// <summary>The host takes an answer off every screen, or puts it back.</summary>
+public sealed record HideWit(DateTimeOffset Now, int Round, int Course, int Answer, bool Hidden) : ParlorCommand(Now);
+
+// ---- Shared by the games that go from one question to the next by themselves.
+
+/// <summary>On from the result that's on the TV: by the host (null), or without a clock by any player (a seat).</summary>
+/// <param name="Number">Which question, course or clue it's the result of.</param>
+public sealed record GoOn(DateTimeOffset Now, Guid? SeatId, int Round, int Number) : ParlorCommand(Now);
 
 // ---- Slip-Up. Taps say which turn and phrase they're about: a buzz that lands after "Got it" isn't about the next one.
 

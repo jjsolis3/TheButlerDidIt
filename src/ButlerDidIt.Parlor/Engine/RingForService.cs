@@ -130,17 +130,7 @@ public static class RingForService
     private static void Tell(RingRound r, ParlorState s, DateTimeOffset now) =>
         (r.Stage, r.RangBy, r.Deadline) = (RingStage.Told, null, now + TimeFor(s.Pace, RingStage.Told));
 
-    internal static void MoveOn(RingRound r, ParlorState s, GoOn c)
-    {
-        // With a clock the next one comes by itself, and nobody can hurry the others past the answer.
-        if (c.SeatId is not null && !CanGoOn(r, s)) throw new GameRuleException("The next question comes by itself.");
-        Next(r, s, c.Now);
-    }
-
-    /// <summary>Players, too, can go on to the next question: only without a clock.</summary>
-    public static bool CanGoOn(RingRound r, ParlorState s) => r.Stage is RingStage.Ready or RingStage.Told && TimeFor(s.Pace, r.Stage) is null;
-
-    private static void Next(RingRound r, ParlorState s, DateTimeOffset now)
+    internal static void Next(RingRound r, ParlorState s, DateTimeOffset now)
     {
         if (++r.Index >= r.Questions.Count)
         {

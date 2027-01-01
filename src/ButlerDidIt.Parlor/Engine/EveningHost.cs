@@ -137,12 +137,12 @@ public static class EveningHost
     /// <summary>
     /// What it's about is still what's on the TV. A line that comes later than that is never heard: an opening once the
     /// round is over, a result once the next game has begun, or anything at all while somebody is describing in Slip-Up or
-    /// the TV is asking questions.
+    /// the TV is reading questions and answers.
     /// </summary>
     public static bool Fits(ParlorState s, HostCue cue) => s.AiHost.On && cue.Round == s.Round && cue.Kind switch
     {
         HostCueKind.Opening => s.Phase == ParlorPhase.Playing && s.Current is { IsOver: false } && s.Slip is null or { Turn: 0, Stage: SlipStage.Ready }
-            && s.Ring is null or { Stage: RingStage.Ready },
+            && s.Ring is null or { Stage: RingStage.Ready } && s.Wit is null or { Stage: WitStage.Writing },
         HostCueKind.Result => s.BetweenRounds,
         _ => s.Phase == ParlorPhase.Finished,
     };

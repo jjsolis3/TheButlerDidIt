@@ -13,7 +13,7 @@ export function RingTv({ stage, ring, act }: { stage: ParlorStageView; ring: Rin
   const seconds = useStepSeconds(stage)
   const late = stage.players.filter((p) => !p.inRound)
   const last = ring.number + 1 === ring.count
-  const next = () => act?.('RingHostNext', stage.round, ring.number)
+  const next = () => act?.('ParlorHostNext', stage.round, ring.number)
   const callTime = () => act?.('ParlorCallTime')
 
   return (

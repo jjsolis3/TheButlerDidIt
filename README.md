@@ -41,6 +41,7 @@ Mysteries come in two catalogs: **Adults** (mature, not explicit) and **Family**
 | 🚨 **Slip-Up** | 3–12 | Describe phrases for your team against the clock, without an “um” and without breaking the rule on the TV, while everyone else holds a buzzer. |
 | 🛎️ **Mind the Butler** | 2–12 | Two teams look for their own doors among twenty, each with a word on it. One of each team sees the floor plan and gives one clue that fits several doors at once, and whoever opens the butler’s door loses on the spot. Two or three players play it together. |
 | 🔔 **Ring for Service** | 2–12 | Trivia with a bell. The question goes up word by word, the butler reads it out, and every phone is a bell. The first to ring picks from four answers; get it wrong and the others can ring. |
+| 🍽️ **Best Served Witty** | 3–12 | Two of you get the same silly prompt, and both write an answer. They meet on the TV without names, and everyone else votes for the funnier one. Every vote is a laugh. |
 | 🃏 **Blackjack** 🍷 | 2–12 | Everyone against the house at once, with cards from 4, 6 or 8 decks like in a casino. |
 | ♦️ **Poker** 🍷 | 2–12 | No-limit Texas hold'em with a single deck. Your two cards are on your phone, face down until you tap them, and the TV has the table, the pot and the showdown. |
 

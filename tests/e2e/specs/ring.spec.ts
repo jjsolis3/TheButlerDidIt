@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { SHOTS } from './escape-play'
-import { joinAs, newEvening } from './parlor-play'
+import { gathered } from './parlor-play'
 
 // A round of Ring for Service (#176): the question goes up in step on every screen, the first ring stops it, and only
 // whoever rang has the answers.
@@ -14,16 +14,9 @@ const deck = JSON.parse(readFileSync('../../content/parlor/ring-for-service.json
 
 test('ring for service: the first to ring answers, and the others get the rest of the question', async ({ browser }) => {
   test.setTimeout(150_000)
-  const tv = await newEvening(browser)
-  await tv.getByRole('button', { name: 'Start the evening and get the invite code' }).click()
-  await tv.waitForURL(/\/stage\/[A-Z0-9]{6}$/)
-  const code = tv.url().split('/').pop()!
-  const phones: Page[] = []
-  for (const name of ['Ada', 'Ben', 'Cleo']) phones.push(await joinAs(browser, code, name))
+  const { tv, phones } = await gathered(browser, 'Ring for Service', 'Relaxed', ['Ada', 'Ben', 'Cleo'])
   const [ada, ben, cleo] = phones
-  await tv.getByRole('radiogroup', { name: 'Game' }).getByText(/Ring for Service/).first().click()
   await expect(tv.getByText('20 seconds to ring, 18 to answer')).toBeVisible()
-  await tv.getByRole('radiogroup', { name: 'How long everyone gets' }).getByText('Relaxed').click()
   await tv.screenshot({ path: `${SHOTS}/99-ring-lobby-tv.png` })
   await tv.getByRole('button', { name: 'Start Ring for Service' }).click()
 

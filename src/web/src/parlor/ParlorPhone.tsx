@@ -25,6 +25,8 @@ import { SeasonTable } from './SeasonTable'
 import { SlipResult } from './SlipPages'
 import { SlipPhone } from './SlipPhone'
 import { useHandInOnTime, useStepSeconds } from './useStepSeconds'
+import { WitResult } from './WitPages'
+import { WitPhone } from './WitPhone'
 
 type Invoke = <T = void>(method: string, ...args: unknown[]) => Promise<T>
 
@@ -33,7 +35,7 @@ type Invoke = <T = void>(method: string, ...args: unknown[]) => Promise<T>
  * or a drawing to guess, and nothing else until the reveal. Then whoever's pad is on the TV turns its pages and picks a
  * favorite from here. The other games have a screen of their own:
  * {@link FlockPhone}, {@link BlendPhone}, {@link SlipPhone}, {@link ButlerPhone}, {@link BlackjackPhone}, {@link PokerPhone},
- * {@link RingPhone}.
+ * {@link RingPhone}, {@link WitPhone}.
  */
 export function ParlorPhone({ code, token, onLeave }: { code: string; token: string; onLeave: () => void }) {
   usePalette(PARLOR_PALETTE)
@@ -80,6 +82,7 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
       {stage.blackjack && player.turn && <BlackjackPhone stage={stage} game={stage.blackjack} turn={player.turn} me={player.seatId} invoke={invoke} />}
       {stage.poker && player.cards && <PokerPhone stage={stage} game={stage.poker} cards={player.cards} me={player.seatId} invoke={invoke} />}
       {stage.ring && player.bell && <RingPhone stage={stage} ring={stage.ring} bell={player.bell} me={player.seatId} invoke={invoke} />}
+      {stage.wit && player.wit && <WitPhone code={code} stage={stage} wit={stage.wit} part={player.wit} invoke={invoke} />}
       {stage.phase === 'playing' && !stage.betweenRounds && !me.inRound && relay?.stage !== 'reveal' && (
         <Note title={`You're in, ${me.name}.`}>They're in the middle of a round. You'll play from the next one.</Note>
       )}
@@ -92,6 +95,7 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
           {stage.butler && <ButlerResult game={stage.butler} me={player.seatId} />}
           {cardGame && <CardGameResult game={cardGame} me={player.seatId} />}
           {stage.ring && <RingResult ring={stage.ring} me={player.seatId} />}
+          {stage.wit && <WitResult wit={stage.wit} me={player.seatId} />}
           <h1 className="font-display text-3xl">{stage.phase === 'finished' ? 'Thanks for playing!' : 'Scores so far'}</h1>
           <Scoreboard players={stage.players} me={player.seatId} />
           {stage.phase === 'finished' && stage.season && <SeasonTable season={stage.season} me={me.name} />}

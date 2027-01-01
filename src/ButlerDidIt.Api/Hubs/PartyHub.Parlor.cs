@@ -320,18 +320,42 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(partyId, now => new PassQuestion(now, seatId, round, question));
     }
 
-    /// <summary>On to the next question, when there's no clock to do it.</summary>
-    public async Task RingNext(int round, int question)
+    // ------------------------------------------------------------------ Best Served Witty (#177)
+
+    /// <summary>A player answers one of their prompts.</summary>
+    public async Task WitServe(int round, int course, string? text)
     {
         var (seatId, partyId) = RequireSeat();
-        await parlor.ExecuteAsync(partyId, now => new GoOn(now, seatId, round, question));
+        await parlor.ExecuteAsync(partyId, now => new ServeWit(now, seatId, round, course, text));
+    }
+
+    public async Task WitVote(int round, int course, int answer)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new LaughAt(now, seatId, round, course, answer));
+    }
+
+    /// <summary>The host hides an answer from every screen, or shows it again.</summary>
+    public async Task WitHide(string code, int round, int course, int answer, bool hidden)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new HideWit(now, round, course, answer, hidden));
+    }
+
+    // ------------------------------------------------------------------ on from a result, in the games that count questions
+
+    /// <summary>A player goes on to the next question, when there's no clock to do it.</summary>
+    public async Task ParlorNext(int round, int number)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new GoOn(now, seatId, round, number));
     }
 
     /// <summary>The host goes on to the next question, without waiting for the clock.</summary>
-    public async Task RingHostNext(string code, int round, int question)
+    public async Task ParlorHostNext(string code, int round, int number)
     {
         var party = await RequireHostParty(code);
-        await parlor.ExecuteAsync(party.Id, now => new GoOn(now, null, round, question));
+        await parlor.ExecuteAsync(party.Id, now => new GoOn(now, null, round, number));
     }
 
     // ------------------------------------------------------------------ Slip-Up

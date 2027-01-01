@@ -169,7 +169,7 @@ public class PersonalDeckTests
     {
         // Trying a deck out before the party mustn't use it up: only ours are remembered, and the server says which those are.
         Assert.Empty(Decks.CardsFor(ContentRating.Family).Intersect(Mexico().DoodleRelay));
-        Assert.Equal(Decks.DoodleRelay.Family.Count + Decks.FlockTogether.Family.Count + Decks.BlendIn.Family.Count + Decks.SlipUp.Family.Count + Decks.SlipUp.Rules.Count + Decks.MindTheButler.Family.Count + Decks.RingForService.Family.Count,
+        Assert.Equal(Decks.DoodleRelay.Family.Count + Decks.FlockTogether.Family.Count + Decks.BlendIn.Family.Count + Decks.SlipUp.Family.Count + Decks.SlipUp.Rules.Count + Decks.MindTheButler.Family.Count + Decks.RingForService.Family.Count + Decks.BestServedWitty.Family.Count,
             Decks.CardsFor(ContentRating.Family).Count());
     }
 

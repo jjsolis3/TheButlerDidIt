@@ -35,6 +35,8 @@ import { SlipTv } from './SlipTv'
 import { TableChoice } from './TableChoice'
 import { useGameSounds } from './useGameSounds'
 import { useStepSeconds } from './useStepSeconds'
+import { WitResult } from './WitPages'
+import { WitTv } from './WitTv'
 import { whoWon } from './whoWon'
 
 /** How long a drawing takes to draw itself again when its page is turned. */
@@ -100,8 +102,8 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
                 Late? Join at {window.location.host}/join with <span className="font-mono text-ink">{info.code}</span>
               </p>
             )}
-            {/* It reads the questions in Ring for Service, with or without an AI. */}
-            {(stage.aiHost || (stage.ring && stage.ring.stage !== 'scores')) && (
+            {/* Some games are read out loud by the browser, with or without an AI. */}
+            {(stage.aiHost || ((stage.ring || stage.wit) && !stage.betweenRounds)) && (
               <button className="min-h-11 text-xl text-muted hover:text-ink" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Unmute the butler' : 'Mute the butler'}>
                 🎩{muted ? '🔇' : '🔊'}
               </button>
@@ -120,6 +122,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
         {stage.blackjack && stage.blackjack.stage !== 'scores' && <BlackjackTv stage={stage} game={stage.blackjack} act={act} />}
         {stage.poker && stage.poker.stage !== 'scores' && <PokerTv stage={stage} game={stage.poker} act={act} />}
         {stage.ring && stage.ring.stage !== 'scores' && <RingTv stage={stage} ring={stage.ring} act={act} />}
+        {stage.wit && stage.wit.stage !== 'scores' && <WitTv stage={stage} wit={stage.wit} act={act} />}
         {stage.phase === 'playing' && stage.betweenRounds && (
           <div className="grid gap-8 lg:grid-cols-2">
             <section>
@@ -130,6 +133,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
               {stage.butler && <ButlerResult game={stage.butler} />}
               {cardGame && <CardGameResult game={cardGame} />}
               {stage.ring && <RingResult ring={stage.ring} />}
+              {stage.wit && <WitResult wit={stage.wit} />}
               <h1 className="font-display mb-5 text-5xl">Scores so far</h1>
               <Scoreboard players={stage.players} large />
             </section>

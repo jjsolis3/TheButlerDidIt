@@ -11,7 +11,7 @@ public interface IParlorDeck
 }
 
 /// <summary>Every game's prompts, written by us in content/parlor: one file per game.</summary>
-public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogether, TopicDeck BlendIn, SlipDeck SlipUp, WordDeck MindTheButler, TriviaDeck RingForService)
+public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogether, TopicDeck BlendIn, SlipDeck SlipUp, WordDeck MindTheButler, TriviaDeck RingForService, WitDeck BestServedWitty)
 {
     /// <summary>The longest text a card can be remembered by: what a host's parties have seen is kept in the database.</summary>
     public const int MaxCard = 160;
@@ -20,17 +20,17 @@ public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogethe
     {
         T Deck<T>(ParlorGame game) => GameJson.Deserialize<T>(File.ReadAllText(Path.Combine(root, $"{game.Id}.json")));
         return new(Deck<PromptDeck>(ParlorGames.DoodleRelay), Deck<PromptDeck>(ParlorGames.FlockTogether), Deck<TopicDeck>(ParlorGames.BlendIn), Deck<SlipDeck>(ParlorGames.SlipUp), Deck<WordDeck>(ParlorGames.MindTheButler),
-            Deck<TriviaDeck>(ParlorGames.RingForService));
+            Deck<TriviaDeck>(ParlorGames.RingForService), Deck<WitDeck>(ParlorGames.BestServedWitty));
     }
 
     public IEnumerable<(ParlorGame Game, IParlorDeck Deck)> All =>
         [(ParlorGames.DoodleRelay, DoodleRelay), (ParlorGames.FlockTogether, FlockTogether), (ParlorGames.BlendIn, BlendIn), (ParlorGames.SlipUp, SlipUp), (ParlorGames.MindTheButler, MindTheButler),
-            (ParlorGames.RingForService, RingForService)];
+            (ParlorGames.RingForService, RingForService), (ParlorGames.BestServedWitty, BestServedWitty)];
 
     /// <summary>Every card, board and rule a party of this kind can be dealt, by the text that remembers it's been seen.</summary>
     public IEnumerable<string> CardsFor(ContentRating rating) =>
         [.. DoodleRelay.For(rating), .. FlockTogether.For(rating), .. BlendIn.For(rating).Select(b => b.Topic), .. SlipUp.For(rating), .. SlipUp.Rules, .. MindTheButler.For(rating),
-            .. RingForService.For(rating).Select(q => q.Question)];
+            .. RingForService.For(rating).Select(q => q.Question), .. BestServedWitty.For(rating)];
 
     /// <summary>Every problem with every deck. The app refuses to start with any, like a broken mystery or room.</summary>
     public List<string> Problems() => All.SelectMany(d => d.Deck.Problems().Select(p => $"{d.Game.Id}: {p}")).ToList();
@@ -64,7 +64,7 @@ internal static class DeckChecks
 }
 
 /// <summary>Short prompts, for a Family party and for a grown-up one: phrases to draw, or questions to answer.</summary>
-public sealed record PromptDeck : IParlorDeck
+public record PromptDeck : IParlorDeck
 {
     public IReadOnlyList<string> Family { get; init; } = [];
     public IReadOnlyList<string> Mature { get; init; } = [];
@@ -74,17 +74,27 @@ public sealed record PromptDeck : IParlorDeck
     /// <summary>Enough for a few rounds, even at a full table, before anything comes up again.</summary>
     public const int MinPrompts = 5 * ParlorGames.MaxPlayers;
 
+    protected virtual int Longest => MaxLength;
+
     public int Count => Family.Count + Mature.Count;
 
     public IReadOnlyList<string> For(ContentRating rating) => rating == ContentRating.Family ? Family : Mature;
 
     public IEnumerable<string> Problems() => [.. Problems("family", Family), .. Problems("mature", Mature), .. DeckChecks.ForFamilies(Family)];
 
-    private static IEnumerable<string> Problems(string name, IReadOnlyList<string> deck) =>
+    private IEnumerable<string> Problems(string name, IReadOnlyList<string> deck) =>
     [
         .. deck.Count < MinPrompts ? [$"the {name} deck needs at least {MinPrompts} prompts, and has {deck.Count}"] : Array.Empty<string>(),
-        .. DeckChecks.Lengths(deck, MaxLength), .. DeckChecks.Twice($"the {name} deck", deck),
+        .. DeckChecks.Lengths(deck, Longest), .. DeckChecks.Twice($"the {name} deck", deck),
     ];
+}
+
+/// <summary>Best Served Witty's prompts. They set up a joke, and that takes more words.</summary>
+public sealed record WitDeck : PromptDeck
+{
+    public new const int MaxLength = 100;
+
+    protected override int Longest => MaxLength;
 }
 
 /// <summary>Blend In's boards: a topic and the words on it, one of which is the secret.</summary>

@@ -69,6 +69,7 @@ internal static class Diary
             ButlerRound r => About(r),
             BlackjackRound or PokerRound => MostChips(s),
             RingRound r => About(r),
+            WitRound r => About(r),
             _ => ([], []),
         };
         // Called off: there's nothing to tell.
@@ -183,6 +184,21 @@ internal static class Diary
         if (r.Quickest is { } quick && r.Seats.Any(x => x.SeatId == quick.SeatId))
             moments.Add(new("⚡", $"{NameOf(r, quick.SeatId)} needed only {quick.Heard} of the {quick.Words} words of “{quick.Question}”"));
         return (moments, []);
+    }
+
+    private static (List<Moment>, List<Keepsake>) About(WitRound r)
+    {
+        var moments = new List<Moment>();
+        var most = r.Seats.Select(x => r.Laughs.GetValueOrDefault(x.SeatId)).DefaultIfEmpty().Max();
+        if (most > 0) moments.Add(new("😂", $"{Names(r.Seats.Where(x => r.Laughs.GetValueOrDefault(x.SeatId) == most).Select(x => x.Name).ToList())} got the most laughs: {most}."));
+        // Won against another answer, by everybody who could vote. One or two voters agreeing is no feat.
+        var served = r.Courses.Where(c => c is { Uncontested: false, Votes.Count: > 0 }).Select(c => (Course: c, Best: c.Answers.MaxBy(a => a.Laughs)!)).ToList();
+        foreach (var (course, best) in served.Where(x => x.Course.Votes.Count >= 3 && x.Best.Laughs == x.Course.Votes.Count && r.Seats.Any(p => p.SeatId == x.Best.SeatId)).Take(2))
+            moments.Add(new("👏", $"{NameOf(r, best.SeatId)} had every vote with “{course.Prompt}”"));
+        return (moments, served.Where(x => x.Best is { Hidden: false, Laughs: > 0 } && r.Seats.Any(p => p.SeatId == x.Best.SeatId)).OrderByDescending(x => x.Best.Laughs).Take(3).Select(x => new Keepsake
+        {
+            By = NameOf(r, x.Best.SeatId), Title = x.Course.Prompt, Text = x.Best.Text, Foot = x.Best.Laughs == 1 ? "1 laugh" : $"{x.Best.Laughs} laughs",
+        }).ToList());
     }
 
     private static (List<Moment>, List<Keepsake>) MostChips(ParlorState s)

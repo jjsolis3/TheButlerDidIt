@@ -25,6 +25,6 @@ public static partial class ParlorProjector
         if (s.Ring is not { IsOver: false } r || r.Seats.All(x => x.SeatId != seatId)) return null;
         // In the order they were shuffled into, and with nothing about them that says which is right.
         var choices = r.RangBy == seatId ? RingForService.Left(r).Select(i => new RingChoiceView(i, r.Now!.Answers[i])).ToList() : [];
-        return new(s.Round, r.Index, r.Tries.Count, RingForService.CanRing(r, seatId), choices, RingForService.CanGoOn(r, s));
+        return new(s.Round, r.Index, r.Tries.Count, RingForService.CanRing(r, seatId), choices, ParlorEngine.CanGoOn(s));
     }
 }

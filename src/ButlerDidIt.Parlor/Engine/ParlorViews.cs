@@ -24,6 +24,7 @@ public sealed record ParlorStageView(
     BlackjackView? Blackjack,
     PokerView? Poker,
     RingView? Ring,
+    WitView? Wit,
     /// <summary>The standings of the host's season, tonight included. Only between rounds and at the end; null without a season.</summary>
     SeasonView? Season,
     /// <summary>There's something for the recap to tell.</summary>
@@ -102,7 +103,9 @@ public sealed record ParlorPlayerScreen(int Version, ParlorStageView Stage, Guid
     /// <summary>Doodle Relay: the guesses on the open pad that this player still has to vote on. Empty when there's nothing to vote on.</summary>
     IReadOnlyList<RelayGuessView> ToJudge,
     /// <summary>Ring for Service: this player's bell, and the answers once they've rung it; null when they aren't in the round.</summary>
-    RingBellView? Bell);
+    RingBellView? Bell,
+    /// <summary>Best Served Witty: what this player still has to write, and their vote; null when they aren't in the round.</summary>
+    WitPartView? Wit);
 
 /// <summary>The one page a player works from: nothing else about the pad, not even whose it is.</summary>
 /// <param name="Phrase">The words to draw.</param>
@@ -311,6 +314,32 @@ public sealed record RingSeatView(Guid SeatId, string Name, int Tips, bool Out, 
 public sealed record RingBellView(int Round, int Question, int Try, bool CanRing, IReadOnlyList<RingChoiceView> Choices, bool CanGoOn);
 
 public sealed record RingChoiceView(int Number, string Text);
+
+/// <summary>A round of Best Served Witty on the TV.</summary>
+/// <param name="Number">Which course is being served, from 0 (-1 while everyone writes): sent back with every tap.</param>
+/// <param name="Answers">To the prompt on the TV, in an order that says nothing.</param>
+/// <param name="Uncontested">Only one of them had an answer, so there was no vote.</param>
+/// <param name="VotesIn">How many of the voters have voted. Never who: whoever isn't a voter wrote one of the answers.</param>
+public sealed record WitView(WitStage Stage, int Number, int Count, DateTimeOffset? Deadline, string? Prompt, IReadOnlyList<WitAnswerView> Answers, bool Uncontested,
+    int VotesIn, int Voters, IReadOnlyList<WitSeatView> Seats, bool CutShort);
+
+/// <param name="Text">Null when the host has hidden it, or they had nothing to say.</param>
+/// <param name="Blank">They had nothing to say. Only told with the names.</param>
+/// <param name="By">Who wrote it, and what it got, once the votes are counted.</param>
+public sealed record WitAnswerView(int Number, string? Text, bool Hidden, bool Blank, string? By, int? Laughs);
+
+/// <param name="Done">While everyone is writing: they've answered all of theirs.</param>
+/// <param name="Points">Once the round is over: what it gave them.</param>
+public sealed record WitSeatView(Guid SeatId, string Name, bool Done, int Laughs, int? Points);
+
+/// <param name="ToWrite">This player's prompts without an answer yet. Nobody else knows who got which.</param>
+/// <param name="Prompts">How many they got in all.</param>
+/// <param name="Mine">Which answer on the TV is theirs.</param>
+/// <param name="Vote">What they voted for.</param>
+/// <param name="CanGoOn">Anyone can go on from the result, since there's no clock to do it.</param>
+public sealed record WitPartView(int Round, IReadOnlyList<WitPromptView> ToWrite, int Prompts, int? Mine, bool CanVote, int? Vote, bool CanGoOn);
+
+public sealed record WitPromptView(int Course, string Prompt);
 
 /// <summary>The evening's recap (#167). No seats, no codes: nothing that leads back to the party.</summary>
 /// <param name="Players">Best first.</param>

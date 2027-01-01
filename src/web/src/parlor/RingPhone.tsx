@@ -96,7 +96,7 @@ export function RingPhone({ stage, ring, bell, me, invoke }: { stage: ParlorStag
         </Button>
       )}
       {bell.canGoOn && (
-        <Button className="w-full text-base" onClick={() => run('RingNext')}>
+        <Button className="w-full text-base" onClick={() => run('ParlorNext')}>
           {ring.stage === 'ready' ? 'First question' : ring.number + 1 === ring.count ? 'See the scores' : 'Next question'}
         </Button>
       )}

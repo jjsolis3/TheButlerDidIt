@@ -13,7 +13,7 @@ namespace ButlerDidIt.Parlor.Engine;
 /// This class has what every parlor game shares: who's here, starting a round and ending the evening. Each game's own
 /// rules are in their own class (<see cref="DoodleRelay"/>, <see cref="FlockTogether"/>, <see cref="BlendIn"/>,
 /// <see cref="SlipUp"/>, <see cref="MindTheButler"/>, <see cref="Blackjack"/>, <see cref="Poker"/>,
-/// <see cref="RingForService"/>), working on that game's round.
+/// <see cref="RingForService"/>, <see cref="BestServedWitty"/>), working on that game's round.
 /// </summary>
 public static class ParlorEngine
 {
@@ -90,7 +90,10 @@ public static class ParlorEngine
             case RingBell c: RingForService.Ring(Ring(s), s, c); break;
             case AnswerRing c: RingForService.Answer(Ring(s), s, c); break;
             case PassQuestion c: RingForService.Pass(Ring(s), s, c); break;
-            case GoOn c: RingForService.MoveOn(Ring(s), s, c); break;
+            case ServeWit c: BestServedWitty.HandIn(Wit(s), s, c); break;
+            case LaughAt c: BestServedWitty.Vote(Wit(s), s, c); break;
+            case HideWit c: BestServedWitty.Hide(Wit(s), c); break;
+            case GoOn c: OnToTheNext(s, c); break;
             case LastHand: CardGame(s)!.LastCalled = true; break;
             case NextHand c: OnToTheNextHand(s, c); break;
             default: throw new GameRuleException($"Unknown command {command.GetType().Name}.");
@@ -146,7 +149,10 @@ public static class ParlorEngine
         RingBell c => s.Ring is not { Stage: RingStage.Asking } r || c.Round != s.Round || c.Question != r.Index || c.Try != r.Tries.Count || RingForService.IsOut(r, c.SeatId) || IsLate(s, c.Now),
         AnswerRing c => s.Ring is not { Stage: RingStage.Answering } r || c.Round != s.Round || c.Question != r.Index || c.SeatId != r.RangBy || IsLate(s, c.Now),
         PassQuestion c => s.Ring is not { } r || c.Round != s.Round || c.Question != r.Index || !RingForService.CanRing(r, c.SeatId),
-        GoOn c => s.Ring is not { Stage: RingStage.Ready or RingStage.Told } r || c.Round != s.Round || c.Question != r.Index,
+        ServeWit c => s.Wit is not { Stage: WitStage.Writing } r || c.Round != s.Round || !BestServedWitty.ToWrite(r, c.SeatId).Contains(c.Course),
+        LaughAt c => s.Wit is not { } r || c.Round != s.Round || c.Course != r.Index || !BestServedWitty.CanVote(r, c.SeatId),
+        HideWit c => s.Wit is not { Stage: WitStage.Voting or WitStage.Counted } r || c.Round != s.Round || c.Course != r.Index,
+        GoOn c => c.Round != s.Round || c.Number != ResultUp(s),
         LastHand c => CardGame(s) is not { IsOver: false } r || c.Round != s.Round || r.IsLastHand,
         NextHand c => c.Round != s.Round || c.Hand != (s.Blackjack is { Stage: BlackjackStage.Settled } b ? b.Hand : s.Poker is { Stage: PokerStage.HandOver } p ? p.Hand : -1),
         _ => false,
@@ -160,6 +166,7 @@ public static class ParlorEngine
     private static BlackjackRound Table(ParlorState s) => s.Blackjack ?? throw NoRound();
     private static PokerRound PokerTable(ParlorState s) => s.Poker ?? throw NoRound();
     private static RingRound Ring(ParlorState s) => s.Ring ?? throw NoRound();
+    private static WitRound Wit(ParlorState s) => s.Wit ?? throw NoRound();
     private static ICardGame? CardGame(ParlorState s) => s.Current as ICardGame;
     private static Keepsake Find(ParlorState s, int id) => s.Keepsakes.Find(k => k.Id == id) ?? throw new GameRuleException("That isn't kept any more.");
     private static GameRuleException NoRound() => new("There's no round of that game going.");
@@ -179,7 +186,30 @@ public static class ParlorEngine
             case BlackjackRound r: Blackjack.TimeIsUp(r, s, now); break;
             case PokerRound r: Poker.TimeIsUp(r, s, now); break;
             case RingRound r: RingForService.TimeIsUp(r, s, now); break;
+            case WitRound r: BestServedWitty.TimeIsUp(r, s, now); break;
         }
+    }
+
+    /// <summary>The question whose result is on the TV, in the games that go on by themselves. Null while there's nothing to go on from.</summary>
+    private static int? ResultUp(ParlorState s) => s.Current switch
+    {
+        RingRound { Stage: RingStage.Ready or RingStage.Told } r => r.Index,
+        WitRound { Stage: WitStage.Counted } r => r.Index,
+        _ => null,
+    };
+
+    /// <summary>Players, too, can go on from a result, but only without a clock. With one it happens by itself, and nobody can hurry the others past it.</summary>
+    public static bool CanGoOn(ParlorState s) => s.Pace == Pace.NoClock && ResultUp(s) is not null;
+
+    private static void OnToTheNext(ParlorState s, GoOn c)
+    {
+        if (c.SeatId is { } seat)
+        {
+            if (!CanGoOn(s)) throw new GameRuleException("The next one comes by itself.");
+            if (s.Current!.Seats.All(x => x.SeatId != seat)) throw new GameRuleException("You're in from the next round.");
+        }
+        if (s.Current is RingRound ring) RingForService.Next(ring, s, c.Now);
+        else BestServedWitty.Serve(Wit(s), s, c.Now);
     }
 
     private static void OnToTheNextHand(ParlorState s, NextHand c)
@@ -217,6 +247,7 @@ public static class ParlorEngine
             case BlackjackRound r: Blackjack.SomeoneLeft(r, s, c.SeatId, c.Now); break;
             case PokerRound r: Poker.SomeoneLeft(r, s, c.SeatId, c.Now); break;
             case RingRound r: RingForService.SomeoneLeft(r, s, c.SeatId, c.Now); break;
+            case WitRound r: BestServedWitty.SomeoneLeft(r, s, c.SeatId, c.Now); break;
         }
     }
 
@@ -247,6 +278,7 @@ public static class ParlorEngine
         else if (game == ParlorGames.Blackjack) s.Blackjack = Blackjack.Deal(s, c.Table, c.Now);
         else if (game == ParlorGames.Poker) s.Poker = Poker.Deal(s, c.Table, rng, c.Now);
         else if (game == ParlorGames.RingForService) s.Ring = RingForService.Deal(s, decks, rng, c.Now);
+        else if (game == ParlorGames.BestServedWitty) s.Wit = BestServedWitty.Deal(s, decks, rng, c.Now);
         else throw new GameRuleException($"{game.Title} isn't ready to play yet.");
         EveningHost.Opens(s, c.Now);
     }

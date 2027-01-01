@@ -9,7 +9,7 @@ import { PARLOR_PALETTE, usePalette } from '../lib/theme'
 import type { ContentRating, ParlorGame, PersonalDeck } from '../lib/types'
 import { useMe } from '../lib/useMe'
 
-const EMPTY: PersonalDeck = { title: '', rating: 'family', doodleRelay: [], flockTogether: [], blendIn: [], slipUp: [], mindTheButler: [], ringForService: [] }
+const EMPTY: PersonalDeck = { title: '', rating: 'family', doodleRelay: [], flockTogether: [], blendIn: [], slipUp: [], mindTheButler: [], ringForService: [], bestServedWitty: [] }
 
 /** The words on a Blend In board (TopicDeck.WordsPerTopic). */
 const WORDS = 16
@@ -20,6 +20,7 @@ const LINES = [
   { game: 'flock-together', key: 'flockTogether', label: 'A question everyone answers, hoping to match', example: 'Name something we forgot to pack' },
   { game: 'slip-up', key: 'slipUp', label: 'Something to describe without slipping up', example: 'The rental car' },
   { game: 'mind-the-butler', key: 'mindTheButler', label: 'A word for a door, the more meanings the better', example: 'Wave' },
+  { game: 'best-served-witty', key: 'bestServedWitty', label: 'A setup for a joke, without the punch line', example: 'The worst thing to hear from your tour guide' },
 ] as const
 
 const filled = (lines: string[]) => lines.filter((l) => l.trim() !== '').length

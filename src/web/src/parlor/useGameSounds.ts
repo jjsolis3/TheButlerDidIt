@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Atmosphere } from '../lib/sound'
 import { narrator } from '../lib/speech'
-import type { ParlorStageView } from '../lib/types'
+import type { ParlorStageView, WitView } from '../lib/types'
 
 /**
  * The games' sounds on the TV: Slip-Up's buzzer and gong (#159), and Ring for Service's bell, chime and questions read out
- * loud (#176). It belongs to the page, not to the round: browsers keep a page silent until someone has clicked it, and the
+ * loud (#176), and the answers in Best Served Witty (#177). It belongs to the page, not to the round: browsers keep a page silent until someone has clicked it, and the
  * click that starts the round comes before the round does. `quiet` is the butler's mute button: no reading, but the bell stays.
  */
 export function useGameSounds(stage: ParlorStageView | null, quiet: boolean) {
@@ -42,8 +42,10 @@ export function useGameSounds(stage: ParlorStageView | null, quiet: boolean) {
     if (got) sound.sting('unlock')
   }, [sound, got])
 
-  // The question is read as its words go up, and stops in the middle of one when somebody rings.
-  const question = ring?.askedAt ? ring.question : null
+  // A question is read as its words go up, and stops in the middle of one when somebody rings. Two funny answers are read
+  // in the same voice, one after the other. This is the browser talking: nothing a guest wrote goes anywhere.
+  const wit = stage?.wit?.stage === 'voting' ? stage.wit : null
+  const question = ring?.askedAt ? ring.question : wit ? spoken(wit) : null
   // A ref, because the voice comes as a new object with every update, and only a new question is a reason to speak.
   const voice = useRef(stage?.aiHost?.voice)
   useEffect(() => {
@@ -55,3 +57,6 @@ export function useGameSounds(stage: ParlorStageView | null, quiet: boolean) {
     return () => narrator.stop()
   }, [question, quiet])
 }
+
+/** The prompt and its answers, each as a sentence of its own. A hidden one isn't read. */
+const spoken = ({ prompt, answers }: WitView) => [prompt, ...answers.map((a) => a.text)].flatMap((t) => (t ? [/[.!?…]$/.test(t) ? t : `${t}.`] : [])).join(' ')

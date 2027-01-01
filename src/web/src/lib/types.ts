@@ -1566,6 +1566,8 @@ export interface PersonalDeck {
   slipUp: string[]
   mindTheButler: string[]
   ringForService: TriviaCard[]
+  /** Prompts for a funny answer */
+  bestServedWitty: string[]
 }
 
 /** A question for Ring for Service, with its right answer and three wrong ones. */
@@ -1632,6 +1634,7 @@ export interface ParlorStageView {
   blackjack: BlackjackView | null
   poker: PokerView | null
   ring: RingView | null
+  wit: WitView | null
   /** The standings of the host's season, tonight included (#167). Only between rounds and at the end; null without a season */
   season: SeasonView | null
   /** There's something for the recap to tell */
@@ -1808,6 +1811,8 @@ export interface ParlorPlayerScreen {
   toJudge: RelayGuessView[]
   /** Ring for Service: this player's bell, and the answers once they've rung it; null when they aren't in the round */
   bell: RingBellView | null
+  /** Best Served Witty: what this player still has to write, and their vote; null when they aren't in the round */
+  wit: WitPartView | null
 }
 
 /** A playing card: its rank, then its suit. "QS" is the queen of spades, and "TH" the ten of hearts. */
@@ -2190,6 +2195,54 @@ export interface RingBellView {
   /** For whoever rang: the answers to pick from. Empty for everyone else */
   choices: { number: number; text: string }[]
   /** There's no clock, so anyone can go on to the next question */
+  canGoOn: boolean
+}
+
+export type WitStageName = 'writing' | 'voting' | 'counted' | 'scores'
+
+/** A round of Best Served Witty on the TV (#177). */
+export interface WitView {
+  stage: WitStageName
+  /** Which course is being served, from 0 (-1 while everyone writes): sent back with every tap */
+  number: number
+  count: number
+  deadline: string | null
+  prompt: string | null
+  answers: WitAnswerView[]
+  /** Only one of them had an answer, so there was no vote */
+  uncontested: boolean
+  /** Never who: whoever isn't a voter wrote one of the answers */
+  votesIn: number
+  voters: number
+  /** done: while everyone writes, they've answered all of theirs. points: once the round is over, what it gave them */
+  seats: { seatId: string; name: string; done: boolean; laughs: number; points: number | null }[]
+  /** Too few people were left to vote */
+  cutShort: boolean
+}
+
+export interface WitAnswerView {
+  number: number
+  /** Null when the host has hidden it, or they had nothing to say */
+  text: string | null
+  hidden: boolean
+  /** They had nothing to say. Only told with the names */
+  blank: boolean
+  /** Who wrote it, and what it got, once the votes are counted */
+  by: string | null
+  laughs: number | null
+}
+
+export interface WitPartView {
+  round: number
+  /** This player's prompts without an answer yet */
+  toWrite: { course: number; prompt: string }[]
+  /** How many they got in all */
+  prompts: number
+  /** Which answer on the TV is theirs */
+  mine: number | null
+  canVote: boolean
+  vote: number | null
+  /** There's no clock, so anyone can go on from the result */
   canGoOn: boolean
 }
 

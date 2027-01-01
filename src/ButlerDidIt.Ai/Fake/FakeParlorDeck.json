@@ -230,5 +230,17 @@
     {"question": "What does a passport photo not let you do?", "answer": "Smile with your teeth", "wrong": ["Wear a shirt", "Have a beard", "Look at the camera"]},
     {"question": "How many sides does a pyramid in Egypt have, with the bottom?", "answer": "Five", "wrong": ["Three", "Four", "Six"]},
     {"question": "What is the time difference called that makes you wide awake at night after a long flight?", "answer": "Jet lag", "wrong": ["Night fever", "Cloud sleep", "Time sickness"], "note": "Going west is easier on you than going east."}
+  ],
+  "bestServedWitty": [
+    "The worst thing to hear from your fake tour guide",
+    "What the suitcase says when nobody's listening",
+    "A bad name for a hotel that doesn't exist",
+    "What the seagull did with the sandwich",
+    "The worst song for a very long drive",
+    "A postcard that should never have been sent",
+    "What the lighthouse keeper does all winter",
+    "The least useful thing to bring to the beach",
+    "An excuse for losing the car keys twice",
+    "What the map was trying to tell you"
   ]
 }
