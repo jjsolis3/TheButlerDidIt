@@ -7,7 +7,8 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, which the Playwright version in tests/e2e can't install its browser on (#162).
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16-alpine
