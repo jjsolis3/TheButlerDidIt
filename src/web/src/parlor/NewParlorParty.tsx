@@ -94,6 +94,7 @@ export function NewParlorParty({ locked = false }: { locked?: boolean }) {
               <p className="mt-1 text-sm text-muted">{g.summary}</p>
               <p className="mt-2 text-xs text-muted">
                 {g.minPlayers} to {g.maxPlayers} players
+                {g.adultsOnly && ' · 🍷 Adults parties only'}
               </p>
             </li>
           ))}

@@ -1,0 +1,134 @@
+import { expect, test, type Page } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
+import { SHOTS } from './escape-play'
+import { joinAs, newEvening } from './parlor-play'
+
+// Blackjack and Poker (#165): for Adults parties only, with chips that are nothing but a score.
+
+mkdirSync(SHOTS, { recursive: true })
+test.use({ actionTimeout: 15_000 })
+
+test('blackjack and poker: bet, play, and keep your cards to yourself', async ({ browser }) => {
+  test.setTimeout(180_000)
+  const tv = await newEvening(browser)
+  await expect(tv.getByText('🍷 Adults parties only')).toHaveCount(2)
+  const shelves = tv.getByRole('radiogroup', { name: "Who's playing?" })
+
+  // A Family party isn't offered them.
+  await tv.getByRole('button', { name: 'Start the evening and get the invite code' }).click()
+  await tv.waitForURL(/\/stage\/[A-Z0-9]{6}$/)
+  await expect(tv.getByRole('radiogroup', { name: 'Game' })).toContainText('Slip-Up')
+  await expect(tv.getByRole('radiogroup', { name: 'Game' })).not.toContainText('Poker')
+
+  await tv.goto('/host/new')
+  await tv.getByRole('tab', { name: /Parlor games/ }).click()
+  await shelves.getByText(/Adults/).click()
+  await tv.getByRole('button', { name: 'Start the evening and get the invite code' }).click()
+  await tv.waitForURL(/\/stage\/[A-Z0-9]{6}$/)
+  const code = tv.url().split('/').pop()!
+  const phones: Page[] = []
+  for (const name of ['Ada', 'Ben', 'Cleo']) phones.push(await joinAs(browser, code, name))
+
+  // ---- Blackjack
+  await tv.getByRole('radiogroup', { name: 'Game' }).getByText(/Blackjack/).first().click()
+  await expect(tv.getByText('20 seconds to bet, 45 to play')).toBeVisible()
+  await tv.screenshot({ path: `${SHOTS}/100-cards-lobby-tv.png` })
+  await tv.getByRole('button', { name: 'Start Blackjack' }).click()
+  const table = tv.getByTestId('blackjack-tv')
+  await expect(table).toHaveAttribute('data-stage', 'betting')
+  await phones[0].screenshot({ path: `${SHOTS}/100-blackjack-bet-phone.png`, fullPage: true })
+  await phones[0].getByRole('radiogroup', { name: 'Your bet' }).getByText('50', { exact: true }).click()
+  await phones[0].getByRole('button', { name: 'Bet 50' }).click()
+  await expect(phones[0].getByRole('heading', { name: 'Your bet is in' })).toBeVisible()
+  await tv.screenshot({ path: `${SHOTS}/100-blackjack-bet-tv.png` })
+  for (const p of phones.slice(1)) await p.getByRole('button', { name: 'Bet 25' }).click()
+
+  // Everyone stands, one hand after the other. While anybody plays, the house's second card is nobody's business.
+  const house = table.getByRole('group', { name: "The house's cards" })
+  const settled = tv.locator('[data-testid=blackjack-tv][data-stage=settled]')
+  await expect(table).not.toHaveAttribute('data-stage', 'betting')
+  if ((await table.getAttribute('data-stage')) === 'playing') {
+    await expect(house.getByRole('img')).toHaveCount(2)
+    await expect(house.getByRole('img', { name: 'a card, face down' })).toHaveCount(1)
+    await tv.screenshot({ path: `${SHOTS}/100-blackjack-play-tv.png` })
+    await phones[0].screenshot({ path: `${SHOTS}/100-blackjack-play-phone.png`, fullPage: true })
+    for (const p of phones) {
+      const stand = p.getByRole('button', { name: 'Stand' })
+      if (await stand.isVisible()) await stand.click()
+    }
+  }
+  await expect(settled).toBeVisible()
+  await expect(house.getByRole('img', { name: 'a card, face down' })).toHaveCount(0)
+  await tv.screenshot({ path: `${SHOTS}/100-blackjack-settled-tv.png` })
+  await phones[0].screenshot({ path: `${SHOTS}/100-blackjack-settled-phone.png`, fullPage: true })
+  await phones[0].getByRole('button', { name: 'Next hand' }).click()
+  await expect(table).toContainText('Hand 2 of 6')
+
+  // The rest without anyone betting: the host deals, and whoever hasn't bet sits it out.
+  for (let hand = 2; hand <= 6; hand++) {
+    await expect(table).toContainText(`Hand ${hand} of 6`)
+    await tv.getByRole('button', { name: /^Deal now/ }).click()
+    await expect(hand < 6 ? table.getByText(`Hand ${hand + 1} of 6`) : tv.getByTestId('cards-result')).toBeVisible({ timeout: 10_000 })
+  }
+  await expect(tv.getByTestId('cards-result')).toContainText('the next game starts afresh')
+  await expect(phones[0].getByTestId('cards-result')).toContainText('(you)')
+  await tv.screenshot({ path: `${SHOTS}/100-blackjack-scores-tv.png` })
+  await phones[0].screenshot({ path: `${SHOTS}/100-blackjack-scores-phone.png`, fullPage: true })
+
+  // ---- Poker
+  await tv.getByRole('radiogroup', { name: 'Game' }).getByText(/Poker/).first().click()
+  await tv.getByRole('button', { name: 'Start Poker' }).click()
+  const poker = tv.getByTestId('poker-tv')
+  await expect(poker).toContainText('Blinds 10 and 20')
+  await Promise.all(phones.map((p) => expect(p.getByTestId('poker-phone')).toBeVisible()))
+  const whoIsUp = async () => {
+    const turn = tv.locator('[data-testid=poker-seat][data-up=true]')
+    const name = (await turn.locator('span.truncate').innerText()).trim()
+    return phones[['Ada', 'Ben', 'Cleo'].indexOf(name)]
+  }
+
+  // Cards are face down until their owner looks, and never on anyone else's screen.
+  for (const p of phones) await expect(p.getByTestId('own-cards').getByRole('img', { name: 'a card, face down' })).toHaveCount(2)
+  const first = await whoIsUp()
+  await first.getByTestId('own-cards').click()
+  const mine = await first.getByTestId('own-cards').locator('[data-card]').evaluateAll((all) => all.map((c) => (c as HTMLElement).dataset.card!))
+  expect(mine).toHaveLength(2)
+  for (const screen of [tv, ...phones.filter((p) => p !== first)]) for (const c of mine) await expect(screen.locator(`[data-card="${c}"]`)).toHaveCount(0)
+  await expect(first.getByTestId('own-cards')).toContainText('You have')
+  await expect(first.getByRole('heading', { name: 'Your turn!' })).toBeVisible()
+  await first.screenshot({ path: `${SHOTS}/100-poker-turn-phone.png`, fullPage: true })
+
+  await first.getByRole('button', { name: 'Half the pot' }).click()
+  await first.getByRole('slider').press('ArrowRight')
+  await first.getByRole('button', { name: /^Raise to/ }).click()
+  await expect(poker).toContainText('Raised')
+  await tv.screenshot({ path: `${SHOTS}/100-poker-betting-tv.png` })
+  const folder = await whoIsUp()
+  await folder.getByRole('button', { name: 'Fold' }).click()
+  await expect(folder.getByText('You folded this one.')).toBeVisible()
+  await folder.screenshot({ path: `${SHOTS}/100-poker-folded-phone.png`, fullPage: true })
+
+  // The others call and check until the cards are on the table.
+  for (let i = 0; i < 12 && (await poker.getAttribute('data-stage')) === 'betting'; i++) {
+    const p = await whoIsUp()
+    // The next turn can be the same player's, when the next card comes.
+    const turn = await p.getByTestId('poker-phone').getAttribute('data-turn')
+    await p.getByRole('button', { name: /^(Check|Call)/ }).click()
+    await expect(p.locator(`[data-testid=poker-phone][data-turn="${turn}"]`)).toHaveCount(0)
+    await tv.waitForTimeout(250) // and the TV has heard of it too
+    if (i === 2) await tv.screenshot({ path: `${SHOTS}/100-poker-board-tv.png` })
+  }
+  await expect(poker).toHaveAttribute('data-stage', 'handOver')
+  await expect(poker.getByTestId('board').getByRole('img')).toHaveCount(5)
+  for (const c of mine) await expect(tv.locator(`[data-card="${c}"]`)).toHaveCount(1) // the showdown
+  await tv.screenshot({ path: `${SHOTS}/100-poker-showdown-tv.png` })
+  await folder.getByRole('button', { name: 'Show everyone my cards' }).click()
+  await expect(poker.getByRole('img', { name: 'a card, face down' })).toHaveCount(0)
+  await first.screenshot({ path: `${SHOTS}/100-poker-over-phone.png`, fullPage: true })
+
+  await tv.getByRole('button', { name: 'Make this the last hand' }).click()
+  await tv.getByRole('button', { name: 'See the scores' }).click()
+  await expect(tv.getByTestId('cards-result')).toBeVisible()
+  await expect(phones[1].getByTestId('cards-result')).toContainText('(you)')
+  await tv.screenshot({ path: `${SHOTS}/100-poker-scores-tv.png` })
+})

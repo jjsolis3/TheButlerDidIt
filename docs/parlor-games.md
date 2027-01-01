@@ -4,7 +4,7 @@ Parlor games are quick games for the whole room (#156). Everyone joins once, and
 
 ## The decks
 
-Each game has one file in `content/parlor/`, named after the game's id:
+Blackjack and Poker (#165) play with ordinary cards, so they have no deck to write. Each of the others has one file in `content/parlor/`, named after the game's id:
 
 ```jsonc
 // content/parlor/doodle-relay.json
@@ -80,9 +80,9 @@ The mechanics of a game can be reused, but names, card text and artwork belong t
 
 ## Adding a game
 
-1. **The name:** add it to `ParlorGames`, with how many can play.
+1. **The name:** add it to `ParlorGames`, with how many can play, and `AdultsOnly` if it has no place at a Family party.
 2. **The rules:** a round class that is an `IParlorRound`, a property for it on `ParlorState` (and in `Current`), the commands, and a static class with the rules, like `FlockTogether`. Add it to `ClearRound` too. Wire it into `ParlorEngine`: starting it, its commands, what happens when its time is up or someone leaves, and which late taps to ignore. The clock, calling time and the scores between rounds work from `IParlorRound`.
-3. **The deck:** a file in `content/parlor/` and a property on `ParlorDecks`, added to its `All` so it's checked at startup. Plain prompts can use `PromptDeck`; anything else gets a record of its own that is an `IParlorDeck`, like `TopicDeck`.
+3. **The deck,** if it has one: a file in `content/parlor/` and a property on `ParlorDecks`, added to its `All` so it's checked at startup. Plain prompts can use `PromptDeck`; anything else gets a record of its own that is an `IParlorDeck`, like `TopicDeck`.
 4. **Hosts' own decks:** a list for it on `PersonalDeck` (and in its `Problems`, `Tidied` and `Trimmed`), a target in `ParlorDeckWriter`, its count in `ParlorDeckShelf`, and a field in `DeckEditor.tsx`. Pass it to `Prompts` before ours.
 5. **The views:** records in `ParlorViews.cs`, copied field by field in `ParlorProjector`, and mirrored in `src/web/src/lib/types.ts`. Anything secret needs a test that looks for it on every screen. If the secret is on show anyway (a word on a board), compare the screens with what they'd be had the secret been another, as `BlendInTests` does.
 6. **The live actions** in `PartyHub.Parlor.cs`: a player's take no party code (the seat token says who), and the host's take it first, so the isolation tests find them.

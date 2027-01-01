@@ -222,8 +222,10 @@ public static class PartyEndpoints
                 CreatedAt = parties.Now,
                 UpdatedAt = parties.Now,
                 ScheduledFor = req.ScheduledFor,
+                // All 64 bits of the seed: with fewer, somebody could try every one of them against the cards they've seen
+                // and know everyone else's.
                 State = GameJson.Serialize(ButlerDidIt.Parlor.Engine.ParlorEngine.NewEvening(
-                    System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MaxValue), req.Rating, deck, seen)),
+                    BitConverter.ToInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(sizeof(long))), req.Rating, deck, seen)),
             };
             db.Parties.Add(party);
             await db.SaveChangesAsync(ct);

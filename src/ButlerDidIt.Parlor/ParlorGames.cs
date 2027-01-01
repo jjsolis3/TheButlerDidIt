@@ -2,7 +2,8 @@ namespace ButlerDidIt.Parlor;
 
 /// <param name="Id">Kept in saved parties, so it never changes. The title can.</param>
 /// <param name="Summary">How it plays, in a sentence or two, for the create page and the TV's lobby.</param>
-public sealed record ParlorGame(string Id, string Title, string Icon, string Summary, int MinPlayers, int MaxPlayers);
+/// <param name="AdultsOnly">Not offered at Family parties, whatever cards they play with.</param>
+public sealed record ParlorGame(string Id, string Title, string Icon, string Summary, int MinPlayers, int MaxPlayers, bool AdultsOnly = false);
 
 /// <summary>
 /// The parlor games this server can play (#156). Every screen takes a game's name from here, so renaming one is a
@@ -32,7 +33,16 @@ public static class ParlorGames
         "Describe phrases for your team against the clock, without an “um” and without breaking the rule on the TV. Everyone else has a buzzer.",
         MinPlayers: 3, MaxPlayers: MaxPlayers);
 
-    public static readonly IReadOnlyList<ParlorGame> All = [DoodleRelay, FlockTogether, BlendIn, SlipUp];
+    // The card games (#165) are only for grown-ups: they play like gambling, even though the chips are only a score.
+    public static readonly ParlorGame Blackjack = new("blackjack", "Blackjack", "🃏",
+        "Everyone against the house. Bet your chips, then draw as close to 21 as you dare. All at once, each on your own phone, six hands a game.",
+        MinPlayers: 2, MaxPlayers: MaxPlayers, AdultsOnly: true);
+
+    public static readonly ParlorGame Poker = new("poker", "Poker", "♦️",
+        "Texas hold'em. Your two cards are on your phone, the rest come to the TV. Bet, bluff and call until the last hand, for bragging rights only.",
+        MinPlayers: 2, MaxPlayers: MaxPlayers, AdultsOnly: true);
+
+    public static readonly IReadOnlyList<ParlorGame> All = [DoodleRelay, FlockTogether, BlendIn, SlipUp, Blackjack, Poker];
 
     public static ParlorGame? Find(string id) => All.FirstOrDefault(g => g.Id == id);
 }

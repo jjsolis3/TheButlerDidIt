@@ -1,0 +1,44 @@
+namespace ButlerDidIt.Parlor.Engine;
+
+/// <summary>
+/// Playing cards (#165), each two characters, rank then suit: "QS" is the queen of spades and "TH" the ten of hearts.
+/// Short enough to save and send as they are; the screens draw them.
+/// </summary>
+public static class Cards
+{
+    private const string Ranks = "23456789TJQKA";
+    private const string Suits = "SHDC";
+
+    /// <summary>All 52, in order.</summary>
+    public static readonly IReadOnlyList<string> Pack = [.. from suit in Suits from rank in Ranks select $"{rank}{suit}"];
+
+    /// <summary>2 to 14: a jack is 11, a queen 12, a king 13 and an ace 14.</summary>
+    public static int Rank(string card) => Ranks.IndexOf(card[0]) + 2;
+
+    public static char Suit(string card) => card[1];
+}
+
+/// <summary>
+/// What the card games share (#165). Chips are only a score: everyone starts a game with the same, nobody can buy,
+/// give away or keep them, and the next game starts afresh. What counts for the evening is the place they end up in.
+/// </summary>
+internal static class Chips
+{
+    private static readonly int[] PointsByPlace = [3, 2, 1];
+
+    /// <summary>
+    /// 3, 2 and 1 points to the evening for the first three places, and none for whoever is last: with two players,
+    /// second place is no achievement. Equal standings share a place.
+    /// </summary>
+    public static void Award<T>(ParlorState s, Dictionary<Guid, int> points, IEnumerable<(Guid SeatId, T Standing)> standings) where T : IComparable<T>
+    {
+        var places = standings.GroupBy(x => x.Standing).OrderByDescending(g => g.Key).ToList();
+        foreach (var (place, worth) in places.Take(Math.Max(1, places.Count - 1)).Zip(PointsByPlace))
+            foreach (var (seat, _) in place)
+            {
+                if (s.FindPlayer(seat) is not { } player) continue;
+                points[seat] = worth;
+                player.Score += worth;
+            }
+    }
+}

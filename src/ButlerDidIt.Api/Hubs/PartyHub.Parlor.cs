@@ -154,6 +154,55 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(party.Id, now => new HideClue(now, round, turn, hidden));
     }
 
+    // ------------------------------------------------------------------ Blackjack and Poker (#165)
+
+    public async Task BlackjackBet(int round, int hand, int chips)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new PlaceBet(now, seatId, round, hand, chips));
+    }
+
+    public async Task BlackjackPlay(int round, int hand, int step, BlackjackMove move)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new PlayHand(now, seatId, round, hand, step, move));
+    }
+
+    /// <summary>Fold, check, call, or raise the bet to this many chips.</summary>
+    public async Task PokerPlay(int round, int turn, PokerMove move, int to)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new MakePokerMove(now, seatId, round, turn, move, to));
+    }
+
+    /// <summary>A player puts their cards on the table, though nobody made them.</summary>
+    public async Task PokerShow(int round, int hand)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new ShowCards(now, seatId, round, hand));
+    }
+
+    /// <summary>The host makes this hand the last one.</summary>
+    public async Task PokerLastHand(string code, int round)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new LastPokerHand(now, round));
+    }
+
+    /// <summary>Anyone at the table is ready for the next hand.</summary>
+    public async Task NextHand(int round, int hand)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new NextHand(now, seatId, round, hand));
+    }
+
+    /// <summary>The host moves on from the TV.</summary>
+    public async Task HostNextHand(string code, int round, int hand)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new NextHand(now, null, round, hand));
+    }
+
     // ------------------------------------------------------------------ Slip-Up
 
     /// <summary>Whoever is up starts their clock.</summary>

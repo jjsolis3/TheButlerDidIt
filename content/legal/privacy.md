@@ -32,7 +32,7 @@ The short version: we collect what the games need and little else. We don't sell
 **If you're a guest (no account)**
 
 - the name you type to join a party. A first name or a nickname is all the game needs;
-- what you do in the game: the character you play, your accusations and puzzle answers, any questions you ask the characters, and in the parlor games, what you draw and write, who you vote for, and when you press the buzzer;
+- what you do in the game: the character you play, your accusations and puzzle answers, any questions you ask the characters, and in the parlor games, what you draw and write, who you vote for, when you press the buzzer, and what you bet and play in the card games;
 - your private notes, if you write any;
 - a costume selfie, only if you choose to add one (see below);
 - a rating of the game and, on Adults games only, a short comment. These are stored without your name.
@@ -78,7 +78,7 @@ We don't sell personal information, and we don't share it for advertising.
 
 - **Games that never finished** are deleted, with everything their guests shared, {{IdlePartyDays}} days after they were last used.
 - **Finished games** lose their guests' notes, selfies and places at the party {{FinishedPartyDays}} days after the party. The game's outcome and the names guests typed stay, so the host's recap keeps working, until the host deletes their account (or asks us to delete it sooner).
-- **Parlor-game drawings, guesses, answers, clues and votes** are kept until the next round begins or the host ends the evening at the latest, and then deleted. The scores stay.
+- **Parlor-game drawings, guesses, answers, clues, votes, cards and bets** are kept until the next round begins or the host ends the evening at the latest, and then deleted. The scores stay.
 - **Leaderboards** keep times and the number of players. The players' names are shown only to the host who ran the game.
 - **Ratings and play statistics** are kept without names.
 - **Host accounts** are kept until you delete yours. Deleting your account removes your account, your plan, your parties with their guests' information, and your own mysteries, rooms, decks and files. We keep leaderboard times and the record of AI costs without your name. Stripe keeps its own records of your payments, as tax law requires.

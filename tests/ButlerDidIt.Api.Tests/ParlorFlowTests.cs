@@ -258,6 +258,101 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_hand_of_blackjack_hides_the_houses_second_card_until_everyone_has_played()
+    {
+        var (_, cookie, party) = await EveningAsync(ContentRating.Mature);
+        await using var tv = await app.ConnectAsync(cookie: cookie);
+        var phones = new List<HubConnection>();
+        try
+        {
+            foreach (var name in new[] { "Ada", "Ben" }) phones.Add(await app.ConnectAsync((await JoinAsync(party.Code, name)).Token));
+            await tv.InvokeAsync("ParlorStart", party.Code, ParlorGames.Blackjack.Id, Pace.NoClock);
+            async Task<BlackjackView> View() => (await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code)).Blackjack!;
+            static async Task<BlackjackTurnView> Turn(HubConnection phone) => (await phone.InvokeAsync<ParlorPlayerScreen>("JoinSeat")).Turn!;
+
+            Assert.Contains("You have 200", (await Assert.ThrowsAsync<HubException>(() => phones[0].InvokeAsync("BlackjackBet", 1, 1, 5_000))).Message);
+            for (var hand = 1; hand <= Blackjack.Hands; hand++)
+            {
+                foreach (var phone in phones) await phone.InvokeAsync("BlackjackBet", 1, hand, Blackjack.MinBet);
+                foreach (var phone in phones)
+                    while (await Turn(phone) is { Moves.Count: > 0 } turn)
+                    {
+                        Assert.Single((await View()).House);
+                        await phone.InvokeAsync("BlackjackPlay", 1, hand, turn.Step, BlackjackMove.Stand);
+                    }
+                var view = await View();
+                Assert.Equal((BlackjackStage.Settled, hand, true), (view.Stage, view.Hand, view.House.Count >= 2));
+                // Either end of the room can move on, and the second tap of the two changes nothing.
+                await phones[1].InvokeAsync("NextHand", 1, hand);
+                await tv.InvokeAsync("HostNextHand", party.Code, 1, hand);
+            }
+            var over = await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code);
+            Assert.Equal((BlackjackStage.Scores, true), (over.Blackjack!.Stage, over.BetweenRounds));
+            Assert.Contains(over.Players, p => p.Score == 3);
+        }
+        finally
+        {
+            foreach (var phone in phones) await phone.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task A_hand_of_poker_keeps_everyones_cards_on_their_own_phone()
+    {
+        var (_, cookie, party) = await EveningAsync(ContentRating.Mature);
+        await using var tv = await app.ConnectAsync(cookie: cookie);
+        var phones = new Dictionary<Guid, HubConnection>();
+        try
+        {
+            foreach (var name in new[] { "Ada", "Ben", "Cleo" }) { var seat = await JoinAsync(party.Code, name); phones[seat.SeatId] = await app.ConnectAsync(seat.Token); }
+            await tv.InvokeAsync("ParlorStart", party.Code, ParlorGames.Poker.Id, Pace.Normal);
+            async Task<PokerView> View() => (await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code)).Poker!;
+            async Task<PokerCardsView> Cards(Guid seat) => (await phones[seat].InvokeAsync<ParlorPlayerScreen>("JoinSeat")).Cards!;
+
+            var dealt = new List<string>();
+            foreach (var seat in phones.Keys) dealt.AddRange((await Cards(seat)).Cards);
+            Assert.Equal(6, dealt.Distinct().Count());
+            Assert.All((await View()).Players, p => Assert.Null(p.Cards));
+
+            // One raises, one folds, one calls, and then they check it down to the cards.
+            var first = (await View()).Up!.Value;
+            await phones[first].InvokeAsync("PokerPlay", 1, (await Cards(first)).Turn, PokerMove.Raise, 100);
+            var folder = (await View()).Up!.Value;
+            await phones[folder].InvokeAsync("PokerPlay", 1, (await Cards(folder)).Turn, PokerMove.Fold, 0);
+            while ((await View()).Up is { } up)
+            {
+                var me = await Cards(up);
+                await phones[up].InvokeAsync("PokerPlay", 1, me.Turn, me.ToCall > 0 ? PokerMove.Call : PokerMove.Check, 0);
+            }
+            var view = await View();
+            Assert.Equal((PokerStage.HandOver, 5, 210), (view.Stage, view.Board.Count, view.Pots.Sum(p => p.Chips)));
+            Assert.Null(view.Players.Single(p => p.SeatId == folder).Cards);
+            Assert.Equal(2, view.Players.Count(p => p.Cards is { Count: 2 }));
+            await phones[folder].InvokeAsync("PokerShow", 1, 1);
+            Assert.All((await View()).Players, p => Assert.NotNull(p.Cards));
+
+            await tv.InvokeAsync("PokerLastHand", party.Code, 1);
+            await tv.InvokeAsync("HostNextHand", party.Code, 1, 1);
+            var over = await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code);
+            Assert.Equal((PokerStage.Scores, true, 3_000), (over.Poker!.Stage, over.BetweenRounds, over.Poker.Players.Sum(p => p.Chips)));
+        }
+        finally
+        {
+            foreach (var phone in phones.Values) await phone.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task The_card_games_are_refused_at_a_family_party()
+    {
+        var (_, cookie, party) = await EveningAsync();
+        foreach (var name in new[] { "Ada", "Ben" }) await JoinAsync(party.Code, name);
+        await using var tv = await app.ConnectAsync(cookie: cookie);
+        foreach (var game in new[] { ParlorGames.Blackjack, ParlorGames.Poker })
+            Assert.Contains("for grown-ups", (await Assert.ThrowsAsync<HubException>(() => tv.InvokeAsync("ParlorStart", party.Code, game.Id, Pace.Normal))).Message);
+    }
+
+    [Fact]
     public async Task Guests_cannot_run_the_evening_and_other_games_actions_are_refused()
     {
         var (host, cookie, party) = await EveningAsync();
@@ -272,6 +367,7 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
             ("FlockMerge", [party.Code, 0, 1, 2]), ("FlockSplit", [party.Code, 0, 1]), ("FlockCount", [party.Code, 0]), ("FlockNext", [party.Code, 0]),
             ("FlockHide", [party.Code, 0, 1, true]),
             ("BlendHide", [party.Code, 1, 0, true]), ("SlipHostBegin", [party.Code, 1, 0]), ("SlipHostSettle", [party.Code, 1, 0, 1, true]),
+            ("HostNextHand", [party.Code, 1, 1]), ("PokerLastHand", [party.Code, 1]),
         })
             Assert.Contains("Only the host", (await Assert.ThrowsAsync<HubException>(() => phone.InvokeCoreAsync(method, typeof(object), args))).Message);
         Assert.Contains("isn't part", (await Assert.ThrowsAsync<HubException>(() => tv.InvokeAsync("EscapeStart", party.Code))).Message);
@@ -308,7 +404,7 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
     public async Task The_create_page_lists_the_games_and_starting_an_evening_needs_a_plan_with_parlor_games()
     {
         var games = GameJson.Deserialize<List<ParlorGameSummary>>(await app.CreateClient().GetStringAsync("/api/parlor-games"));
-        Assert.Equal(ParlorGames.All.Select(g => (g.Id, g.Title)), games.Select(g => (g.Id, g.Title)));
+        Assert.Equal(ParlorGames.All.Select(g => (g.Id, g.Title, g.AdultsOnly)), games.Select(g => (g.Id, g.Title, g.AdultsOnly)));
 
         // The other games' plans don't give them (#161): the host is told, and an evening already made carries on.
         await app.CreateClient().PostAsJsonAsync("/api/auth/register", new RegisterRequest("owner@example.com", "password123", "Owner")); // the first account is the admin

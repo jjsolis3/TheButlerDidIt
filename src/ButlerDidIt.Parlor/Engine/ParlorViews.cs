@@ -20,6 +20,8 @@ public sealed record ParlorStageView(
     FlockView? Flock,
     BlendView? Blend,
     SlipView? Slip,
+    BlackjackView? Blackjack,
+    PokerView? Poker,
     DateTimeOffset ServerNow);
 
 /// <param name="InRound">Playing this round. Someone who came late is in from the next one.</param>
@@ -54,7 +56,11 @@ public sealed record RelayPageView(Guid SeatId, string Name, PageKind Kind, Draw
 /// <param name="Answer">Flock Together: their own answer to this question; null when they aren't in the round.</param>
 /// <param name="Card">Blend In: what this player was told, and what they can do now; null when they aren't in the round.</param>
 /// <param name="Part">Slip-Up: this player's part in the turn, and what they can do now; null when they aren't in the round.</param>
-public sealed record ParlorPlayerScreen(int Version, ParlorStageView Stage, Guid SeatId, RelayTaskView? Task, FlockAnswerView? Answer, BlendCardView? Card, SlipPartView? Part);
+public sealed record ParlorPlayerScreen(int Version, ParlorStageView Stage, Guid SeatId, RelayTaskView? Task, FlockAnswerView? Answer, BlendCardView? Card, SlipPartView? Part,
+    /// <summary>Blackjack: what this player can do now; null when they aren't in the game.</summary>
+    BlackjackTurnView? Turn,
+    /// <summary>Poker: this player's own two cards, and what they can do now; null when they aren't in the game.</summary>
+    PokerCardsView? Cards);
 
 /// <summary>The one page a player works from: nothing else about the pad, not even whose it is.</summary>
 /// <param name="Phrase">The words to draw.</param>
@@ -140,3 +146,54 @@ public sealed record SlipCardView(string Phrase, SlipCardResult Result);
 
 /// <param name="Phrase">For whoever describes it, and for the buzzers, who have to know which words are out. Never for a guesser.</param>
 public sealed record SlipPartView(int Round, SlipRole Role, string? Phrase, int SkipsLeft);
+
+/// <summary>A game of Blackjack. Everyone's cards are face up, except the house's second until the hand is settled.</summary>
+/// <param name="House">The house's cards: only the first while people are playing.</param>
+/// <param name="HouseTotal">What they come to, once they're all there to see.</param>
+public sealed record BlackjackView(BlackjackStage Stage, int Hand, int Hands, DateTimeOffset? Deadline,
+    IReadOnlyList<string> House, int? HouseTotal, IReadOnlyList<BlackjackSeatView> Players);
+
+/// <param name="Chips">In front of them: what they've bet has left it.</param>
+/// <param name="Done">Has bet, or has played, depending on the stage. Once the hand is dealt, someone without a bet is sitting it out.</param>
+/// <param name="OnTheHouse">They had run out, and got a few chips to carry on with.</param>
+/// <param name="Change">What the hand won or cost them, once it's settled.</param>
+/// <param name="Points">Once the game is over: what it gave them.</param>
+public sealed record BlackjackSeatView(Guid SeatId, string Name, int Chips, int? Bet, bool Done, bool OnTheHouse, int? Change,
+    IReadOnlyList<BlackjackHandView> Hands, int? Points);
+
+/// <param name="Soft">An ace in it still counts as 11.</param>
+public sealed record BlackjackHandView(IReadOnlyList<string> Cards, int Total, bool Soft, int Bet, bool Done, BlackjackResult? Result);
+
+/// <param name="Step">Moves made in this hand: sent back with the next one.</param>
+/// <param name="Active">Which of their hands they're deciding about, from 0; null when there's nothing to decide.</param>
+public sealed record BlackjackTurnView(int Round, int Hand, int Step, bool CanBet, int LeastBet, int? Active, IReadOnlyList<BlackjackMove> Moves, bool CanGoOn);
+
+/// <summary>A game of Poker. Nobody's own two cards are in it until they're on the table, nor any that are still to come.</summary>
+/// <param name="Board">The cards turned so far.</param>
+/// <param name="Pot">Everything put in during this hand.</param>
+/// <param name="Up">Whose turn it is.</param>
+/// <param name="Players">In the order they sit.</param>
+/// <param name="Pots">Who won what, once the hand is over.</param>
+public sealed record PokerView(PokerStage Stage, int Hand, int Hands, DateTimeOffset? Deadline, int SmallBlind, int BigBlind,
+    IReadOnlyList<string> Board, int Pot, Guid? Up, IReadOnlyList<PokerSeatView> Players, IReadOnlyList<PokerPotView> Pots);
+
+/// <param name="Bet">Put in during this betting round.</param>
+/// <param name="InHand">Was dealt cards for this hand.</param>
+/// <param name="Cards">Only once they're on the table.</param>
+/// <param name="Shows">What those cards make with the board.</param>
+/// <param name="Out">Has lost every chip.</param>
+/// <param name="Points">Once the game is over: what it gave them.</param>
+public sealed record PokerSeatView(Guid SeatId, string Name, int Chips, int Bet, bool Button, bool InHand, bool Folded, bool AllIn, bool Away,
+    PokerMove? LastMove, IReadOnlyList<string>? Cards, string? Shows, int Won, bool Out, int? Points);
+
+/// <param name="Hand">What won it, or null when everyone else folded.</param>
+public sealed record PokerPotView(int Chips, IReadOnlyList<Guid> Winners, string? Hand);
+
+/// <summary>For this player's own phone only.</summary>
+/// <param name="Turn">Sent back with the next move.</param>
+/// <param name="Makes">What their cards make with the board so far.</param>
+/// <param name="ToCall">What it costs to stay in; 0 means they can check.</param>
+/// <param name="RaiseFrom">The least they can raise the bet to, and <paramref name="RaiseTo"/> the most; null when they can't.</param>
+/// <param name="CanShow">The hand is over, and nobody has seen their cards.</param>
+public sealed record PokerCardsView(int Round, int Hand, int Turn, IReadOnlyList<string> Cards, string? Makes, bool IsUp, int ToCall, int? RaiseFrom, int? RaiseTo,
+    bool CanShow, bool CanGoOn);
