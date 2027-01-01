@@ -16,6 +16,15 @@ public static class Cards
     public static int Rank(string card) => Ranks.IndexOf(card[0]) + 2;
 
     public static char Suit(string card) => card[1];
+
+    /// <summary>What to call it in a sentence: "a six", "an ace".</summary>
+    public static string Name(string card) => Rank(card) is var rank && rank is 8 or 14 ? $"an {RankName(rank)}" : $"a {RankName(rank)}";
+
+    public static string RankName(int rank) => rank switch
+    {
+        2 => "two", 3 => "three", 4 => "four", 5 => "five", 6 => "six", 7 => "seven", 8 => "eight", 9 => "nine", 10 => "ten",
+        11 => "jack", 12 => "queen", 13 => "king", _ => "ace",
+    };
 }
 
 /// <summary>
@@ -46,7 +55,8 @@ internal static class Chips
 /// <summary>What the host picks for a card game before it starts (#173).</summary>
 /// <param name="Hands">How many hands it is, or null for as many as they like: until the host says which one is the last.</param>
 /// <param name="Decks">Blackjack only: how many packs are in the shoe. Poker is always played with one.</param>
-public sealed record CardTable(int? Hands, int Decks = Blackjack.UsualDecks)
+/// <param name="Hints">Whether players can ask their phone what to do (#175).</param>
+public sealed record CardTable(int? Hands, int Decks = Blackjack.UsualDecks, bool Hints = true)
 {
     public const int MaxHands = 50;
 }

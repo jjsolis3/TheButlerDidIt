@@ -209,10 +209,11 @@ public sealed record KnownDoorView(int Door, DoorKind Kind, int? Side);
 /// <summary>A game of Blackjack. Everyone's cards are face up, except the house's second until the hand is settled.</summary>
 /// <param name="Hands">How many the host picked, or null to keep playing until they say so.</param>
 /// <param name="Last">The scores come after this hand.</param>
+/// <param name="Hints">Players can ask for help with their next move.</param>
 /// <param name="CardsLeft">Still in the shoe. Never which.</param>
 /// <param name="House">The house's cards: only the first while people are playing.</param>
 /// <param name="HouseTotal">What they come to, once they're all there to see.</param>
-public sealed record BlackjackView(BlackjackStage Stage, int Hand, int? Hands, bool Last, int Decks, int CardsLeft, DateTimeOffset? Deadline,
+public sealed record BlackjackView(BlackjackStage Stage, int Hand, int? Hands, bool Last, bool Hints, int Decks, int CardsLeft, DateTimeOffset? Deadline,
     IReadOnlyList<string> House, int? HouseTotal, IReadOnlyList<BlackjackSeatView> Players);
 
 /// <param name="Chips">In front of them: what they've bet has left it.</param>
@@ -233,12 +234,13 @@ public sealed record BlackjackTurnView(int Round, int Hand, int Step, bool CanBe
 /// <summary>A game of Poker. Nobody's own two cards are in it until they're on the table, nor any that are still to come.</summary>
 /// <param name="Hands">How many the host picked, or null to keep playing until they say so.</param>
 /// <param name="Last">The scores come after this hand.</param>
+/// <param name="Hints">Players can ask for help with their next move.</param>
 /// <param name="Board">The cards turned so far.</param>
 /// <param name="Pot">Everything put in during this hand.</param>
 /// <param name="Up">Whose turn it is.</param>
 /// <param name="Players">In the order they sit.</param>
 /// <param name="Pots">Who won what, once the hand is over.</param>
-public sealed record PokerView(PokerStage Stage, int Hand, int? Hands, bool Last, DateTimeOffset? Deadline, int SmallBlind, int BigBlind,
+public sealed record PokerView(PokerStage Stage, int Hand, int? Hands, bool Last, bool Hints, DateTimeOffset? Deadline, int SmallBlind, int BigBlind,
     IReadOnlyList<string> Board, int Pot, Guid? Up, IReadOnlyList<PokerSeatView> Players, IReadOnlyList<PokerPotView> Pots);
 
 /// <param name="Bet">Put in during this betting round.</param>

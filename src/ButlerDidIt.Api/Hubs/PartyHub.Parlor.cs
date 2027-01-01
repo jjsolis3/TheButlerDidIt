@@ -19,11 +19,11 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(party.Id, now => new StartRound(now, gameId, pace));
     }
 
-    /// <summary>The host starts a card game (#173): how many hands, or null to keep playing, and how many decks.</summary>
-    public async Task ParlorStartCards(string code, string gameId, Pace pace, int? hands, int decks)
+    /// <summary>The host starts a card game (#173): how many hands, or null to keep playing, how many decks, and whether phones give hints.</summary>
+    public async Task ParlorStartCards(string code, string gameId, Pace pace, int? hands, int decks, bool hints)
     {
         var party = await RequireHostParty(code);
-        await parlor.ExecuteAsync(party.Id, now => new StartRound(now, gameId, pace, new CardTable(hands, decks)));
+        await parlor.ExecuteAsync(party.Id, now => new StartRound(now, gameId, pace, new CardTable(hands, decks, hints)));
     }
 
     /// <summary>Between rounds, the host deals from another of their own decks (#164), or from ours alone (null).</summary>
@@ -251,6 +251,16 @@ public sealed partial class PartyHub
     {
         var (seatId, partyId) = RequireSeat();
         await parlor.ExecuteAsync(partyId, now => new ShowCards(now, seatId, round, hand));
+    }
+
+    /// <summary>
+    /// What a player could do now, and why (#175); null when it isn't their turn. It only answers whoever asks: nothing is
+    /// saved, and nobody else gets to know that they did.
+    /// </summary>
+    public Task<CardHint?> CardsHint()
+    {
+        var (seatId, partyId) = RequireSeat();
+        return parlor.HintAsync(partyId, seatId, Context.ConnectionAborted);
     }
 
     /// <summary>The host makes this hand the last one.</summary>

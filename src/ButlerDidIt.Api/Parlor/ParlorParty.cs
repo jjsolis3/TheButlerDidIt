@@ -130,6 +130,10 @@ public sealed class ParlorService(PartyRuntime runtime, AppDbContext db)
             ? parlor.Apply(command(now))
             : throw NotParlor(), ct: ct);
 
+    /// <summary>Only looks, so it doesn't take the party's lock: working out a hint shouldn't hold up anyone's move.</summary>
+    public async Task<CardHint?> HintAsync(Guid partyId, Guid seatId, CancellationToken ct = default) =>
+        (await runtime.LoadAsync(partyId, ct)).Session is ParlorSession parlor ? CardHints.For(parlor.State, seatId) : throw NotParlor();
+
     private static GameRuleException NotParlor() => new("That isn't part of this party's game.");
 }
 

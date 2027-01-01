@@ -222,8 +222,8 @@ function StartRound({ stage, act, again = false, children }: { stage: ParlorStag
   const [pace, setPace] = useState<Pace>(stage.round > 0 ? stage.pace : 'normal')
   // The card games have a table to choose (#173). Another game of the same starts from the last one's.
   const [tables, setTables] = useState<Record<string, CardTable>>(() => ({
-    blackjack: stage.blackjack ? { hands: stage.blackjack.hands, decks: stage.blackjack.decks } : USUAL_TABLES.blackjack,
-    poker: stage.poker ? { ...USUAL_TABLES.poker, hands: stage.poker.hands } : USUAL_TABLES.poker,
+    blackjack: stage.blackjack ? { hands: stage.blackjack.hands, decks: stage.blackjack.decks, hints: stage.blackjack.hints } : USUAL_TABLES.blackjack,
+    poker: stage.poker ? { ...USUAL_TABLES.poker, hands: stage.poker.hands, hints: stage.poker.hints } : USUAL_TABLES.poker,
   }))
   useEffect(() => {
     // The card games are for grown-ups (#165): a Family party doesn't get to see them.
@@ -233,7 +233,7 @@ function StartRound({ stage, act, again = false, children }: { stage: ParlorStag
   if (!game) return null
   const missing = game.minPlayers - stage.players.length
   const table: CardTable | undefined = tables[game.id]
-  const start = () => (table ? act('ParlorStartCards', game.id, pace, table.hands, table.decks) : act('ParlorStart', game.id, pace))
+  const start = () => (table ? act('ParlorStartCards', game.id, pace, table.hands, table.decks, table.hints) : act('ParlorStart', game.id, pace))
 
   return (
     <div className="max-w-5xl space-y-5">

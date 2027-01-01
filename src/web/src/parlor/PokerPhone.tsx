@@ -3,6 +3,7 @@ import { Button, ErrorText } from '../components/ui'
 import type { ParlorStageView, PokerCardsView, PokerMove, PokerSeatView, PokerView } from '../lib/types'
 import { ChipCount, NextHandButton } from './CardPages'
 import { count, handTitle, pokerOutcome } from './cardText'
+import { HintButton } from './HintButton'
 import { ParlorClock } from './ParlorClock'
 import { CardSlot, PlayingCard } from './PlayingCard'
 import { useStepSeconds } from './useStepSeconds'
@@ -72,6 +73,7 @@ export function PokerPhone({ stage, game, cards, me, invoke }: { stage: ParlorSt
 
       {/* Keyed on the turn: what someone was about to raise last time isn't what they want now. */}
       {cards.isUp && <Turn key={`turn-${cards.turn}`} game={game} mine={mine} cards={cards} timeUp={seconds === 0} onMove={(move, to) => run('PokerPlay', cards.turn, move, to)} />}
+      {cards.isUp && game.hints && <HintButton key={`hint-${cards.turn}`} ask={() => invoke('CardsHint')} secret />}
       {!over && mine.folded && !out && <p className="text-sm text-muted">You folded this one. You're back in the next hand.</p>}
       {!over && mine.allIn && <p className="text-sm text-muted">You're all in. Nothing left to do but hope.</p>}
 

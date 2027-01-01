@@ -3,7 +3,7 @@ import { DECKS, HANDS, type CardTable } from './cardText'
 
 const KEEP_PLAYING = 'keep-playing'
 
-/** How long a card game goes on, and for Blackjack how many decks it's played with (#173). Poker always has one. */
+/** How long a card game goes on, for Blackjack how many decks it's played with (#173; Poker always has one), and whether phones give hints. */
 export function TableChoice({ game, table, onChange }: { game: string; table: CardTable; onChange: (table: CardTable) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
@@ -34,6 +34,12 @@ export function TableChoice({ game, table, onChange }: { game: string; table: Ca
           </select>
         </label>
       )}
+      <label className="flex min-h-11 cursor-pointer items-center gap-3">
+        <input type="checkbox" className="accent-[var(--theme-accent)]" checked={table.hints} onChange={(e) => onChange({ ...table, hints: e.target.checked })} />
+        <span className="text-sm">
+          <span className="font-semibold">💡 Hints</span> <span className="text-muted">on the phones, for who's learning</span>
+        </span>
+      </label>
     </div>
   )
 }

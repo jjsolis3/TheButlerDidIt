@@ -170,6 +170,9 @@ public interface ICardGame : IParlorRound
 
     /// <summary>The scores come after this one.</summary>
     bool IsLastHand { get; }
+
+    /// <summary>Players can ask for help with their next move (#175).</summary>
+    bool Hints { get; }
 }
 
 // ---------------------------------------------------------------- Doodle Relay

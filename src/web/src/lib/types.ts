@@ -1784,6 +1784,8 @@ export interface BlackjackView {
   hands: number | null
   /** The scores come after this hand */
   last: boolean
+  /** Players can ask for help with their next move (#175) */
+  hints: boolean
   decks: number
   /** Still in the shoe */
   cardsLeft: number
@@ -1793,6 +1795,13 @@ export interface BlackjackView {
   /** What they come to, once they're all there to see */
   houseTotal: number | null
   players: BlackjackSeatView[]
+}
+
+/** What a player could do now, and why: the answer to "CardsHint", for the one who asked. */
+export interface CardHint {
+  title: string
+  why: string
+  winsIn100: number
 }
 
 export interface BlackjackSeatView {
@@ -1847,6 +1856,8 @@ export interface PokerView {
   hands: number | null
   /** The scores come after this hand */
   last: boolean
+  /** Players can ask for help with their next move (#175) */
+  hints: boolean
   deadline: string | null
   smallBlind: number
   bigBlind: number

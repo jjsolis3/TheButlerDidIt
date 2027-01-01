@@ -29,13 +29,15 @@ export const handTitle = ({ hand, hands, last }: BlackjackView | PokerView) => (
 export interface CardTable {
   hands: number | null
   decks: number
+  /** Phones can say what to do next (#175) */
+  hints: boolean
 }
 
 export const HANDS = [3, 6, 10, 15, 20, 30]
 export const DECKS = [4, 6, 8]
 
 /** The card games, and how each is played when nobody picks anything else. */
-export const USUAL_TABLES = { blackjack: { hands: 6, decks: 6 }, poker: { hands: 10, decks: 6 } }
+export const USUAL_TABLES = { blackjack: { hands: 6, decks: 6, hints: true }, poker: { hands: 10, decks: 6, hints: true } }
 
 // ---- Blackjack
 

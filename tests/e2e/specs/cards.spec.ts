@@ -56,9 +56,18 @@ test('blackjack and poker: bet, play, and keep your cards to yourself', async ({
     await expect(house.getByRole('img', { name: 'a card, face down' })).toHaveCount(1)
     await tv.screenshot({ path: `${SHOTS}/100-blackjack-play-tv.png` })
     await phones[0].screenshot({ path: `${SHOTS}/100-blackjack-play-phone.png`, fullPage: true })
+    let asked = false
     for (const p of phones) {
+      await expect(p.getByTestId('blackjack-phone')).not.toHaveAttribute('data-stage', 'betting')
       const stand = p.getByRole('button', { name: 'Stand' })
-      if (await stand.isVisible()) await stand.click()
+      if (!(await stand.isVisible())) continue // dealt a blackjack: nothing to decide
+      if (!asked) {
+        await p.getByRole('button', { name: /Hint/ }).click()
+        await expect(p.getByTestId('hint')).toContainText(/Hit|Stand|Double|Split/)
+        await p.screenshot({ path: `${SHOTS}/100-blackjack-hint-phone.png`, fullPage: true })
+        asked = true
+      }
+      await stand.click()
     }
   }
   await expect(settled).toBeVisible()
@@ -84,6 +93,7 @@ test('blackjack and poker: bet, play, and keep your cards to yourself', async ({
   await expect(tv.getByLabel('Decks')).toHaveValue('8')
   await expect(tv.getByLabel('Hands')).toHaveValue('3')
   await tv.getByLabel('Hands').selectOption('Keep playing until I stop it')
+  await expect(tv.getByLabel(/Hints/)).toBeChecked()
   await tv.getByRole('button', { name: 'Play another round' }).click()
   for (let hand = 1; hand <= 4; hand++) {
     await expect(phones[0].getByText(`Hand ${hand}`, { exact: true })).toBeVisible()
@@ -118,6 +128,16 @@ test('blackjack and poker: bet, play, and keep your cards to yourself', async ({
   await expect(first.getByTestId('own-cards')).toContainText('You have')
   await expect(first.getByRole('heading', { name: 'Your turn!' })).toBeVisible()
   await first.screenshot({ path: `${SHOTS}/100-poker-turn-phone.png`, fullPage: true })
+  // Help with the move, for the one who asks and nobody else. It says what's in their hand, so a tap puts it away.
+  await first.getByRole('button', { name: /Hint/ }).click()
+  await expect(first.getByTestId('hint')).toContainText(/You have .* times in 100/)
+  await first.screenshot({ path: `${SHOTS}/100-poker-hint-phone.png`, fullPage: true })
+  for (const screen of [tv, ...phones.filter((p) => p !== first)]) {
+    await expect(screen.getByTestId('hint')).toHaveCount(0)
+    await expect(screen.getByRole('button', { name: /Hint/ })).toHaveCount(0)
+  }
+  await first.getByTestId('hint').click()
+  await expect(first.getByTestId('hint')).toHaveCount(0)
 
   await first.getByRole('button', { name: 'Half the pot' }).click()
   await first.getByRole('slider').press('ArrowRight')

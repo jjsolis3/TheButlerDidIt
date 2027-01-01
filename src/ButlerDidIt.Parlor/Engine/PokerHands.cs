@@ -18,7 +18,7 @@ public static class PokerHands
         var flush = cards.GroupBy(Cards.Suit).FirstOrDefault(g => g.Count() >= 5)?.Select(Cards.Rank).OrderDescending().ToList();
 
         if (flush is not null && Straight(flush) is { } top)
-            return Hand(PokerKind.StraightFlush, top == 14 ? "a royal flush" : $"a straight flush, {One(top)} high", top);
+            return Hand(PokerKind.StraightFlush, top == 14 ? "a royal flush" : $"a straight flush, {Cards.RankName(top)} high", top);
         if (groups[0].Count == 4)
             return Hand(PokerKind.FourOfAKind, $"four {Many(groups[0].Rank)}", [groups[0].Rank, .. high.Where(x => x != groups[0].Rank).Take(1)]);
         // The second part of a full house can itself be three of a kind, with seven cards to choose from.
@@ -26,9 +26,9 @@ public static class PokerHands
             return Hand(PokerKind.FullHouse, $"a full house, {Many(groups[0].Rank)} over {Many(groups.Where(g => g.Count >= 2).Skip(1).Max(g => g.Rank))}",
                 groups[0].Rank, groups.Where(g => g.Count >= 2).Skip(1).Max(g => g.Rank));
         if (flush is not null)
-            return Hand(PokerKind.Flush, $"a flush, {One(flush[0])} high", [.. flush.Take(5)]);
+            return Hand(PokerKind.Flush, $"a flush, {Cards.RankName(flush[0])} high", [.. flush.Take(5)]);
         if (Straight(high) is { } end)
-            return Hand(PokerKind.Straight, $"a straight, {One(end)} high", end);
+            return Hand(PokerKind.Straight, $"a straight, {Cards.RankName(end)} high", end);
         if (groups[0].Count == 3)
             return Hand(PokerKind.ThreeOfAKind, $"three {Many(groups[0].Rank)}", [groups[0].Rank, .. high.Where(x => x != groups[0].Rank).Take(2)]);
         if (groups.Count > 1 && groups[0].Count == 2 && groups[1].Count == 2)
@@ -36,7 +36,7 @@ public static class PokerHands
                 [groups[0].Rank, groups[1].Rank, .. high.Where(x => x != groups[0].Rank && x != groups[1].Rank).Take(1)]);
         if (groups[0].Count == 2)
             return Hand(PokerKind.Pair, $"a pair of {Many(groups[0].Rank)}", [groups[0].Rank, .. high.Where(x => x != groups[0].Rank).Take(3)]);
-        return Hand(PokerKind.HighCard, $"{One(high[0])} high", [.. high.Take(5)]);
+        return Hand(PokerKind.HighCard, $"{Cards.RankName(high[0])} high", [.. high.Take(5)]);
     }
 
     /// <summary>The top of the highest five in a row, or null. An ace also goes below a two.</summary>
@@ -56,11 +56,5 @@ public static class PokerHands
         return new(kind, score, name);
     }
 
-    private static string One(int rank) => rank switch
-    {
-        2 => "two", 3 => "three", 4 => "four", 5 => "five", 6 => "six", 7 => "seven", 8 => "eight", 9 => "nine", 10 => "ten",
-        11 => "jack", 12 => "queen", 13 => "king", _ => "ace",
-    };
-
-    private static string Many(int rank) => One(rank) + (rank == 6 ? "es" : "s");
+    private static string Many(int rank) => Cards.RankName(rank) + (rank == 6 ? "es" : "s");
 }

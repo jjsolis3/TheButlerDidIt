@@ -58,6 +58,7 @@ public static class Poker
             Seats = table.Select(p => new RoundSeat(p.SeatId, p.Name)).ToList(),
             Players = table.Select(p => new PokerPlayer { SeatId = p.SeatId, Chips = StartWith }).ToList(),
             Hands = choice is null ? UsualHands : choice.Hands,
+            Hints = choice?.Hints ?? true,
             Button = table[^1].SeatId, // so the first hand's is the first seat's
         };
         DealHand(r, s, now);

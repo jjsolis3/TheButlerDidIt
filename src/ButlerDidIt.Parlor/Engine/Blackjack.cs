@@ -66,6 +66,7 @@ public static class Blackjack
     {
         Hands = choice is null ? UsualHands : choice.Hands,
         Decks = choice?.Decks ?? UsualDecks,
+        Hints = choice?.Hints ?? true,
         Seats = s.Players.Select(p => new RoundSeat(p.SeatId, p.Name)).ToList(),
         Players = s.Players.Select(p => new BlackjackPlayer { SeatId = p.SeatId, Chips = StartWith }).ToList(),
         Deadline = now + TimeToBet(s.Pace),

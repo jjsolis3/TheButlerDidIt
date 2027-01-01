@@ -325,12 +325,14 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
         try
         {
             foreach (var name in new[] { "Ada", "Ben" }) phones.Add(await app.ConnectAsync((await JoinAsync(party.Code, name)).Token));
-            await tv.InvokeAsync("ParlorStartCards", party.Code, ParlorGames.Blackjack.Id, Pace.NoClock, 3, 8);
+            await tv.InvokeAsync("ParlorStartCards", party.Code, ParlorGames.Blackjack.Id, Pace.NoClock, 3, 8, true);
             async Task<BlackjackView> View() => (await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code)).Blackjack!;
             static async Task<BlackjackTurnView> Turn(HubConnection phone) => (await phone.InvokeAsync<ParlorPlayerScreen>("JoinSeat")).Turn!;
 
             Assert.Contains("You have 200", (await Assert.ThrowsAsync<HubException>(() => phones[0].InvokeAsync("BlackjackBet", 1, 1, 5_000))).Message);
             Assert.Equal((3, 8), ((await View()).Hands!.Value, (await View()).Decks));
+            Assert.Null(await phones[0].InvokeAsync<CardHint?>("CardsHint")); // nothing to decide yet
+            await Assert.ThrowsAsync<HubException>(() => tv.InvokeAsync<CardHint?>("CardsHint")); // the TV has no cards
             for (var hand = 1; hand <= 3; hand++)
             {
                 foreach (var phone in phones) await phone.InvokeAsync("BlackjackBet", 1, hand, Blackjack.MinBet);
@@ -338,6 +340,8 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
                     while (await Turn(phone) is { Moves.Count: > 0 } turn)
                     {
                         Assert.Single((await View()).House);
+                        var hint = await phone.InvokeAsync<CardHint?>("CardsHint");
+                        Assert.Contains(Enum.Parse<BlackjackMove>(hint!.Title), turn.Moves);
                         await phone.InvokeAsync("BlackjackPlay", 1, hand, turn.Step, BlackjackMove.Stand);
                     }
                 var view = await View();
@@ -351,8 +355,9 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
             Assert.Contains(over.Players, p => p.Score == 3);
 
             // Once more, with no end to it until the host says so.
-            await tv.InvokeAsync("ParlorStartCards", party.Code, ParlorGames.Blackjack.Id, Pace.NoClock, null, 4);
-            Assert.Equal((null, false), ((await View()).Hands, (await View()).Last));
+            await tv.InvokeAsync("ParlorStartCards", party.Code, ParlorGames.Blackjack.Id, Pace.NoClock, null, 4, false);
+            Assert.Equal((null, false, false), ((await View()).Hands, (await View()).Last, (await View()).Hints));
+            Assert.Contains("turned hints off", (await Assert.ThrowsAsync<HubException>(() => phones[0].InvokeAsync<CardHint?>("CardsHint"))).Message);
             await tv.InvokeAsync("HostLastHand", party.Code, 2);
             Assert.True((await View()).Last);
         }
@@ -382,6 +387,7 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
 
             // One raises, one folds, one calls, and then they check it down to the cards.
             var first = (await View()).Up!.Value;
+            foreach (var (seat, phone) in phones) Assert.Equal(seat == first, await phone.InvokeAsync<CardHint?>("CardsHint") is not null);
             await phones[first].InvokeAsync("PokerPlay", 1, (await Cards(first)).Turn, PokerMove.Raise, 100);
             var folder = (await View()).Up!.Value;
             await phones[folder].InvokeAsync("PokerPlay", 1, (await Cards(folder)).Turn, PokerMove.Fold, 0);
@@ -434,7 +440,7 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
             ("FlockHide", [party.Code, 0, 1, true]),
             ("BlendHide", [party.Code, 1, 0, true]), ("SlipHostBegin", [party.Code, 1, 0]), ("SlipHostSettle", [party.Code, 1, 0, 1, true]),
             ("ButlerHostPassPlan", [party.Code, 1, Guid.NewGuid()]), ("ButlerHide", [party.Code, 1, 0, true]),
-            ("HostNextHand", [party.Code, 1, 1]), ("HostLastHand", [party.Code, 1]), ("ParlorStartCards", [party.Code, ParlorGames.Poker.Id, Pace.Normal, 10, 6]),
+            ("HostNextHand", [party.Code, 1, 1]), ("HostLastHand", [party.Code, 1]), ("ParlorStartCards", [party.Code, ParlorGames.Poker.Id, Pace.Normal, 10, 6, true]),
         })
             Assert.Contains("Only the host", (await Assert.ThrowsAsync<HubException>(() => phone.InvokeCoreAsync(method, typeof(object), args))).Message);
         Assert.Contains("isn't part", (await Assert.ThrowsAsync<HubException>(() => tv.InvokeAsync("EscapeStart", party.Code))).Message);

@@ -42,6 +42,7 @@ public sealed class BlackjackRound : ICardGame
     public int Hand { get; set; } = 1;
     public int? Hands { get; set; } = Blackjack.UsualHands;
     public bool LastCalled { get; set; }
+    public bool Hints { get; set; } = true;
 
     public List<BlackjackPlayer> Players { get; set; } = [];
 
