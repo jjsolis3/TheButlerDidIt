@@ -3,23 +3,50 @@ using ButlerDidIt.Game.Scenarios;
 
 namespace ButlerDidIt.Parlor.Decks;
 
+/// <summary>What the app needs from any game's deck: whether it's sound, and how big it is.</summary>
+public interface IParlorDeck
+{
+    int Count { get; }
+    IEnumerable<string> Problems();
+}
+
 /// <summary>Every game's prompts, written by us in content/parlor: one file per game.</summary>
-public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogether)
+public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogether, TopicDeck BlendIn, SlipDeck SlipUp)
 {
     public static ParlorDecks Load(string root)
     {
-        PromptDeck Deck(ParlorGame game) => GameJson.Deserialize<PromptDeck>(File.ReadAllText(Path.Combine(root, $"{game.Id}.json")));
-        return new(Deck(ParlorGames.DoodleRelay), Deck(ParlorGames.FlockTogether));
+        T Deck<T>(ParlorGame game) => GameJson.Deserialize<T>(File.ReadAllText(Path.Combine(root, $"{game.Id}.json")));
+        return new(Deck<PromptDeck>(ParlorGames.DoodleRelay), Deck<PromptDeck>(ParlorGames.FlockTogether), Deck<TopicDeck>(ParlorGames.BlendIn), Deck<SlipDeck>(ParlorGames.SlipUp));
     }
 
-    public IEnumerable<(ParlorGame Game, PromptDeck Deck)> All => [(ParlorGames.DoodleRelay, DoodleRelay), (ParlorGames.FlockTogether, FlockTogether)];
+    public IEnumerable<(ParlorGame Game, IParlorDeck Deck)> All =>
+        [(ParlorGames.DoodleRelay, DoodleRelay), (ParlorGames.FlockTogether, FlockTogether), (ParlorGames.BlendIn, BlendIn), (ParlorGames.SlipUp, SlipUp)];
 
     /// <summary>Every problem with every deck. The app refuses to start with any, like a broken mystery or room.</summary>
     public List<string> Problems() => All.SelectMany(d => d.Deck.Problems().Select(p => $"{d.Game.Id}: {p}")).ToList();
 }
 
+/// <summary>Checks every deck shares.</summary>
+internal static class DeckChecks
+{
+    // Children play the Family decks: silly is fine, gruesome, rude or boozy isn't.
+    private static readonly string[] NotForFamilies =
+        ["blood", "kill", "murder", "corpse", "gore", "dead", "death", "drunk", "beer", "wine", "vodka", "tequila", "hangover", "sexy", "naked", "nude", "gun", "knife"];
+
+    public static IEnumerable<string> ForFamilies(IEnumerable<string> texts) => texts
+        .Where(p => p.ToLowerInvariant().Split(' ', '-').Any(w => NotForFamilies.Contains(w.Trim(',', '.', '!', '?'))))
+        .Select(p => $"“{p}” isn't right for a Family party");
+
+    public static IEnumerable<string> Lengths(IEnumerable<string> texts, int max) => texts
+        .Where(p => p.Trim().Length is 0 || p.Length > max || p != p.Trim())
+        .Select(p => $"“{p}” must be 1–{max} characters, with no spaces around it");
+
+    public static IEnumerable<string> Twice(string where, IEnumerable<string> texts) => texts
+        .GroupBy(p => p.ToLowerInvariant()).Where(g => g.Count() > 1).Select(g => $"“{g.First()}” is in {where} twice");
+}
+
 /// <summary>Short prompts, for a Family party and for a grown-up one: phrases to draw, or questions to answer.</summary>
-public sealed record PromptDeck
+public sealed record PromptDeck : IParlorDeck
 {
     public IReadOnlyList<string> Family { get; init; } = [];
     public IReadOnlyList<string> Mature { get; init; } = [];
@@ -29,20 +56,82 @@ public sealed record PromptDeck
     /// <summary>Enough for a few rounds, even at a full table, before anything comes up again.</summary>
     public const int MinPrompts = 5 * ParlorGames.MaxPlayers;
 
-    // Children play the Family deck: silly is fine, gruesome, rude or boozy isn't.
-    private static readonly string[] NotForFamilies =
-        ["blood", "kill", "murder", "corpse", "gore", "dead", "death", "drunk", "beer", "wine", "vodka", "tequila", "hangover", "sexy", "naked", "nude", "gun", "knife"];
+    public int Count => Family.Count + Mature.Count;
 
     public IReadOnlyList<string> For(ContentRating rating) => rating == ContentRating.Family ? Family : Mature;
 
-    public List<string> Problems() => [.. Problems("family", Family), .. Problems("mature", Mature), .. Family
-        .Where(p => p.ToLowerInvariant().Split(' ', '-').Any(w => NotForFamilies.Contains(w.Trim(',', '.', '!', '?'))))
-        .Select(p => $"“{p}” isn't right for a Family party")];
+    public IEnumerable<string> Problems() => [.. Problems("family", Family), .. Problems("mature", Mature), .. DeckChecks.ForFamilies(Family)];
 
-    private static IEnumerable<string> Problems(string name, IReadOnlyList<string> deck)
+    private static IEnumerable<string> Problems(string name, IReadOnlyList<string> deck) =>
+    [
+        .. deck.Count < MinPrompts ? [$"the {name} deck needs at least {MinPrompts} prompts, and has {deck.Count}"] : Array.Empty<string>(),
+        .. DeckChecks.Lengths(deck, MaxLength), .. DeckChecks.Twice($"the {name} deck", deck),
+    ];
+}
+
+/// <summary>Blend In's boards: a topic and the words on it, one of which is the secret.</summary>
+public sealed record TopicDeck : IParlorDeck
+{
+    public IReadOnlyList<WordGrid> Family { get; init; } = [];
+    public IReadOnlyList<WordGrid> Mature { get; init; } = [];
+
+    /// <summary>Four by four: readable from the sofa, and enough words that one clue can't give the secret away.</summary>
+    public const int WordsPerTopic = 16;
+    public const int MinTopics = 20;
+    public const int MaxLength = 20;
+
+    public int Count => Family.Count + Mature.Count;
+
+    public IReadOnlyList<WordGrid> For(ContentRating rating) => rating == ContentRating.Family ? Family : Mature;
+
+    public IEnumerable<string> Problems() => [.. Problems("family", Family), .. Problems("mature", Mature), .. DeckChecks.ForFamilies(Family.SelectMany(t => t.Words.Prepend(t.Topic)))];
+
+    private static IEnumerable<string> Problems(string name, IReadOnlyList<WordGrid> deck)
     {
-        if (deck.Count < MinPrompts) yield return $"the {name} deck needs at least {MinPrompts} prompts, and has {deck.Count}";
-        foreach (var p in deck.Where(p => p.Trim().Length is 0 or > MaxLength || p != p.Trim())) yield return $"“{p}” must be 1–{MaxLength} characters, with no spaces around it";
-        foreach (var twice in deck.GroupBy(p => p.ToLowerInvariant()).Where(g => g.Count() > 1)) yield return $"“{twice.First()}” is in the {name} deck twice";
+        if (deck.Count < MinTopics) yield return $"the {name} deck needs at least {MinTopics} topics, and has {deck.Count}";
+        foreach (var p in DeckChecks.Twice($"the {name} deck", deck.Select(t => t.Topic))) yield return p;
+        foreach (var t in deck)
+        {
+            if (t.Words.Count != WordsPerTopic) yield return $"“{t.Topic}” needs {WordsPerTopic} words, and has {t.Words.Count}";
+            foreach (var p in DeckChecks.Lengths(t.Words.Prepend(t.Topic), MaxLength)) yield return p;
+            // "Star" and "Stars" on one board couldn't be told apart when the clues are checked.
+            for (var i = 0; i < t.Words.Count; i++)
+                for (var j = i + 1; j < t.Words.Count; j++)
+                    if (LooseText.SameThing(t.Words[i], t.Words[j])) yield return $"“{t.Words[i]}” and “{t.Words[j]}” in “{t.Topic}” are the same word";
+        }
     }
+}
+
+public sealed record WordGrid(string Topic, IReadOnlyList<string> Words);
+
+/// <summary>Slip-Up's phrases to describe, and the rules to describe them by. The rules are for everyone, so there's one list.</summary>
+public sealed record SlipDeck : IParlorDeck
+{
+    public IReadOnlyList<string> Family { get; init; } = [];
+    public IReadOnlyList<string> Mature { get; init; } = [];
+    public IReadOnlyList<string> Rules { get; init; } = [];
+
+    /// <summary>A phrase takes ten seconds or so, and a full table describes for twelve minutes.</summary>
+    public const int MinPhrases = 100;
+
+    /// <summary>Enough for three rounds with a full table.</summary>
+    public const int MinRules = 20;
+    public const int MaxPhrase = 30;
+    public const int MaxRule = 50;
+
+    public int Count => Family.Count + Mature.Count + Rules.Count;
+
+    public IReadOnlyList<string> For(ContentRating rating) => rating == ContentRating.Family ? Family : Mature;
+
+    public IEnumerable<string> Problems() =>
+    [
+        .. Problems("family", Family, MinPhrases, MaxPhrase), .. Problems("mature", Mature, MinPhrases, MaxPhrase), .. Problems("rules", Rules, MinRules, MaxRule),
+        .. DeckChecks.ForFamilies(Family.Concat(Rules)),
+    ];
+
+    private static IEnumerable<string> Problems(string name, IReadOnlyList<string> deck, int min, int max) =>
+    [
+        .. deck.Count < min ? [$"the {name} deck needs at least {min}, and has {deck.Count}"] : Array.Empty<string>(),
+        .. DeckChecks.Lengths(deck, max), .. DeckChecks.Twice($"the {name} deck", deck),
+    ];
 }

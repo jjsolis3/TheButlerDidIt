@@ -16,6 +16,8 @@ public sealed record ParlorStageView(
     bool BetweenRounds,
     RelayView? Relay,
     FlockView? Flock,
+    BlendView? Blend,
+    SlipView? Slip,
     DateTimeOffset ServerNow);
 
 /// <param name="InRound">Playing this round. Someone who came late is in from the next one.</param>
@@ -48,7 +50,9 @@ public sealed record RelayPageView(Guid SeatId, string Name, PageKind Kind, Draw
 /// <summary>One player's phone: the TV's view, and what only they may see.</summary>
 /// <param name="Task">Doodle Relay: what to do with the pad in front of them; null when there's nothing to do.</param>
 /// <param name="Answer">Flock Together: their own answer to this question; null when they aren't in the round.</param>
-public sealed record ParlorPlayerScreen(int Version, ParlorStageView Stage, Guid SeatId, RelayTaskView? Task, FlockAnswerView? Answer);
+/// <param name="Card">Blend In: what this player was told, and what they can do now; null when they aren't in the round.</param>
+/// <param name="Part">Slip-Up: this player's part in the turn, and what they can do now; null when they aren't in the round.</param>
+public sealed record ParlorPlayerScreen(int Version, ParlorStageView Stage, Guid SeatId, RelayTaskView? Task, FlockAnswerView? Answer, BlendCardView? Card, SlipPartView? Part);
 
 /// <summary>The one page a player works from: nothing else about the pad, not even whose it is.</summary>
 /// <param name="Phrase">The words to draw.</param>
@@ -79,3 +83,58 @@ public sealed record FlockMemberView(Guid SeatId, string Name);
 /// <param name="Text">What this player said, for their own phone only until the question closes; null before they've answered.</param>
 /// <param name="CanAnswer">The question is open, and they haven't answered yet.</param>
 public sealed record FlockAnswerView(int Round, int Question, string? Text, bool CanAnswer);
+
+/// <summary>
+/// A round of Blend In on the TV. It says nothing about who the impostor is, or which word is the secret, until
+/// <see cref="Result"/> does: the word itself only once the impostor has had their try.
+/// </summary>
+/// <param name="Turn">Sent back with every clue.</param>
+/// <param name="Speaker">Whose turn it is to give a clue.</param>
+/// <param name="CluesLeft">Clues still to come, this one included.</param>
+/// <param name="Seats">In the order they give clues.</param>
+public sealed record BlendView(BlendStage Stage, int Turn, DateTimeOffset? Deadline, string Topic, IReadOnlyList<string> Words,
+    IReadOnlyList<BlendSeatView> Seats, IReadOnlyList<BlendClueView> Clues, Guid? Speaker, int CluesLeft, BlendResultView? Result);
+
+/// <param name="Done">Has voted. Never for whom.</param>
+public sealed record BlendSeatView(Guid SeatId, string Name, bool Done);
+
+/// <param name="Text">Null when they ran out of time, or the host has hidden it.</param>
+public sealed record BlendClueView(int Turn, Guid SeatId, string Name, string? Text, bool Hidden);
+
+/// <summary>Once the vote is in. The word, the guess and the outcome come after a caught impostor's try.</summary>
+public sealed record BlendResultView(Guid Impostor, string ImpostorName, IReadOnlyList<BlendVoteView> Votes, BlendOutcome? Outcome,
+    string? Word, string? Guess, IReadOnlyDictionary<Guid, int> Points);
+
+public sealed record BlendVoteView(string From, Guid For, string ForName);
+
+/// <param name="Word">The secret word, or null for the impostor.</param>
+/// <param name="Vote">Who this player voted for, for their own phone only.</param>
+public sealed record BlendCardView(int Round, int Turn, bool Impostor, string? Word, bool CanClue, bool CanVote, bool CanGuess, Guid? Vote);
+
+/// <summary>
+/// A round of Slip-Up on the TV, which the guessers are looking at: the phrase being described isn't in it, only that
+/// there is one. Phrases that are done with are.
+/// </summary>
+/// <param name="Turn">Which turn it is, from 0: sent back with every tap.</param>
+/// <param name="Card">Which phrase of the turn it is, from 1: sent back with every tap.</param>
+/// <param name="PausedSeconds">What's left on the clock while it stands still.</param>
+/// <param name="Rule">This turn's, on top of no "um".</param>
+/// <param name="Cards">This turn's phrases that are done with. Between turns, the last one's.</param>
+/// <param name="CardsBy">Who described those.</param>
+/// <param name="CutShort">Too few people were left to play on.</param>
+public sealed record SlipView(SlipStage Stage, int Turn, int TurnCount, int Card, DateTimeOffset? Deadline, int? PausedSeconds, string? Rule,
+    SlipPersonView? Describer, SlipPersonView? BuzzedBy, IReadOnlyList<SlipSideView> Sides, IReadOnlyList<SlipCardView> Cards, string? CardsBy, bool CutShort);
+
+public sealed record SlipPersonView(Guid SeatId, string Name);
+
+/// <param name="Team">It's a team, and not one player on their own.</param>
+public sealed record SlipSideView(string Name, bool Team, int Points, IReadOnlyList<SlipSeatView> Seats);
+
+/// <param name="Role">In this turn. Null once the round is over.</param>
+/// <param name="Points">Once the round is over: what it gave them.</param>
+public sealed record SlipSeatView(Guid SeatId, string Name, SlipRole? Role, int? Points);
+
+public sealed record SlipCardView(string Phrase, SlipCardResult Result);
+
+/// <param name="Phrase">For whoever describes it, and for the buzzers, who have to know which words are out. Never for a guesser.</param>
+public sealed record SlipPartView(int Round, SlipRole Role, string? Phrase, int SkipsLeft);

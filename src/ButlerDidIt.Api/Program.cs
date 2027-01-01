@@ -291,7 +291,7 @@ if (migrateOnly || !app.Configuration.GetValue<bool>("SkipStartupTasks"))
         var contentRoot = Path.Combine(app.Environment.ContentRootPath, app.Services.GetRequiredService<IOptions<ContentOptions>>().Value.Root);
         await app.Services.GetRequiredService<ContentCatalog>().SeedAsync(contentRoot);
         app.Logger.LogInformation("Loaded {Count} escape rooms", app.Services.GetRequiredService<EscapeCatalog>().Rooms.Count); // fails fast if one is broken
-        app.Logger.LogInformation("Loaded {Count} parlor prompts", app.Services.GetRequiredService<ParlorCatalog>().Decks.All.Sum(d => d.Deck.Family.Count + d.Deck.Mature.Count)); // and so do these
+        app.Logger.LogInformation("Loaded {Count} parlor prompts", app.Services.GetRequiredService<ParlorCatalog>().Decks.All.Sum(d => d.Deck.Count)); // and so do these
         await AiConfigSeeder.SeedAsync(app.Services);
     }
     if (migrateOnly)

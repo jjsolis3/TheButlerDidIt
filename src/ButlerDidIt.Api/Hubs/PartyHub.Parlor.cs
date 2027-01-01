@@ -113,4 +113,75 @@ public sealed partial class PartyHub
         var party = await RequireHostParty(code);
         await parlor.ExecuteAsync(party.Id, now => new HideFlock(now, question, flock, hidden));
     }
+
+    // ------------------------------------------------------------------ Blend In
+
+    public async Task BlendClue(int round, int turn, string? text)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new GiveClue(now, seatId, round, turn, text));
+    }
+
+    public async Task BlendVote(int round, Guid forSeat)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new CastVote(now, seatId, round, forSeat));
+    }
+
+    /// <summary>A caught impostor's one try at the secret word.</summary>
+    public async Task BlendGuess(int round, string word)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new GuessWord(now, seatId, round, word));
+    }
+
+    /// <summary>The host hides a clue from every screen, or shows it again.</summary>
+    public async Task BlendHide(string code, int round, int turn, bool hidden)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new HideClue(now, round, turn, hidden));
+    }
+
+    // ------------------------------------------------------------------ Slip-Up
+
+    /// <summary>Whoever is up starts their clock.</summary>
+    public async Task SlipBegin(int round, int turn)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new BeginTurn(now, seatId, round, turn));
+    }
+
+    /// <summary>The host starts it for them, from the TV.</summary>
+    public async Task SlipHostBegin(string code, int round, int turn)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new BeginTurn(now, null, round, turn));
+    }
+
+    /// <summary>Whoever is describing moves on to the next phrase: this one was guessed, or skipped.</summary>
+    public async Task SlipDone(int round, int turn, int card, bool guessed)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new PhraseDone(now, seatId, round, turn, card, guessed));
+    }
+
+    public async Task SlipBuzz(int round, int turn, int card)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new Buzz(now, seatId, round, turn, card));
+    }
+
+    /// <summary>Whoever described owns up, or whoever buzzed takes it back.</summary>
+    public async Task SlipSettle(int round, int turn, int card, bool slip)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new SettleBuzz(now, seatId, round, turn, card, slip));
+    }
+
+    /// <summary>The host says whether it was a slip.</summary>
+    public async Task SlipHostSettle(string code, int round, int turn, int card, bool slip)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new SettleBuzz(now, null, round, turn, card, slip));
+    }
 }

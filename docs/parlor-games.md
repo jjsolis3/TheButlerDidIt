@@ -14,11 +14,23 @@ Each game has one file in `content/parlor/`, named after the game's id:
 // content/parlor/flock-together.json
 { "family": ["Name a pizza topping", "…"],
   "mature": ["Name a reason to leave a party early", "…"] }
+
+// content/parlor/blend-in.json: a topic and the 16 words on its board
+{ "family": [{ "topic": "On the farm", "words": ["Tractor", "Cow", "…"] }],
+  "mature": [{ "topic": "At a wedding", "words": ["Bouquet", "Prenup", "…"] }] }
+
+// content/parlor/slip-up.json: phrases to describe, and the rules to do it by (one list for everybody)
+{ "family": ["Roller coaster", "…"],
+  "mature": ["Passive-aggressive note", "…"],
+  "rules": ["Never say “it”", "…"] }
 ```
 
 The app checks every deck when it starts, and won't start with a broken one:
-- at least 60 prompts in each (five rounds of Doodle Relay with a full table, or ten of Flock Together);
-- each 1 to 60 characters, with no spaces around it, and none twice;
+- enough in each:
+  - Doodle Relay and Flock Together: 60 prompts of up to 60 characters (five rounds of Doodle Relay with a full table, or ten of Flock Together);
+  - Blend In: 20 topics, each with exactly 16 different words of up to 20 characters;
+  - Slip-Up: 100 phrases of up to 30 characters, and 20 rules of up to 50;
+- nothing empty, no spaces around anything, and none twice;
 - nothing gruesome, rude or boozy in the Family deck (a short word list: still read them through yourself).
 
 **Writing good phrases for Doodle Relay:**
@@ -31,11 +43,21 @@ The app checks every deck when it starts, and won't start with a broken one:
 - **Answered in a word or two,** so that the same idea is usually the same word.
 - **No right answer.** It's about what everyone else will say, never about knowing something.
 
-**For both:**
+**Writing good boards for Blend In:**
+- **Words that share clues.** "Hot" fits half the kitchen, so it doesn't give the word away, and the impostor can hide behind it. A board of things with nothing in common is over after one clue.
+- **Known to everyone at the table.** Someone who has never heard of the secret word looks just like the impostor.
+- **One or two words each.** They're read from the sofa.
+
+**Writing good phrases and rules for Slip-Up:**
+- **Phrases people say out loud,** that take a sentence or two to get to. "Trampoline" works; "Blue" is over at once, and "Photosynthesis" is a test.
+- **Rules you can hear or see being broken.** "Never say “it”" works; "Be interesting" starts an argument.
+- **Rules anyone can follow.** Nobody should have to stand, hop or see well to play.
+
+**For all of them:**
 - **Our own, always.** No lines from other games' cards, and no brands, famous characters or real people.
 - **Adults means cheeky, not crude.** Nothing about hurting people, and nothing you'd be sorry to see on a TV in front of the in-laws.
 
-An evening never deals the same prompt twice until the deck runs out.
+An evening never deals the same prompt, board or phrase twice until the deck runs out.
 
 ## Names
 
@@ -46,9 +68,9 @@ The mechanics of a game can be reused, but names, card text and artwork belong t
 ## Adding a game
 
 1. **The name:** add it to `ParlorGames`, with how many can play.
-2. **The rules:** a round class that is an `IParlorRound`, a property for it on `ParlorState` (and in `Current`), the commands, and a static class with the rules, like `FlockTogether`. Wire it into `ParlorEngine`: starting it, its commands, what happens when its time is up or someone leaves, and which late taps to ignore. The clock, calling time and the scores between rounds work from `IParlorRound`.
-3. **The deck:** a file in `content/parlor/` and a property on `ParlorDecks`, added to its `All` so it's checked at startup.
-4. **The views:** records in `ParlorViews.cs`, copied field by field in `ParlorProjector`, and mirrored in `src/web/src/lib/types.ts`. Anything secret needs a test that searches every screen for it.
+2. **The rules:** a round class that is an `IParlorRound`, a property for it on `ParlorState` (and in `Current`), the commands, and a static class with the rules, like `FlockTogether`. Add it to `ClearRound` too. Wire it into `ParlorEngine`: starting it, its commands, what happens when its time is up or someone leaves, and which late taps to ignore. The clock, calling time and the scores between rounds work from `IParlorRound`.
+3. **The deck:** a file in `content/parlor/` and a property on `ParlorDecks`, added to its `All` so it's checked at startup. Plain prompts can use `PromptDeck`; anything else gets a record of its own that is an `IParlorDeck`, like `TopicDeck`.
+4. **The views:** records in `ParlorViews.cs`, copied field by field in `ParlorProjector`, and mirrored in `src/web/src/lib/types.ts`. Anything secret needs a test that looks for it on every screen. If the secret is on show anyway (a word on a board), compare the screens with what they'd be had the secret been another, as `BlendInTests` does.
 5. **The live actions** in `PartyHub.Parlor.cs`: a player's take no party code (the seat token says who), and the host's take it first, so the isolation tests find them.
 6. **The screens:** a part for the TV (like `FlockTv`, shown by `ParlorStage`) and one for the phones (`FlockPhone`, shown by `ParlorPhone`) in `src/web/src/parlor/`, and its times in `PACES`.
 

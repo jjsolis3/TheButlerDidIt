@@ -4,9 +4,14 @@ import type { ParlorStageView, TimerView } from '../lib/types'
 
 /** Seconds left for what people are doing now, in the server's time, or null without a clock. */
 export function useStepSeconds(stage: ParlorStageView): number | null {
-  const { serverNow, relay, flock } = stage
-  const deadline = relay?.stage === 'passing' ? relay.deadline : flock?.stage === 'answering' ? flock.deadline : null
-  const timer = useMemo<TimerView | null>(() => (deadline ? { serverNow, endsAt: deadline, paused: false, pausedRemainingSeconds: null } : null), [serverNow, deadline])
+  const { serverNow, relay, flock, blend, slip } = stage
+  const deadline = relay?.stage === 'passing' ? relay.deadline : flock?.stage === 'answering' ? flock.deadline : (blend?.deadline ?? slip?.deadline ?? null)
+  // Slip-Up's clock stands still while a buzz is being settled.
+  const left = slip?.pausedSeconds ?? null
+  const timer = useMemo<TimerView | null>(() => {
+    if (left !== null) return { serverNow, endsAt: null, paused: true, pausedRemainingSeconds: left }
+    return deadline ? { serverNow, endsAt: deadline, paused: false, pausedRemainingSeconds: null } : null
+  }, [serverNow, deadline, left])
   return useCountdown(timer)
 }
 

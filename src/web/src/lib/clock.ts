@@ -25,7 +25,8 @@ export function useCountdown(timer: TimerView | null): number | null {
   if (!timer) return null
   if (timer.paused) return timer.pausedRemainingSeconds ?? 0
   if (!timer.endsAt) return null
-  const now = serverNow ?? new Date(timer.serverNow).getTime()
+  // A new timer can arrive just before the next tick: without the max, a fresh 40 seconds would flash up as 41.
+  const now = Math.max(serverNow ?? 0, new Date(timer.serverNow).getTime())
   return Math.max(0, Math.ceil((new Date(timer.endsAt).getTime() - now) / 1000))
 }
 
