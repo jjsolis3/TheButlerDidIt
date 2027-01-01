@@ -98,6 +98,29 @@ jobs:
             tests/e2e/test-results/
           if-no-files-found: ignore
 
+  # Packages with a known security problem rated high or critical (#170). A job of its own: a new advisory can turn this
+  # red on a change that has nothing to do with it, and the tests should still have their say.
+  packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: .NET packages
+        run: dotnet restore "-warnaserror:NU1903;NU1904"
+      - name: Front-end packages
+        if: always()
+        working-directory: src/web
+        run: npm audit --audit-level=high
+      - name: Browser-test packages
+        if: always()
+        working-directory: tests/e2e
+        run: npm audit --audit-level=high
+
   docker:
     runs-on: ubuntu-latest
     steps:
