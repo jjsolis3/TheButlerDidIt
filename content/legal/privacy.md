@@ -61,7 +61,7 @@ The short version: we collect what the games need and little else. We don't sell
 
 ## Who else sees it
 
-**The people at your party.** Everyone at a party sees the names at that party, on the TV and on the phones. The host sees the guests' names and how the game went. Notes stay on their writer's phone. In the parlor games, drawings and guesses are shown to everyone at the party, with the name of whoever made them; the host can hide any of them. A recap page shows the names of that party, and its selfies unless it was a Family party, to anyone the host gives its link to, and the host can stop sharing it at any time.
+**The people at your party.** Everyone at a party sees the names at that party, on the TV and on the phones. The host sees the guests' names and how the game went. Notes stay on their writer's phone. In the parlor games, drawings, guesses and answers are shown to everyone at the party, with the name of whoever made them; the host can hide any of them. A recap page shows the names of that party, and its selfies unless it was a Family party, to anyone the host gives its link to, and the host can stop sharing it at any time.
 
 **The services that help us run the site.** Each gets only what its job needs, and may use it only to do that job for us:
 
@@ -77,7 +77,7 @@ We don't sell personal information, and we don't share it for advertising.
 
 - **Games that never finished** are deleted, with everything their guests shared, {{IdlePartyDays}} days after they were last used.
 - **Finished games** lose their guests' notes, selfies and places at the party {{FinishedPartyDays}} days after the party. The game's outcome and the names guests typed stay, so the host's recap keeps working, until the host deletes their account (or asks us to delete it sooner).
-- **Parlor-game drawings and guesses** are kept until the next round begins or the host ends the evening, and then deleted. The scores stay.
+- **Parlor-game drawings, guesses and answers** are kept until the next round begins or the host ends the evening at the latest, and then deleted. The scores stay.
 - **Leaderboards** keep times and the number of players. The players' names are shown only to the host who ran the game.
 - **Ratings and play statistics** are kept without names.
 - **Host accounts** are kept until you delete yours. Deleting your account removes your account, your plan, your parties with their guests' information, and your own mysteries, rooms and files. We keep leaderboard times and the record of AI costs without your name. Stripe keeps its own records of your payments, as tax law requires.

@@ -329,7 +329,7 @@ public class DoodleRelayTests
     [Fact]
     public void A_deck_that_runs_out_is_shuffled_and_starts_again()
     {
-        var small = new ParlorDecks(new PhraseDeck { Family = ["One", "Two", "Three", "Four"] });
+        var small = Decks with { DoodleRelay = new PromptDeck { Family = ["One", "Two", "Three", "Four"] } };
         var s = Evening(3);
         for (var i = 0; i < 3; i++)
         {
@@ -382,7 +382,7 @@ public class DoodleRelayTests
     [Fact]
     public void A_deck_with_a_mistake_says_what_it_is()
     {
-        var problems = new PhraseDeck { Family = ["A dog", "a dog", " spaces ", "A wine-tasting cat"], Mature = [] }.Problems();
+        var problems = new PromptDeck { Family = ["A dog", "a dog", " spaces ", "A wine-tasting cat"], Mature = [] }.Problems();
         Assert.Contains(problems, p => p.Contains("twice"));
         Assert.Contains(problems, p => p.Contains("no spaces"));
         Assert.Contains(problems, p => p.Contains("Family party"));

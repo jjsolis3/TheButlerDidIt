@@ -1,21 +1,24 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Button, ErrorText, StatusPill, inputClass } from '../components/ui'
 import { useParty } from '../lib/hub'
 import { PARLOR_PALETTE, usePalette } from '../lib/theme'
 import type { ParlorPlayerScreen, ParlorStageView, RelayPadView, RelayTaskView, Stroke } from '../lib/types'
+import { savedDraft, saveDraft } from './drafts'
 import { DrawingPad } from './DrawingPad'
+import { FlockPhone } from './FlockPhone'
 import { ParlorClock } from './ParlorClock'
+import { FlockResult } from './FlockPages'
 import { PageShown, Scoreboard } from './RelayPages'
 import { Sketch } from './Sketch'
-import { useStepSeconds } from './useStepSeconds'
+import { useHandInOnTime, useStepSeconds } from './useStepSeconds'
 
 type Invoke = <T = void>(method: string, ...args: unknown[]) => Promise<T>
 
 /**
  * A player's phone at an evening of parlor games (#156). In Doodle Relay it's the pad in front of them: something to draw
  * or a drawing to guess, and nothing else until the reveal. Then whoever's pad is on the TV turns its pages and picks a
- * favorite from here.
+ * favorite from here. In Flock Together ({@link FlockPhone}) it's the question, and whether you flocked with the others.
  */
 export function ParlorPhone({ code, token, onLeave }: { code: string; token: string; onLeave: () => void }) {
   usePalette(PARLOR_PALETTE)
@@ -51,8 +54,15 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
           <Note title={`You're in, ${me.name}.`}>They're in the middle of a round. You'll play from the next one.</Note>
         ))}
       {relay?.stage === 'reveal' && relay.pad && <Reveal pad={relay.pad} mine={relay.pad.ownerSeatId === player.seatId} padCount={relay.padCount} invoke={invoke} />}
-      {(relay?.stage === 'scores' || stage.phase === 'finished') && (
+      {stage.phase === 'playing' && stage.flock && stage.flock.stage !== 'scores' &&
+        (player.answer ? (
+          <FlockPhone key={`${player.answer.round}-${player.answer.question}`} code={code} stage={stage} flock={stage.flock} mine={player.answer} me={player.seatId} invoke={invoke} />
+        ) : (
+          <Note title={`You're in, ${me.name}.`}>They're in the middle of a round. You'll play from the next one.</Note>
+        ))}
+      {((stage.phase === 'playing' && stage.betweenRounds) || stage.phase === 'finished') && (
         <section className="space-y-4">
+          {stage.flock && <FlockResult flock={stage.flock} me={player.seatId} />}
           <h1 className="font-display text-3xl">{stage.phase === 'finished' ? 'Thanks for playing!' : 'Scores so far'}</h1>
           <Scoreboard players={stage.players} me={player.seatId} />
           {stage.phase === 'finished' ? (
@@ -77,27 +87,11 @@ function Note({ title, children }: { title: string; children: React.ReactNode })
   )
 }
 
-/** Work kept on this phone until it's handed in, so a reload or a phone that fell asleep doesn't lose a drawing. */
-function saved<T>(key: string, otherwise: T): T {
-  try {
-    return JSON.parse(sessionStorage.getItem(key) ?? 'null') ?? otherwise
-  } catch {
-    return otherwise
-  }
-}
-function save(key: string, value: unknown) {
-  try {
-    sessionStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    // Full, or blocked: the page still works, it just won't survive a reload.
-  }
-}
-
 /** One page to make: draw the words, or say what the drawing is. When the time runs out, it's handed in as it is. */
 function Task({ code, stage, task, invoke }: { code: string; stage: ParlorStageView; task: RelayTaskView; invoke: Invoke }) {
   const key = `parlor:${code}:${task.round}:${task.step}`
-  const [strokes, setStrokes] = useState<Stroke[]>(() => (task.kind === 'draw' ? saved<Stroke[]>(key, []) : []))
-  const [guess, setGuess] = useState(() => (task.kind === 'guess' ? saved(key, '') : ''))
+  const [strokes, setStrokes] = useState<Stroke[]>(() => (task.kind === 'draw' ? savedDraft<Stroke[]>(key, []) : []))
+  const [guess, setGuess] = useState(() => (task.kind === 'guess' ? savedDraft(key, '') : ''))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const seconds = useStepSeconds(stage)
@@ -107,7 +101,7 @@ function Task({ code, stage, task, invoke }: { code: string; stage: ParlorStageV
   const work = useRef<Stroke[] | string>(task.kind === 'draw' ? strokes : guess)
   const keep = (value: Stroke[] | string) => {
     work.current = value
-    save(key, value)
+    saveDraft(key, value)
   }
   const draw = (next: Stroke[]) => {
     setStrokes(next)
@@ -130,19 +124,7 @@ function Task({ code, stage, task, invoke }: { code: string; stage: ParlorStageV
     }
   }
 
-  // Time's up: hand in whatever is there. The server waits a few seconds for it, so if the connection has just dropped,
-  // keep trying until the next page replaces this one.
-  const sendNow = useRef(send)
-  useEffect(() => {
-    sendNow.current = send
-  })
-  useEffect(() => {
-    if (!timeUp) return
-    let retry: ReturnType<typeof setTimeout>
-    const attempt = () => void sendNow.current().catch(() => (retry = setTimeout(attempt, 700)))
-    attempt()
-    return () => clearTimeout(retry)
-  }, [timeUp])
+  useHandInOnTime(timeUp, send)
 
   const empty = task.kind === 'draw' ? strokes.length === 0 : guess.trim() === ''
   return (

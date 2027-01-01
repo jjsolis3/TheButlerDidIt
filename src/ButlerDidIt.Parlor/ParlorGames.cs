@@ -20,7 +20,11 @@ public static class ParlorGames
         "Draw a secret phrase, then pass it on. The next player guesses what it is, the next draws the guess, and by the end it's something else entirely.",
         MinPlayers: 3, MaxPlayers: MaxPlayers);
 
-    public static readonly IReadOnlyList<ParlorGame> All = [DoodleRelay];
+    public static readonly ParlorGame FlockTogether = new("flock-together", "Flock Together", "🐦",
+        "Everyone secretly answers the same question. Think like the others: the biggest flock earns a feather. Be the only odd one out, and you're stuck with the Odd Duck.",
+        MinPlayers: 3, MaxPlayers: MaxPlayers);
+
+    public static readonly IReadOnlyList<ParlorGame> All = [DoodleRelay, FlockTogether];
 
     public static ParlorGame? Find(string id) => All.FirstOrDefault(g => g.Id == id);
 }

@@ -57,11 +57,18 @@ public sealed class ParlorState
     /// <summary>Doodle Relay's round.</summary>
     public RelayRound? Relay { get; set; }
 
+    /// <summary>Flock Together's round.</summary>
+    public FlockRound? Flock { get; set; }
+
+    /// <summary>The round being played or just finished, whichever game it is.</summary>
+    [JsonIgnore]
+    public IParlorRound? Current => (IParlorRound?)Relay ?? Flock;
+
     public ParlorPlayer? FindPlayer(Guid seatId) => Players.FirstOrDefault(p => p.SeatId == seatId);
 
     /// <summary>A new round can start: in the lobby, or once the last one is scored.</summary>
     [JsonIgnore]
-    public bool BetweenRounds => Phase != ParlorPhase.Finished && Relay is null or { Stage: RelayStage.Scores };
+    public bool BetweenRounds => Phase != ParlorPhase.Finished && Current is null or { IsOver: true };
 }
 
 public sealed class ParlorPlayer
@@ -73,6 +80,23 @@ public sealed class ParlorPlayer
 
     /// <summary>Points so far this evening.</summary>
     public int Score { get; set; }
+}
+
+/// <summary>Someone playing a round. The name is kept, so what they did still has it if they leave.</summary>
+public sealed record RoundSeat(Guid SeatId, string Name);
+
+/// <summary>What the evening needs to know about any game's round: who's in it, its clock, and whether it's over.</summary>
+public interface IParlorRound
+{
+    List<RoundSeat> Seats { get; }
+
+    /// <summary>People are working on something on their phones, until the clock runs out or everyone's done.</summary>
+    bool IsOpen { get; }
+
+    /// <summary>When their time is up, or null without a clock.</summary>
+    DateTimeOffset? Deadline { get; set; }
+
+    bool IsOver { get; }
 }
 
 // ---------------------------------------------------------------- Doodle Relay
@@ -94,12 +118,12 @@ public enum RelayStage
 /// everyone works on their own; then every pad moves one player along, so in step <c>s</c> pad <c>i</c> is with
 /// player <c>i + s − 1</c>, and nobody ever gets the same pad twice.
 /// </summary>
-public sealed class RelayRound
+public sealed class RelayRound : IParlorRound
 {
     public RelayStage Stage { get; set; }
 
-    /// <summary>The players in this round, in passing order. Names are kept, so a page still says who made it if they leave.</summary>
-    public List<RelaySeat> Seats { get; set; } = [];
+    /// <summary>The players in this round, in passing order.</summary>
+    public List<RoundSeat> Seats { get; set; } = [];
 
     /// <summary>One per seat, in the same order.</summary>
     public List<RelayPad> Pads { get; set; } = [];
@@ -114,9 +138,13 @@ public sealed class RelayRound
     /// <summary>In the reveal: the pad on the TV, and how many of its pages have been turned.</summary>
     public int OpenPad { get; set; }
     public int Shown { get; set; }
-}
 
-public sealed record RelaySeat(Guid SeatId, string Name);
+    [JsonIgnore]
+    public bool IsOpen => Stage == RelayStage.Passing;
+
+    [JsonIgnore]
+    public bool IsOver => Stage == RelayStage.Scores;
+}
 
 public sealed class RelayPad
 {
@@ -146,5 +174,66 @@ public sealed class RelayPage
     public string? Text { get; set; }
 
     /// <summary>The host hid it from the screens: a picture that isn't right for this party.</summary>
+    public bool Hidden { get; set; }
+}
+
+// ---------------------------------------------------------------- Flock Together
+
+public enum FlockStage
+{
+    /// <summary>Everyone answers the question on their phone.</summary>
+    Answering,
+
+    /// <summary>The answers are on the TV in flocks, and the host puts together the ones that mean the same.</summary>
+    Sorting,
+
+    /// <summary>The flocks are counted: who earned a feather, and who has the Odd Duck.</summary>
+    Counted,
+
+    /// <summary>Every question has been played.</summary>
+    Scores,
+}
+
+/// <summary>One round of Flock Together: a few questions, a feather for everyone in the biggest flock each time, and one Odd Duck.</summary>
+public sealed class FlockRound : IParlorRound
+{
+    public FlockStage Stage { get; set; }
+    public List<RoundSeat> Seats { get; set; } = [];
+    public List<string> Questions { get; set; } = [];
+
+    /// <summary>The question being played, from 0.</summary>
+    public int Index { get; set; }
+    public DateTimeOffset? Deadline { get; set; }
+
+    /// <summary>What everyone said to this question. Nobody sees another's until it closes.</summary>
+    public List<FlockAnswer> Answers { get; set; } = [];
+
+    /// <summary>Feathers so far this round, by seat.</summary>
+    public Dictionary<Guid, int> Feathers { get; set; } = [];
+
+    /// <summary>Who has the Odd Duck. They can't win the round while they do.</summary>
+    public Guid? Duck { get; set; }
+
+    /// <summary>Once it's over: the points each seat took from the round to the evening.</summary>
+    public Dictionary<Guid, int> Points { get; set; } = [];
+
+    [JsonIgnore]
+    public bool IsOpen => Stage == FlockStage.Answering;
+
+    [JsonIgnore]
+    public bool IsOver => Stage == FlockStage.Scores;
+}
+
+public sealed class FlockAnswer
+{
+    public Guid SeatId { get; set; }
+
+    /// <summary>As they typed it.</summary>
+    public string Text { get; set; } = "";
+
+    /// <summary>Which flock it's in, once the question has closed. Answers with the same number count as the same.</summary>
+    public int Flock { get; set; }
+
+    /// <summary>The host hid it from the screens.</summary>
     public bool Hidden { get; set; }
 }

@@ -97,6 +97,44 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_round_of_flock_together_from_the_question_to_the_scores()
+    {
+        var (_, cookie, party) = await EveningAsync();
+        await using var tv = await app.ConnectAsync(cookie: cookie);
+        var phones = new List<HubConnection>();
+        try
+        {
+            foreach (var name in new[] { "Ada", "Ben", "Cleo" }) phones.Add(await app.ConnectAsync((await JoinAsync(party.Code, name)).Token));
+            await tv.InvokeAsync("ParlorStart", party.Code, ParlorGames.FlockTogether.Id, Pace.Quick);
+            for (var question = 0; question < FlockTogether.QuestionsPerRound; question++)
+            {
+                foreach (var (i, text) in new[] { "Puppy", "Dogs", "Cat" }.Index()) await phones[i].InvokeAsync("FlockAnswer", 1, question, text);
+                var view = (await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code)).Flock!;
+                Assert.Equal((FlockStage.Sorting, 3, question), (view.Stage, view.Flocks.Count, view.Number));
+
+                // Only the host can say a puppy is a dog: put together, taken apart, put together for good.
+                var (puppy, dogs) = (view.Flocks.Single(f => f.Answers[0] == "Puppy").Id, view.Flocks.Single(f => f.Answers[0] == "Dogs").Id);
+                await tv.InvokeAsync("FlockMerge", party.Code, question, puppy, dogs);
+                await tv.InvokeAsync("FlockSplit", party.Code, question, dogs);
+                view = (await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code)).Flock!;
+                Assert.Equal(3, view.Flocks.Count);
+                await tv.InvokeAsync("FlockMerge", party.Code, question, view.Flocks.Single(f => f.Answers[0] == "Puppy").Id, view.Flocks.Single(f => f.Answers[0] == "Dogs").Id);
+                await tv.InvokeAsync("FlockCount", party.Code, question);
+                var mine = (await phones[0].InvokeAsync<ParlorPlayerScreen>("JoinSeat"));
+                Assert.Equal(("Puppy", false, "Cleo"), (mine.Answer!.Text, mine.Answer.CanAnswer, mine.Stage.Flock!.Seats.Single(s => s.Duck).Name));
+                await tv.InvokeAsync("FlockNext", party.Code, question);
+            }
+            var over = await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code);
+            Assert.Equal((FlockStage.Scores, true), (over.Flock!.Stage, over.BetweenRounds));
+            Assert.Equal([3, 3, 0], over.Players.Select(p => p.Score));
+        }
+        finally
+        {
+            foreach (var phone in phones) await phone.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task People_can_join_after_it_has_begun_and_a_mystery_still_closes_its_doors()
     {
         var (host, cookie, party) = await EveningAsync(ContentRating.Mature);
@@ -136,6 +174,8 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
         {
             ("ParlorStart", [party.Code, Game, Pace.Normal]), ("ParlorEnd", [party.Code]), ("ParlorCallTime", [party.Code]),
             ("ParlorHostTurn", [party.Code, 0, 0]), ("ParlorHide", [party.Code, 0, 0, true]),
+            ("FlockMerge", [party.Code, 0, 1, 2]), ("FlockSplit", [party.Code, 0, 1]), ("FlockCount", [party.Code, 0]), ("FlockNext", [party.Code, 0]),
+            ("FlockHide", [party.Code, 0, 1, true]),
         })
             Assert.Contains("Only the host", (await Assert.ThrowsAsync<HubException>(() => phone.InvokeCoreAsync(method, typeof(object), args))).Message);
         Assert.Contains("isn't part", (await Assert.ThrowsAsync<HubException>(() => tv.InvokeAsync("EscapeStart", party.Code))).Message);

@@ -1569,6 +1569,7 @@ export interface ParlorStageView {
   /** The host can start a round now */
   betweenRounds: boolean
   relay: RelayView | null
+  flock: FlockView | null
   serverNow: string
 }
 
@@ -1624,8 +1625,10 @@ export interface ParlorPlayerScreen {
   version: number
   stage: ParlorStageView
   seatId: string
-  /** What to do with the pad in front of them; null when there's nothing to do */
+  /** Doodle Relay: what to do with the pad in front of them; null when there's nothing to do */
   task: RelayTaskView | null
+  /** Flock Together: their own answer to this question; null when they aren't in the round */
+  answer: FlockAnswerView | null
 }
 
 export interface RelayTaskView {
@@ -1638,4 +1641,55 @@ export interface RelayTaskView {
   drawing: Drawing | null
   /** It's the secret phrase itself, not someone's guess */
   first: boolean
+}
+
+export type FlockStageName = 'answering' | 'sorting' | 'counted' | 'scores'
+
+/** A round of Flock Together on the TV. */
+export interface FlockView {
+  stage: FlockStageName
+  /** Which question it is, from 0: sent back with every tap */
+  number: number
+  count: number
+  question: string
+  deadline: string | null
+  seats: FlockSeatView[]
+  /** The answers, once the question has closed: the biggest flock first. Empty until then */
+  flocks: FlockGroupView[]
+  /** Who didn't answer, once it has closed */
+  silent: string[]
+  /** Who has just been handed the Odd Duck, once the flocks are counted */
+  newDuck: string | null
+}
+
+export interface FlockSeatView {
+  seatId: string
+  name: string
+  /** Has answered. Never what */
+  done: boolean
+  /** So far this round */
+  feathers: number
+  duck: boolean
+  /** Once the round is over: what it gave them */
+  points: number | null
+}
+
+export interface FlockGroupView {
+  id: number
+  /** The different ways they put it, as typed. Empty when the host has hidden them */
+  answers: string[]
+  members: { seatId: string; name: string }[]
+  /** Put together by the host, so it can be taken apart */
+  merged: boolean
+  hidden: boolean
+  /** Once counted: everyone in it earned a feather */
+  feather: boolean
+}
+
+export interface FlockAnswerView {
+  round: number
+  question: number
+  /** What this player said; null before they've answered */
+  text: string | null
+  canAnswer: boolean
 }

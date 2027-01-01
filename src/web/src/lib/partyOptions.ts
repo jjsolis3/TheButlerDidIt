@@ -37,12 +37,16 @@ export const PARLOR_MODES: { id: PartyMode; title: string; body: string }[] = [
   { id: 'remote', title: '💻 On a video call', body: 'Share the game tab on the call; everyone joins on their own device.' },
 ]
 
-/** How long everyone gets each time (#156). The times are the server's (DoodleRelay.TimeFor). */
-export const PACES: { id: Pace; title: string; body: string }[] = [
-  { id: 'normal', title: '🙂 Normal', body: '75 seconds to draw, 40 to guess' },
-  { id: 'quick', title: '⚡ Quick', body: '45 seconds to draw, 25 to guess' },
-  { id: 'relaxed', title: '🛋️ Relaxed', body: '2 minutes to draw, 1 to guess' },
-  { id: 'noClock', title: '🧸 No clock', body: 'Moves on when everyone’s done: good with little ones' },
+/** How long everyone gets each time (#156), in each game. The times are the server's (each game's TimeFor). */
+export const PACES: { id: Pace; title: string; body: Record<string, string> }[] = [
+  { id: 'normal', title: '🙂 Normal', body: { 'doodle-relay': '75 seconds to draw, 40 to guess', 'flock-together': '35 seconds to answer' } },
+  { id: 'quick', title: '⚡ Quick', body: { 'doodle-relay': '45 seconds to draw, 25 to guess', 'flock-together': '20 seconds to answer' } },
+  { id: 'relaxed', title: '🛋️ Relaxed', body: { 'doodle-relay': '2 minutes to draw, 1 to guess', 'flock-together': 'A minute to answer' } },
+  {
+    id: 'noClock',
+    title: '🧸 No clock',
+    body: { 'doodle-relay': 'Moves on when everyone’s done: good with little ones', 'flock-together': 'Moves on when everyone’s done: good with little ones' },
+  },
 ]
 
 export const DIFFICULTIES: { id: EscapeDifficulty; title: string }[] = [

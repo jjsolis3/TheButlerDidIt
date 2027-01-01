@@ -16,6 +16,9 @@ public sealed record StartRound(DateTimeOffset Now, string GameId, Pace Pace) : 
 /// <summary>The host ends the evening. The scores stay on the screens.</summary>
 public sealed record EndEvening(DateTimeOffset Now) : ParlorCommand(Now);
 
+/// <summary>The host calls time early. Phones send what they have, as they do when the clock runs out.</summary>
+public sealed record CallTime(DateTimeOffset Now) : ParlorCommand(Now);
+
 // ---- Doodle Relay
 
 /// <summary>
@@ -23,9 +26,6 @@ public sealed record EndEvening(DateTimeOffset Now) : ParlorCommand(Now);
 /// out, and a page for a step that's over is dropped rather than landing on the next pad.
 /// </summary>
 public sealed record HandInPage(DateTimeOffset Now, Guid SeatId, int Round, int Step, Drawing? Drawing, string? Text) : ParlorCommand(Now);
-
-/// <summary>The host calls time early. Phones send what they have, as they do when the clock runs out.</summary>
-public sealed record CallTime(DateTimeOffset Now) : ParlorCommand(Now);
 
 /// <summary>
 /// Turn to the next page, or the next pad after the last one. From the TV (<paramref name="SeatId"/> is null) or the
@@ -38,3 +38,23 @@ public sealed record PickFavorite(DateTimeOffset Now, Guid SeatId, int Pad, int 
 
 /// <summary>The host hides a page from every screen, or shows it again.</summary>
 public sealed record HidePage(DateTimeOffset Now, int Pad, int Page, bool Hidden) : ParlorCommand(Now);
+
+// ---- Flock Together. Like Doodle Relay's, each says which question it's about, so a late one can't land on the next.
+
+/// <summary>A player answers the question.</summary>
+public sealed record HandInAnswer(DateTimeOffset Now, Guid SeatId, int Round, int Question, string? Text) : ParlorCommand(Now);
+
+/// <summary>The host says two flocks mean the same thing ("puppy" and "dog").</summary>
+public sealed record MergeFlocks(DateTimeOffset Now, int Question, int From, int Into) : ParlorCommand(Now);
+
+/// <summary>The host takes a put-together flock apart again.</summary>
+public sealed record SplitFlock(DateTimeOffset Now, int Question, int Flock) : ParlorCommand(Now);
+
+/// <summary>The host is happy with the flocks: count them.</summary>
+public sealed record CountFlocks(DateTimeOffset Now, int Question) : ParlorCommand(Now);
+
+/// <summary>On to the next question, or to the scores after the last.</summary>
+public sealed record NextQuestion(DateTimeOffset Now, int Question) : ParlorCommand(Now);
+
+/// <summary>The host hides a flock's answer from every screen, or shows it again. It still counts.</summary>
+public sealed record HideFlock(DateTimeOffset Now, int Question, int Flock, bool Hidden) : ParlorCommand(Now);

@@ -30,6 +30,8 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(party.Id, now => new CallTime(now));
     }
 
+    // ------------------------------------------------------------------ Doodle Relay
+
     /// <summary>The host turns the page from the TV.</summary>
     public async Task ParlorHostTurn(string code, int pad, int shown)
     {
@@ -67,5 +69,48 @@ public sealed partial class PartyHub
     {
         var (seatId, partyId) = RequireSeat();
         await parlor.ExecuteAsync(partyId, now => new PickFavorite(now, seatId, pad, page));
+    }
+
+    // ------------------------------------------------------------------ Flock Together
+
+    public async Task FlockAnswer(int round, int question, string? text)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new HandInAnswer(now, seatId, round, question, text));
+    }
+
+    /// <summary>The host says two answers mean the same.</summary>
+    public async Task FlockMerge(string code, int question, int from, int into)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new MergeFlocks(now, question, from, into));
+    }
+
+    /// <summary>The host takes a put-together flock apart.</summary>
+    public async Task FlockSplit(string code, int question, int flock)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new SplitFlock(now, question, flock));
+    }
+
+    /// <summary>The host is happy with the flocks: count them.</summary>
+    public async Task FlockCount(string code, int question)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new CountFlocks(now, question));
+    }
+
+    /// <summary>On to the next question, or the scores.</summary>
+    public async Task FlockNext(string code, int question)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new NextQuestion(now, question));
+    }
+
+    /// <summary>The host hides an answer from every screen, or shows it again.</summary>
+    public async Task FlockHide(string code, int question, int flock, bool hidden)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new HideFlock(now, question, flock, hidden));
     }
 }

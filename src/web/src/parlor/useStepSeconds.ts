@@ -1,11 +1,29 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useCountdown } from '../lib/clock'
 import type { ParlorStageView, TimerView } from '../lib/types'
 
-/** Seconds left in this step, in the server's time, or null without a clock. */
+/** Seconds left for what people are doing now, in the server's time, or null without a clock. */
 export function useStepSeconds(stage: ParlorStageView): number | null {
-  const { serverNow } = stage
-  const deadline = stage.relay?.stage === 'passing' ? stage.relay.deadline : null
+  const { serverNow, relay, flock } = stage
+  const deadline = relay?.stage === 'passing' ? relay.deadline : flock?.stage === 'answering' ? flock.deadline : null
   const timer = useMemo<TimerView | null>(() => (deadline ? { serverNow, endsAt: deadline, paused: false, pausedRemainingSeconds: null } : null), [serverNow, deadline])
   return useCountdown(timer)
+}
+
+/**
+ * Time's up: hand in whatever is there. The server waits a few seconds for it, so if the connection has just dropped, keep
+ * trying until the next thing to do replaces this one.
+ */
+export function useHandInOnTime(timeUp: boolean, send: () => Promise<unknown>) {
+  const latest = useRef(send)
+  useEffect(() => {
+    latest.current = send
+  })
+  useEffect(() => {
+    if (!timeUp) return
+    let retry: ReturnType<typeof setTimeout>
+    const attempt = () => void latest.current().catch(() => (retry = setTimeout(attempt, 700)))
+    attempt()
+    return () => clearTimeout(retry)
+  }, [timeUp])
 }

@@ -1,25 +1,14 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { SHOTS } from './escape-play'
+import { joinAs, newEvening, phone } from './parlor-play'
 
 // An evening of parlor games (#156), with Doodle Relay: everyone joins once, draws for real on their phone, and passes it
 // on. The TV shows who's done and nothing more until the reveal. Time running out hands in a drawing as it is, a
 // latecomer plays from the next round, and a drawing survives a reload.
 
 mkdirSync(SHOTS, { recursive: true })
-const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
 test.use({ actionTimeout: 15_000 })
-
-async function joinAs(browser: Browser, code: string, name: string) {
-  const page = await (await browser.newContext(phone)).newPage()
-  page.on('dialog', (d) => d.accept())
-  await page.goto(`/join/${code}`)
-  await page.getByLabel('Your name').fill(name)
-  await page.getByRole('button', { name: 'Take my seat' }).click()
-  await page.waitForURL(`**/play/${code}`)
-  await expect(page.getByText(`You're in, ${name}.`)).toBeVisible()
-  return page
-}
 
 /** Draws with the pointer: each line is a list of points, as fractions of the page. */
 async function draw(page: Page, lines: [number, number][][]) {
@@ -39,17 +28,7 @@ const face = [circle(0.5, 0.45, 0.3), [[0.4, 0.38]], [[0.6, 0.38]], [[0.36, 0.55
 
 test('parlor games: draw it, pass it on, guess it, and see what became of it', async ({ browser }) => {
   test.setTimeout(150_000)
-  const tv = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage()
-  tv.on('dialog', (d) => d.accept())
-  await tv.goto('/login')
-  await tv.getByRole('button', { name: 'Create an account' }).click()
-  await tv.getByLabel('Your name').fill('Hostess')
-  await tv.getByLabel('Email').fill(`parlor-${Date.now()}@example.com`)
-  await tv.getByLabel('Password').fill('password123')
-  await tv.getByRole('button', { name: 'Create account' }).click()
-  await tv.waitForURL('**/host/new')
-  await tv.getByRole('tab', { name: /Parlor games/ }).click()
-  await expect(tv.getByText('Doodle Relay')).toBeVisible()
+  const tv = await newEvening(browser)
   await tv.setViewportSize(phone.viewport)
   await tv.screenshot({ path: `${SHOTS}/98-parlor-new-phone.png`, fullPage: true })
   await tv.setViewportSize({ width: 1920, height: 1080 })

@@ -10,8 +10,11 @@ import { PACES } from '../lib/partyOptions'
 import type { WatchingAs } from '../lib/seats'
 import { PARLOR_PALETTE, usePalette } from '../lib/theme'
 import type { Pace, ParlorGame, ParlorPlayerScreen, ParlorStageView, PartyInfo, RelayView } from '../lib/types'
+import { FlockResult } from './FlockPages'
+import { FlockTv } from './FlockTv'
 import { ParlorClock } from './ParlorClock'
 import { PageShown, Scoreboard } from './RelayPages'
+import { RemovePlayer, type Act } from './RemovePlayer'
 import { useStepSeconds } from './useStepSeconds'
 
 /** How long a drawing takes to draw itself again when its page is turned. */
@@ -37,8 +40,8 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
   if (fatal) return <Centered>{fatal}</Centered>
   if (!stage) return <Centered>Sharpening the pencils…</Centered>
 
-  /** Host actions, with what went wrong shown at the top. Undefined for everyone else, and so are the buttons. */
-  const act = info.isHost
+  /** Host actions, with what went wrong shown at the top. */
+  const act: Act = info.isHost
     ? (method: string, ...args: unknown[]) => {
         setError(null)
         invoke(method, info.code, ...args).catch((e: Error) => setError(e.message))
@@ -67,9 +70,11 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
         {joining && <Lobby stage={stage} info={info} act={act} />}
         {relay?.stage === 'passing' && <Passing stage={stage} relay={relay} act={act} />}
         {relay?.stage === 'reveal' && <Reveal relay={relay} act={act} />}
-        {relay?.stage === 'scores' && (
+        {stage.flock && stage.flock.stage !== 'scores' && <FlockTv stage={stage} flock={stage.flock} act={act} />}
+        {stage.phase === 'playing' && stage.betweenRounds && (
           <div className="grid gap-8 lg:grid-cols-2">
             <section>
+              {stage.flock && <FlockResult flock={stage.flock} />}
               <h1 className="font-display mb-5 text-5xl">Scores so far</h1>
               <Scoreboard players={stage.players} large />
             </section>
@@ -105,8 +110,6 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
     </div>
   )
 }
-
-type Act = ((method: string, ...args: unknown[]) => void) | undefined
 
 function Centered({ children }: { children: ReactNode }) {
   return <div className="grid min-h-dvh place-items-center p-6 text-center text-muted">{children}</div>
@@ -153,16 +156,6 @@ function Lobby({ stage, info, act }: { stage: ParlorStageView; info: PartyInfo; 
   )
 }
 
-/** The host's way to take someone out: they left, or typed a name that isn't right for this party. */
-function RemovePlayer({ name, seatId, act }: { name: string; seatId: string; act: Act }) {
-  if (!act) return null
-  return (
-    <button className="ml-3 text-base text-muted hover:text-red-300" aria-label={`Remove ${name}`} onClick={() => confirm(`Remove ${name} from the party?`) && act('RemoveSeat', seatId)}>
-      ✕
-    </button>
-  )
-}
-
 /** Pick a game and how long everyone gets. The next round starts from the last one's choices. */
 function StartRound({ stage, act, again = false }: { stage: ParlorStageView; act: NonNullable<Act>; again?: boolean }) {
   const [games, setGames] = useState<ParlorGame[]>([])
@@ -177,7 +170,7 @@ function StartRound({ stage, act, again = false }: { stage: ParlorStageView; act
 
   return (
     <div className="max-w-2xl space-y-5">
-      <div className="grid gap-3" role="radiogroup" aria-label="Game">
+      <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Game">
         {games.map((g) => (
           <label key={g.id} className={`cursor-pointer rounded-xl border p-4 ${g.id === game.id ? 'border-accent bg-accent/10' : 'border-line bg-surface'}`}>
             <input type="radio" name="parlor-game" className="sr-only" checked={g.id === game.id} onChange={() => setPicked(g.id)} />
@@ -193,12 +186,12 @@ function StartRound({ stage, act, again = false }: { stage: ParlorStageView; act
           <label key={p.id} className={`cursor-pointer rounded-xl border p-3 ${pace === p.id ? 'border-accent bg-accent/10' : 'border-line bg-surface'}`}>
             <input type="radio" name="parlor-pace" className="sr-only" checked={pace === p.id} onChange={() => setPace(p.id)} />
             <span className="text-sm font-semibold">{p.title}</span>
-            <span className="mt-1 block text-xs text-muted">{p.body}</span>
+            <span className="mt-1 block text-xs text-muted">{p.body[game.id]}</span>
           </label>
         ))}
       </div>
       <Button className="px-8 py-3 text-lg" disabled={missing > 0} onClick={() => act('ParlorStart', game.id, pace)}>
-        {again ? 'Play another round' : `Start ${game.title}`}
+        {again && game.id === stage.game?.id ? 'Play another round' : `Start ${game.title}`}
       </Button>
       {missing > 0 && (
         <p className="text-sm text-muted">

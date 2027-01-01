@@ -41,29 +41,15 @@ public static class DoodleRelay
     internal static RelayRound Deal(ParlorState s, ParlorDecks decks, SeededRandom rng, DateTimeOffset now)
     {
         // A new passing order each round, so you don't always guess the same person's drawings.
-        var seats = rng.Pick(s.Players, s.Players.Count).Select(p => new RelaySeat(p.SeatId, p.Name)).ToList();
+        var seats = rng.Pick(s.Players, s.Players.Count).Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
         var round = new RelayRound
         {
             Seats = seats,
-            Pads = Phrases(s, decks.DoodleRelay.For(s.Rating), rng, seats.Count).Select(p => new RelayPad { Phrase = p }).ToList(),
+            Pads = ParlorEngine.Prompts(s, decks.DoodleRelay.For(s.Rating), rng, seats.Count).Select(p => new RelayPad { Phrase = p }).ToList(),
             Steps = Math.Min(seats.Count, MaxSteps),
         };
         OpenStep(round, s, now);
         return round;
-    }
-
-    /// <summary>Phrases this evening hasn't had yet. When the deck runs out, it's shuffled and starts again.</summary>
-    private static List<string> Phrases(ParlorState s, IReadOnlyList<string> deck, SeededRandom rng, int count)
-    {
-        var fresh = deck.Except(s.UsedPrompts).ToList();
-        if (fresh.Count < count)
-        {
-            s.UsedPrompts.Clear();
-            fresh = deck.ToList();
-        }
-        var phrases = rng.Pick(fresh, count);
-        s.UsedPrompts.AddRange(phrases);
-        return phrases;
     }
 
     // ------------------------------------------------------------------ whose pad is where
@@ -75,7 +61,7 @@ public static class DoodleRelay
         return seat < 0 ? null : r.Pads[Wrap(seat - (r.Step - 1), r.Seats.Count)];
     }
 
-    private static RelaySeat Holder(RelayRound r, int pad) => r.Seats[Wrap(pad + r.Step - 1, r.Seats.Count)];
+    private static RoundSeat Holder(RelayRound r, int pad) => r.Seats[Wrap(pad + r.Step - 1, r.Seats.Count)];
 
     private static int Wrap(int i, int count) => ((i % count) + count) % count;
 
@@ -119,7 +105,7 @@ public static class DoodleRelay
     /// <summary>Blank pages for anyone who has left.</summary>
     internal static void SkipTheGone(RelayRound r, ParlorState s, DateTimeOffset now) => FillBlanks(r, s, now, seat => s.FindPlayer(seat.SeatId) is null);
 
-    private static void FillBlanks(RelayRound r, ParlorState s, DateTimeOffset now, Func<RelaySeat, bool> who)
+    private static void FillBlanks(RelayRound r, ParlorState s, DateTimeOffset now, Func<RoundSeat, bool> who)
     {
         for (var i = 0; i < r.Pads.Count; i++)
         {
