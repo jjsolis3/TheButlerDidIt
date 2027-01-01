@@ -54,6 +54,22 @@ public class DoodleRelayTests
         return s;
     }
 
+    /// <summary>At the reveal, with these words on the guess pages of the first pad instead of everyone's usual ones.</summary>
+    private static ParlorState Revealed(int players, string phrase, params string[] guesses)
+    {
+        var s = PlayToReveal(Started(players));
+        var pad = s.Relay!.Pads[0];
+        pad.Phrase = phrase;
+        foreach (var (page, text) in pad.Pages.Where(p => p.Kind == PageKind.Guess).Zip(guesses)) page.Text = text;
+        return s;
+    }
+
+    private static Guid At(ParlorState s, int seat) => s.Relay!.Seats[seat].SeatId;
+    private static ParlorState Judge(ParlorState s, int seat, params int[] right) => Do(s, new JudgeGuesses(T0, At(s, seat), s.Round, s.Relay!.OpenPad, right));
+    private static IEnumerable<int> CanJudge(ParlorState s, int seat) => ParlorProjector.Player(s, At(s, seat), T0).ToJudge.Select(g => g.Page);
+    private static IEnumerable<string> Voting(ParlorState s) => ParlorProjector.Stage(s, T0).Relay!.Pad!.Voting.Select(x => x.Name);
+    private static bool?[] Right(ParlorState s) => ParlorProjector.Stage(s, T0).Relay!.Pad!.Pages.Select(p => p.Right).ToArray();
+
     private static ParlorState TurnAll(ParlorState s)
     {
         var pad = s.Relay!.OpenPad;
@@ -266,7 +282,7 @@ public class DoodleRelayTests
     }
 
     [Fact]
-    public void The_pads_owner_picks_a_favorite_page_and_its_author_scores()
+    public void The_pads_owner_picks_a_favorite_page_and_its_author_gets_a_star()
     {
         var s = PlayToReveal(Started(3));
         var (owner, ben) = (s.Relay!.Seats[0].SeatId, s.Relay.Seats[1].SeatId);
@@ -278,9 +294,9 @@ public class DoodleRelayTests
         Assert.Contains("favorite page first", Assert.Throws<GameRuleException>(() => Do(s, new TurnPage(T0, owner, 0, 3))).Message);
 
         s = Do(s, new PickFavorite(T0, owner, 0, 1));
-        Assert.Equal(1, s.FindPlayer(ben)!.Score);
+        Assert.Equal(new DoodleRelay.Stars(0, 0, 1), DoodleRelay.StarsOf(s.Relay!, ben));
         Assert.Same(s, Do(s, new PickFavorite(T0, owner, 0, 2))); // one favorite a pad
-        s = Do(s, new TurnPage(T0, owner, 0, 3));
+        s = Do(Judge(s, 2), new TurnPage(T0, owner, 0, 3));
         Assert.Equal((1, 0), (s.Relay!.OpenPad, s.Relay.Shown));
     }
 
@@ -298,6 +314,150 @@ public class DoodleRelayTests
         Assert.NotNull(ParlorProjector.Stage(s, T0).Relay!.Pad!.Pages[1].Text);
         Assert.Throws<GameRuleException>(() => Do(s, new HidePage(T0, 0, 9, true)));
         Assert.Throws<GameRuleException>(() => Do(Started(3), new HidePage(T0, 0, 0, true))); // nothing's on a screen yet
+    }
+
+    // ------------------------------------------------------------------ who guessed right (#174)
+
+    [Fact]
+    public void With_three_players_the_third_decides_and_both_others_get_a_star()
+    {
+        // Ada drew it, Ben guessed it, Cleo drew Ben's guess. Only Cleo has nothing to win by a yes.
+        var s = Revealed(3, "A puppy in a cap", "A dog wearing a hat");
+        s = Do(Do(s, new TurnPage(T0, null, 0, 0)), new TurnPage(T0, null, 0, 1));
+        Assert.Empty(Voting(s)); // not before the last page
+        Assert.Contains("every page", Assert.Throws<GameRuleException>(() => Judge(s, 2, 1)).Message);
+        s = TurnAll(s);
+        Assert.Equal([s.Relay!.Seats[2].Name], Voting(s));
+        Assert.Equal(new RelayGuessView(1, 0, "A puppy in a cap"), Assert.Single(ParlorProjector.Player(s, At(s, 2), T0).ToJudge));
+        foreach (var seat in new[] { 0, 1 })
+        {
+            Assert.Empty(CanJudge(s, seat));
+            Assert.Contains("your own", Assert.Throws<GameRuleException>(() => Judge(s, seat, 1)).Message);
+        }
+        Assert.Equal([null, null, null], Right(s));
+        Assert.Contains("voted yet", Assert.Throws<GameRuleException>(() => Do(Do(s, new PickFavorite(T0, At(s, 0), 0, 2)), new TurnPage(T0, At(s, 0), 0, 3))).Message);
+
+        s = Judge(s, 2, 1);
+        Assert.Equal([null, true, null], Right(s));
+        Assert.Empty(Voting(s));
+        Assert.Same(s, Judge(s, 2)); // too late to change it
+        Assert.Equal([new(0, 1, 0), new(1, 0, 0), new(0, 0, 0)], Enumerable.Range(0, 3).Select(i => DoodleRelay.StarsOf(s.Relay!, At(s, i))));
+        Assert.All(s.Players, p => Assert.Equal(0, p.Score)); // stars become points at the end of the round
+    }
+
+    [Fact]
+    public void A_guess_is_measured_against_what_was_drawn_and_not_against_an_earlier_mistake()
+    {
+        // The phrase was lost on page 2. Whoever drew "a whale" was guessed right all the same.
+        var s = TurnAll(Revealed(4, "A cloud on holiday", "A whale", "Whales!"));
+        Assert.Equal([null, null, null, true], Right(s)); // the same words need no vote
+        Assert.Equal([(1, "A cloud on holiday")], ParlorProjector.Player(s, At(s, 2), T0).ToJudge.Select(g => (g.Page, g.Words)));
+        Assert.Empty(CanJudge(s, 0)); // drew it
+        s = Judge(Judge(s, 2), 3);
+        Assert.Equal([null, false, null, true], Right(s));
+        Assert.Equal([(0, 0), (0, 0), (0, 1), (1, 0)], Enumerable.Range(0, 4).Select(i => DoodleRelay.StarsOf(s.Relay!, At(s, i))).Select(x => (x.Guessed, x.Drawn)));
+    }
+
+    [Fact]
+    public void Half_the_votes_are_enough_and_each_guess_has_its_own_voters()
+    {
+        // Pages: 0 drew, 1 guessed, 2 drew, 3 guessed, 4 drew. Seat and page are the same number on the first pad.
+        var s = TurnAll(Revealed(5, "A cat in space", "A kitten on the moon", "A tiger on a cheese"));
+        Assert.Equal([[3], [3], [1], [1], [1, 3]], Enumerable.Range(0, 5).Select(i => CanJudge(s, i).ToArray()));
+        Assert.Contains("your own", Assert.Throws<GameRuleException>(() => Judge(s, 3, 1, 3)).Message);
+        s = Judge(Judge(s, 2, 1), 3); // one yes and one no so far
+        s = Judge(Judge(s, 0), 1, 3);
+        Assert.Equal([s.Relay!.Seats[4].Name], Voting(s));
+        Assert.Equal([null, null, null, null, null], Right(s));
+        // Nobody's vote is on anybody's screen, and not even the order they came in.
+        var other = GameJson.Deserialize<ParlorState>(GameJson.Serialize(s));
+        foreach (var votes in other.Relay!.Pads[0].Votes.Values) votes.Clear();
+        Assert.Equal(GameJson.Serialize(ParlorProjector.Stage(s, T0)), GameJson.Serialize(ParlorProjector.Stage(other, T0)));
+        Assert.All(s.Players, p => Assert.Equal(GameJson.Serialize(ParlorProjector.Player(s, p.SeatId, T0)), GameJson.Serialize(ParlorProjector.Player(other, p.SeatId, T0))));
+
+        // The second guess: two of three. The first: only one of three.
+        Assert.Equal([null, false, null, true, null], Right(Judge(s, 4, 3)));
+        // Without the fifth, it's one against one for both, and that's enough.
+        s = Do(s, new RemoveParlorPlayer(T0, At(s, 4)));
+        Assert.Equal([null, true, null, true, null], Right(s));
+    }
+
+    [Fact]
+    public void The_host_can_count_without_the_last_vote_and_a_second_tap_does_not_skip_the_result()
+    {
+        var s = TurnAll(Revealed(5, "A cat in space", "A kitten on the moon", "A tiger on a cheese"));
+        var count = new CountGuesses(T0, s.Round, 0);
+        s = Do(Judge(s, 2, 1), count);
+        Assert.Equal([null, true, null, false, null], Right(s)); // nobody voted on the second one, so it isn't right
+        Assert.Same(s, Do(s, count));
+        Assert.Same(s, Judge(s, 4, 1));
+        Assert.Equal(0, s.Relay!.OpenPad);
+        // And the TV can always go on, votes or no votes: then it counts on the way.
+        s = TurnAll(Revealed(5, "A cat in space", "A kitten on the moon", "Kitten on the moon"));
+        s = Do(s, new TurnPage(T0, null, 0, 5));
+        Assert.Equal((1, true, false, true), (s.Relay!.OpenPad, s.Relay.Pads[0].Counted, s.Relay.Pads[0].Pages[1].Right, s.Relay.Pads[0].Pages[3].Right));
+    }
+
+    [Fact]
+    public void A_hidden_page_is_nothing_to_vote_on()
+    {
+        // The guess itself, the drawing, or the words behind it: without any of them nobody can tell.
+        var s = TurnAll(Revealed(5, "A cat in space", "A kitten on the moon", "A tiger on a cheese"));
+        Assert.Equal([3], CanJudge(Do(s, new HidePage(T0, 0, 0, true)), 4));
+        Assert.Empty(CanJudge(Do(s, new HidePage(T0, 0, 1, true)), 4)); // also what the second drawing was made from
+        Assert.Equal([1], CanJudge(Do(s, new HidePage(T0, 0, 2, true)), 4));
+        // The last one they were waiting for has gone: it's settled. And if it was the only one, it can still come back.
+        var hidden = Do(Judge(Judge(Judge(s, 2), 3), 4), new HidePage(T0, 0, 3, true));
+        Assert.Equal([null, false, null, null, null], Right(hidden));
+        var away = Do(TurnAll(Revealed(3, "A cat", "A rat")), new HidePage(T0, 0, 1, true));
+        Assert.Empty(Voting(away));
+        Assert.Single(Voting(Do(away, new HidePage(T0, 0, 1, false))));
+        // Whoever voted while a guess was hidden hasn't said anything about it, so they're asked again when it comes back.
+        var partly = Judge(Do(s, new HidePage(T0, 0, 3, true)), 4, 1);
+        Assert.Empty(CanJudge(partly, 4));
+        Assert.Equal([1, 3], CanJudge(Do(partly, new HidePage(T0, 0, 3, false)), 4));
+    }
+
+    [Fact]
+    public void A_blank_page_in_between_does_not_change_who_drew_what()
+    {
+        var s = Revealed(4, "A cat in space", "A rat in a race");
+        var pages = s.Relay!.Pads[0].Pages;
+        // Seat 0 drew it, 1 ran out of time, 2 guessed 0's drawing, and 3 ran out of time too.
+        (pages[1].Kind, pages[1].Text, pages[3].Kind, pages[3].Text) = (PageKind.Blank, null, PageKind.Blank, null);
+        (pages[2].Kind, pages[2].Drawing, pages[2].Text) = (PageKind.Guess, null, "Space cat");
+        s = TurnAll(s);
+        Assert.Equal([[], [2], [], [2]], Enumerable.Range(0, 4).Select(i => CanJudge(s, i).ToArray()));
+        s = Judge(Judge(s, 1, 2), 3, 2);
+        Assert.Equal([(0, 1), (0, 0), (1, 0), (0, 0)], Enumerable.Range(0, 4).Select(i => DoodleRelay.StarsOf(s.Relay!, At(s, i))).Select(x => (x.Guessed, x.Drawn)));
+    }
+
+    [Fact]
+    public void The_most_stars_take_three_points_and_everyone_sees_where_they_came_from()
+    {
+        var s = Revealed(3, "A cat in space", "A kitten on the moon");
+        Assert.Empty(ParlorProjector.Stage(s, T0).Relay!.Results);
+        s = Do(Judge(TurnAll(s), 2, 1), new PickFavorite(T0, At(s, 0), 0, 1)); // Ada drew it; Ben guessed it, and it's the favorite
+        while (s.Relay!.Stage == RelayStage.Reveal) s = Do(s, new TurnPage(T0, null, s.Relay.OpenPad, s.Relay.Shown)); // no votes on the others
+        var results = ParlorProjector.Stage(s, T0).Relay!.Results;
+        Assert.Equal([(At(s, 1), 1, 0, 1, 3), (At(s, 0), 0, 1, 0, 2), (At(s, 2), 0, 0, 0, 0)], results.Select(x => (x.SeatId, x.Guessed, x.Drawn, x.Favorites, x.Points)));
+        Assert.All(results, x => Assert.Equal(x.Points, s.FindPlayer(x.SeatId)!.Score));
+    }
+
+    [Fact]
+    public void A_reveal_that_was_going_on_before_there_were_votes_goes_on()
+    {
+        var old = System.Text.Json.Nodes.JsonNode.Parse(GameJson.Serialize(TurnAll(PlayToReveal(Started(3)))))!;
+        old["relay"]!.AsObject().Remove("points");
+        foreach (var pad in old["relay"]!["pads"]!.AsArray())
+        {
+            foreach (var added in new[] { "votes", "counted" }) Assert.True(pad!.AsObject().Remove(added));
+            foreach (var page in pad!["pages"]!.AsArray()) Assert.True(page!.AsObject().Remove("right"));
+        }
+        var s = GameJson.Deserialize<ParlorState>(old.ToJsonString());
+        Assert.Single(Voting(s));
+        while (s.Relay!.Stage == RelayStage.Reveal) s = Do(s, new TurnPage(T0, null, s.Relay.OpenPad, s.Relay.Shown));
+        Assert.True(s.BetweenRounds);
     }
 
     // ------------------------------------------------------------------ the evening
@@ -319,10 +479,10 @@ public class DoodleRelayTests
                 s = Do(s, new PickFavorite(T0, s.Relay!.Seats[s.Relay.OpenPad].SeatId, s.Relay.OpenPad, 2));
                 s = Do(s, new TurnPage(T0, null, s.Relay!.OpenPad, s.Relay.Shown));
             }
-            Assert.Equal(round * 4, s.Players.Sum(p => p.Score));
+            Assert.Equal(round * 4 * 3, s.Players.Sum(p => p.Score)); // a favorite each: they all share first place
         }
         s = Do(s, new EndEvening(T0));
-        Assert.Equal((ParlorPhase.Finished, 20), (s.Phase, ParlorProjector.Stage(s, T0).Players.Sum(p => p.Score)));
+        Assert.Equal((ParlorPhase.Finished, 60), (s.Phase, ParlorProjector.Stage(s, T0).Players.Sum(p => p.Score)));
         Assert.Throws<GameRuleException>(() => Do(s, new StartRound(T0, ParlorGames.DoodleRelay.Id, Pace.Quick)));
     }
 

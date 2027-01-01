@@ -1720,6 +1720,20 @@ export interface RelayView {
   /** In the reveal: the pad on the TV, as far as its pages have been turned */
   pad: RelayPadView | null
   padCount: number
+  /** At the end: everyone's stars and what they're worth, best first. Empty before */
+  results: RelayResultView[]
+}
+
+export interface RelayResultView {
+  seatId: string
+  name: string
+  /** Stars for right guesses */
+  guessed: number
+  /** Stars for drawings somebody guessed right */
+  drawn: number
+  /** Stars for pages that were a pad's favorite */
+  favorites: number
+  points: number
 }
 
 export interface RelayPadView {
@@ -1736,6 +1750,16 @@ export interface RelayPadView {
   favorite: number | null
   /** The pages its owner can choose between, once every page is turned */
   canPick: number[]
+  /** While the others decide which guesses were right: who hasn't voted yet. Never what anyone voted */
+  voting: { seatId: string; name: string }[]
+}
+
+/** A guess on the open pad for this player to vote on. `page` and `drawing` are numbers of the pad's pages. */
+export interface RelayGuessView {
+  page: number
+  drawing: number
+  /** What the drawing was supposed to be */
+  words: string
 }
 
 /** A page that has been turned. A hidden one comes without what's on it. */
@@ -1746,6 +1770,8 @@ export interface RelayPageView {
   drawing: Drawing | null
   text: string | null
   hidden: boolean
+  /** A guess: whether it was right, once that's settled */
+  right: boolean | null
 }
 
 /** One player's phone: the TV's view, and what only they may see. */
@@ -1767,6 +1793,8 @@ export interface ParlorPlayerScreen {
   turn: BlackjackTurnView | null
   /** Poker: this player's own two cards, and what they can do now; null when they aren't in the game */
   cards: PokerCardsView | null
+  /** Doodle Relay: the guesses on the open pad that this player still has to vote on */
+  toJudge: RelayGuessView[]
 }
 
 /** A playing card: its rank, then its suit. "QS" is the queen of spades, and "TH" the ten of hearts. */

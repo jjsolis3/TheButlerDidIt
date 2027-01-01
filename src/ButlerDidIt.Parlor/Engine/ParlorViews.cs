@@ -56,7 +56,14 @@ public sealed record RelayView(
     IReadOnlyList<RelaySeatView> Seats,
     /// <summary>In the reveal: the pad on the TV, as far as its pages have been turned.</summary>
     RelayPadView? Pad,
-    int PadCount);
+    int PadCount,
+    /// <summary>At the end: everyone's stars and what they're worth, best first. Empty before.</summary>
+    IReadOnlyList<RelayResultView> Results);
+
+/// <param name="Guessed">Stars for right guesses.</param>
+/// <param name="Drawn">Stars for drawings somebody guessed right.</param>
+/// <param name="Favorites">Stars for pages that were a pad's favorite.</param>
+public sealed record RelayResultView(Guid SeatId, string Name, int Guessed, int Drawn, int Favorites, int Points);
 
 public sealed record RelaySeatView(Guid SeatId, string Name, bool Done);
 
@@ -65,11 +72,19 @@ public sealed record RelaySeatView(Guid SeatId, string Name, bool Done);
 /// <param name="PageCount">How many it has in all.</param>
 /// <param name="Favorite">Its owner's favorite page, once picked.</param>
 /// <param name="CanPick">The pages its owner can choose between, once every page is turned. Empty once they have.</param>
+/// <param name="Voting">While the others decide which guesses were right (#174): who hasn't voted yet. Never what anyone voted.</param>
 public sealed record RelayPadView(int Number, Guid OwnerSeatId, string OwnerName, string Phrase, IReadOnlyList<RelayPageView> Pages, int PageCount, int? Favorite,
-    IReadOnlyList<int> CanPick);
+    IReadOnlyList<int> CanPick, IReadOnlyList<RoundSeat> Voting);
 
 /// <summary>A page that has been turned. A hidden one comes without what's on it.</summary>
-public sealed record RelayPageView(Guid SeatId, string Name, PageKind Kind, Drawing? Drawing, string? Text, bool Hidden);
+/// <param name="Right">A guess: whether it was right, once that's settled.</param>
+public sealed record RelayPageView(Guid SeatId, string Name, PageKind Kind, Drawing? Drawing, string? Text, bool Hidden, bool? Right);
+
+/// <summary>A guess on the open pad for this player to vote on. The pages themselves are in the TV's view.</summary>
+/// <param name="Page">The guess.</param>
+/// <param name="Drawing">The page with the drawing it's about.</param>
+/// <param name="Words">What the drawing was supposed to be.</param>
+public sealed record RelayGuessView(int Page, int Drawing, string Words);
 
 /// <summary>One player's phone: the TV's view, and what only they may see.</summary>
 /// <param name="Task">Doodle Relay: what to do with the pad in front of them; null when there's nothing to do.</param>
@@ -82,7 +97,9 @@ public sealed record ParlorPlayerScreen(int Version, ParlorStageView Stage, Guid
     /// <summary>Blackjack: what this player can do now; null when they aren't in the game.</summary>
     BlackjackTurnView? Turn,
     /// <summary>Poker: this player's own two cards, and what they can do now; null when they aren't in the game.</summary>
-    PokerCardsView? Cards);
+    PokerCardsView? Cards,
+    /// <summary>Doodle Relay: the guesses on the open pad that this player still has to vote on. Empty when there's nothing to vote on.</summary>
+    IReadOnlyList<RelayGuessView> ToJudge);
 
 /// <summary>The one page a player works from: nothing else about the pad, not even whose it is.</summary>
 /// <param name="Phrase">The words to draw.</param>

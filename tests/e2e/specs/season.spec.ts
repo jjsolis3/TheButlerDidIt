@@ -46,6 +46,7 @@ test('an evening ends with a recap to share, and its scores go on at the next on
     const name = (await reveal.textContent())!.match(/(Ada|Ben|Cleo)'s pad/)![1]
     const owner = phones[['Ada', 'Ben', 'Cleo'].indexOf(name)]
     for (let page = 0; page < 3; page++) await owner.getByRole('button', { name: 'Turn the page' }).click()
+    await reveal.getByRole('button', { name: 'Count the votes now' }).click()
     // The first pad's favorite is a drawing, the others' are what somebody thought it was.
     await owner.getByRole('button', { name: pad === 0 ? /^Pick .* drawing$/ : /^Pick .* guess$/ }).first().click()
     await owner.getByRole('button', { name: pad < 2 ? 'Next pad' : 'See the scores' }).click()
@@ -53,7 +54,7 @@ test('an evening ends with a recap to share, and its scores go on at the next on
   await expect(tv.getByRole('heading', { name: 'Scores so far' })).toBeVisible()
   const scores = (await tv.getByTestId('scores').locator('li').allTextContents()).map((t) => t.match(/(Ada|Ben|Cleo)\s*(\d+) points?/)!)
   const points = new Map(scores.map((m) => [m[1], Number(m[2])]))
-  expect([...points.values()].reduce((a, b) => a + b)).toBe(3)
+  expect([...points.values()].sort()).toEqual([0, 2, 3]) // two favorites were one player's, and the third another's
 
   // The end: the evening's scores beside the season's, on the TV and on a phone.
   await tv.getByRole('button', { name: 'End the evening' }).click()

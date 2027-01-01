@@ -80,10 +80,22 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
                 await owner.InvokeAsync("ParlorTurn", pad, 1);
                 await owner.InvokeAsync("ParlorTurn", pad, 2);
                 await owner.InvokeAsync("ParlorPickFavorite", pad, 1);
+                // The one who neither drew nor guessed decides whether the guess was right. On the last pad, the host doesn't wait.
+                Assert.Contains("voted yet", (await Assert.ThrowsAsync<HubException>(() => owner.InvokeAsync("ParlorTurn", pad, 3))).Message);
+                view = await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code);
+                var judge = Assert.Single(view.Relay!.Pad!.Voting).SeatId;
+                Assert.Equal([1], (await phones[judge].InvokeAsync<ParlorPlayerScreen>("JoinSeat")).ToJudge.Select(g => g.Page));
+                if (pad < 2) await phones[judge].InvokeAsync("ParlorJudge", 1, pad, new[] { 1 });
+                else await tv.InvokeAsync("ParlorCountGuesses", party.Code, 1, pad);
+                view = await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code);
+                Assert.Equal((pad < 2, 0), (view.Relay!.Pad!.Pages[1].Right, view.Relay.Pad.Voting.Count));
                 await owner.InvokeAsync("ParlorTurn", pad, 3);
                 view = await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code);
             }
-            Assert.Equal((RelayStage.Scores, 3, true), (view.Relay!.Stage, view.Players.Sum(p => p.Score), view.BetweenRounds));
+            Assert.Equal((RelayStage.Scores, true), (view.Relay!.Stage, view.BetweenRounds));
+            // Two right guesses, each a star for two people, and three favorites.
+            Assert.Equal((2, 2, 3), (view.Relay.Results.Sum(x => x.Guessed), view.Relay.Results.Sum(x => x.Drawn), view.Relay.Results.Sum(x => x.Favorites)));
+            Assert.Equal(view.Relay.Results.Select(x => (x.SeatId, x.Points)).Order(), view.Players.Select(p => (p.SeatId, p.Score)).Order());
 
             await tv.InvokeAsync("ParlorEnd", party.Code);
             view = await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code);
@@ -435,7 +447,7 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
         foreach (var (method, args) in new (string, object?[])[]
         {
             ("ParlorStart", [party.Code, Game, Pace.Normal]), ("ParlorEnd", [party.Code]), ("ParlorCallTime", [party.Code]),
-            ("ParlorHostTurn", [party.Code, 0, 0]), ("ParlorHide", [party.Code, 0, 0, true]),
+            ("ParlorHostTurn", [party.Code, 0, 0]), ("ParlorHide", [party.Code, 0, 0, true]), ("ParlorCountGuesses", [party.Code, 1, 0]),
             ("FlockMerge", [party.Code, 0, 1, 2]), ("FlockSplit", [party.Code, 0, 1]), ("FlockCount", [party.Code, 0]), ("FlockNext", [party.Code, 0]),
             ("FlockHide", [party.Code, 0, 1, true]),
             ("BlendHide", [party.Code, 1, 0, true]), ("SlipHostBegin", [party.Code, 1, 0]), ("SlipHostSettle", [party.Code, 1, 0, 1, true]),

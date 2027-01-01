@@ -57,9 +57,11 @@ public static class ParlorEngine
             case ParlorTick c: TimeIsUp(s, c.Now); break;
             case CallTime c: s.Current!.Deadline = c.Now; break;
             case HandInPage c: DoodleRelay.HandIn(Relay(s), s, c); break;
-            case TurnPage c: DoodleRelay.Turn(Relay(s), c); break;
-            case PickFavorite c: DoodleRelay.Pick(Relay(s), s, c); break;
-            case HidePage c: DoodleRelay.Hide(Relay(s), c); break;
+            case TurnPage c: DoodleRelay.Turn(Relay(s), s, c); break;
+            case PickFavorite c: DoodleRelay.Pick(Relay(s), c); break;
+            case JudgeGuesses c: DoodleRelay.Judge(Relay(s), s, c); break;
+            case CountGuesses: DoodleRelay.Count(Relay(s)); break;
+            case HidePage c: DoodleRelay.Hide(Relay(s), s, c); break;
             case HandInAnswer c: FlockTogether.HandIn(Flock(s), c); break;
             case MergeFlocks c: FlockTogether.Merge(Flock(s), c); break;
             case SplitFlock c: FlockTogether.Split(Flock(s), c); break;
@@ -110,6 +112,8 @@ public static class ParlorEngine
         CallTime c => s.Current is not { IsOpen: true } r || r.Deadline <= c.Now,
         TurnPage c => s.Relay is not { Stage: RelayStage.Reveal } r || c.Pad != r.OpenPad || c.Shown != r.Shown,
         PickFavorite c => s.Relay is not { Stage: RelayStage.Reveal } r || c.Pad != r.OpenPad || r.Pads[c.Pad].Favorite is not null,
+        JudgeGuesses c => s.Relay is not { Stage: RelayStage.Reveal } r || c.Round != s.Round || c.Pad != r.OpenPad || r.Pads[c.Pad].Counted || r.Pads[c.Pad].Votes.ContainsKey(c.SeatId),
+        CountGuesses c => s.Relay is not { Stage: RelayStage.Reveal } r || c.Round != s.Round || c.Pad != r.OpenPad || !DoodleRelay.IsVoting(r, s),
         HandInAnswer c => s.Flock is not { Stage: FlockStage.Answering } r || c.Round != s.Round || c.Question != r.Index || FlockTogether.HasAnswered(r, c.SeatId),
         MergeFlocks c => s.Flock is not { Stage: FlockStage.Sorting } r || c.Question != r.Index,
         SplitFlock c => s.Flock is not { Stage: FlockStage.Sorting } r || c.Question != r.Index,
@@ -194,7 +198,7 @@ public static class ParlorEngine
         // The others shouldn't wait for someone who's gone.
         switch (s.Current)
         {
-            case RelayRound { IsOpen: true } r: DoodleRelay.SkipTheGone(r, s, c.Now); break;
+            case RelayRound r: DoodleRelay.SomeoneLeft(r, s, c.Now); break;
             case FlockRound r: FlockTogether.SomeoneLeft(r, c.SeatId); break;
             case BlendRound r: BlendIn.SomeoneLeft(r, s, c.SeatId, c.Now); break;
             case SlipRound r: SlipUp.SomeoneLeft(r, s, c.SeatId, c.Now); break;
@@ -232,6 +236,21 @@ public static class ParlorEngine
         else if (game == ParlorGames.Poker) s.Poker = Poker.Deal(s, c.Table, rng, c.Now);
         else throw new GameRuleException($"{game.Title} isn't ready to play yet.");
         EveningHost.Opens(s, c.Now);
+    }
+
+    /// <summary>
+    /// What a round collected, feathers or stars, turned into points for the evening: 3 for the most, then 2, then 1. Equal
+    /// numbers share a place, and the next number takes the place after it. Nothing for someone who has left.
+    /// </summary>
+    internal static void AwardPlaces(ParlorState s, Dictionary<Guid, int> points, IEnumerable<KeyValuePair<Guid, int>> collected)
+    {
+        int[] byPlace = [3, 2, 1];
+        foreach (var (place, worth) in collected.Where(x => s.FindPlayer(x.Key) is not null).GroupBy(x => x.Value).OrderByDescending(g => g.Key).Zip(byPlace))
+            foreach (var (seat, _) in place)
+            {
+                points[seat] = worth;
+                s.FindPlayer(seat)!.Score += worth;
+            }
     }
 
     /// <summary>Which deck to deal from first, chosen between rounds: a round that's going keeps the one it was dealt from.</summary>

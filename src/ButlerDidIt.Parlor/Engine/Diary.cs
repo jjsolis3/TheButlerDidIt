@@ -85,8 +85,7 @@ internal static class Diary
     }
 
     /// <summary>
-    /// Whoever's score went up the most since the round began. Not from the round's own points: Doodle Relay gives its
-    /// points to the evening one favorite at a time.
+    /// Whoever's score went up the most since the round began: the same question for every game, whatever it counts in.
     /// </summary>
     private static List<RoundSeat> Winners(ParlorState s)
     {

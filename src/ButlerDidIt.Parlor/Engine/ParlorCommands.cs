@@ -57,8 +57,14 @@ public sealed record HandInPage(DateTimeOffset Now, Guid SeatId, int Round, int 
 /// </summary>
 public sealed record TurnPage(DateTimeOffset Now, Guid? SeatId, int Pad, int Shown) : ParlorCommand(Now);
 
-/// <summary>Whoever started the pad picks the page they liked best, and its author gets a point.</summary>
+/// <summary>Whoever started the pad picks the page they liked best, and its author gets a star.</summary>
 public sealed record PickFavorite(DateTimeOffset Now, Guid SeatId, int Pad, int Page) : ParlorCommand(Now);
+
+/// <summary>A player says which guesses on the open pad were right, all in one go (#174). <paramref name="Right"/> lists their pages: empty for none.</summary>
+public sealed record JudgeGuesses(DateTimeOffset Now, Guid SeatId, int Round, int Pad, IReadOnlyList<int> Right) : ParlorCommand(Now);
+
+/// <summary>The host doesn't wait for the last votes. Not the same tap as turning to the next pad: doing both at once would skip the result.</summary>
+public sealed record CountGuesses(DateTimeOffset Now, int Round, int Pad) : ParlorCommand(Now);
 
 /// <summary>The host hides a page from every screen, or shows it again.</summary>
 public sealed record HidePage(DateTimeOffset Now, int Pad, int Page, bool Hidden) : ParlorCommand(Now);

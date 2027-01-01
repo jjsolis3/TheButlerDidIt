@@ -98,6 +98,20 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(partyId, now => new TurnPage(now, seatId, pad, shown));
     }
 
+    /// <summary>A player's vote on a pad's guesses: the ones that were right, or none (#174).</summary>
+    public async Task ParlorJudge(int round, int pad, int[] right)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new JudgeGuesses(now, seatId, round, pad, right));
+    }
+
+    /// <summary>The host counts the votes that are in, without waiting for the rest.</summary>
+    public async Task ParlorCountGuesses(string code, int round, int pad)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new CountGuesses(now, round, pad));
+    }
+
     public async Task ParlorPickFavorite(int pad, int page)
     {
         var (seatId, partyId) = RequireSeat();

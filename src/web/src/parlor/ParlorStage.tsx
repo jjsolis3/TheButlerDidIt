@@ -24,7 +24,7 @@ import { FlockTv } from './FlockTv'
 import { Keepsakes } from './Keepsakes'
 import { ParlorClock } from './ParlorClock'
 import { PokerTv } from './PokerTv'
-import { PageShown, Scoreboard } from './RelayPages'
+import { PadStars, PageShown, RelayResult, Scoreboard } from './RelayPages'
 import { RemovePlayer, type Act } from './RemovePlayer'
 import { SeasonChoice } from './SeasonChoice'
 import { SeasonTable } from './SeasonTable'
@@ -109,7 +109,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
         {stage.aiHost && <ButlerLine host={stage.aiHost} inPlay={stage.phase === 'playing' && !stage.betweenRounds} muted={muted} raised={!!watcher} />}
         {joining && <Lobby stage={stage} info={info} act={act} />}
         {relay?.stage === 'passing' && <Passing stage={stage} relay={relay} act={act} />}
-        {relay?.stage === 'reveal' && <Reveal relay={relay} act={act} />}
+        {relay?.stage === 'reveal' && <Reveal round={stage.round} relay={relay} act={act} />}
         {stage.flock && stage.flock.stage !== 'scores' && <FlockTv stage={stage} flock={stage.flock} act={act} />}
         {stage.blend && stage.blend.stage !== 'scores' && <BlendTv stage={stage} blend={stage.blend} act={act} />}
         {stage.slip && stage.slip.stage !== 'scores' && <SlipTv stage={stage} slip={stage.slip} act={act} />}
@@ -119,6 +119,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
         {stage.phase === 'playing' && stage.betweenRounds && (
           <div className="grid gap-8 lg:grid-cols-2">
             <section>
+              {relay && <RelayResult results={relay.results} />}
               {stage.flock && <FlockResult flock={stage.flock} />}
               {stage.blend && <BlendResult blend={stage.blend} />}
               {stage.slip && <SlipResult slip={stage.slip} />}
@@ -332,6 +333,7 @@ function Passing({ stage, relay, act }: { stage: ParlorStageView; relay: RelayVi
       </p>
       <h1 className="font-display mt-2 text-5xl">{relay.step === 1 ? 'Draw your secret phrase!' : relay.step % 2 === 0 ? 'What on earth is that?' : 'Draw what it says!'}</h1>
       <p className="mt-3 text-lg text-muted">Eyes on your own phone. No peeking!</p>
+      <p className="mt-1 text-lg text-muted">⭐ for every right guess, for whoever guessed it and whoever drew it. ⭐ for each pad's favorite page.</p>
       <div className="mt-8 min-h-20">
         <ParlorClock seconds={seconds} large />
       </div>
@@ -356,11 +358,12 @@ function Passing({ stage, relay, act }: { stage: ParlorStageView; relay: RelayVi
 }
 
 /** The reveal: one pad at a time, the newest page large and the ones before it in a strip, so the whole story stays in sight. */
-function Reveal({ relay, act }: { relay: RelayView; act: Act }) {
+function Reveal({ round, relay, act }: { round: number; relay: RelayView; act: Act }) {
   const pad = relay.pad!
   const shown = pad.pages.length
   const last = pad.pages.at(-1)
   const more = shown < pad.pageCount
+  const voting = pad.voting.length > 0
   const turn = () => act?.('ParlorHostTurn', pad.number, shown)
   return (
     <section data-testid="reveal">
@@ -371,8 +374,9 @@ function Reveal({ relay, act }: { relay: RelayView; act: Act }) {
           </p>
           <h1 className="font-display text-4xl sm:text-5xl">It started as “{pad.phrase}”</h1>
         </div>
+        {/* Out of sight while they vote, but it keeps its place so nothing jumps. Counting has its own button, somewhere else, so a double tap can't skip the result. */}
         {act && (
-          <Button className="px-6 py-3 text-lg" onClick={turn}>
+          <Button className={`px-6 py-3 text-lg ${voting ? 'invisible' : ''}`} onClick={turn}>
             {more ? 'Turn the page' : pad.number + 1 < relay.padCount ? 'Next pad' : 'See the scores'}
           </Button>
         )}
@@ -394,23 +398,33 @@ function Reveal({ relay, act }: { relay: RelayView; act: Act }) {
             <p className="text-2xl text-muted">What became of it? {pad.ownerName}, turn the page…</p>
           )}
         </div>
-        <ol className="grid content-start gap-4 sm:grid-cols-2" aria-label="The story so far">
-          {pad.pages.slice(0, -1).map((p, i) => (
-            <li key={i}>
-              <PageShown page={p} size="small" favorite={pad.favorite === i} />
-            </li>
-          ))}
-        </ol>
+        <div className="space-y-6">
+          {!more && (
+            <div className="space-y-3 rounded-xl border border-accent/50 bg-accent/10 p-5 text-lg" role="status">
+              {voting && (
+                <>
+                  <p className="font-display text-3xl">Who guessed right?</p>
+                  <p>Vote on your phones. Still to go: {pad.voting.map((v) => v.name).join(', ')}.</p>
+                  {act && (
+                    <Button variant="ghost" onClick={() => act('ParlorCountGuesses', round, pad.number)}>
+                      Count the votes now
+                    </Button>
+                  )}
+                </>
+              )}
+              <PadStars pad={pad} />
+              {pad.favorite === null && pad.canPick.length > 0 && <p className="text-muted">{pad.ownerName} is picking a favorite page…</p>}
+            </div>
+          )}
+          <ol className="grid content-start gap-4 sm:grid-cols-2" aria-label="The story so far">
+            {pad.pages.slice(0, -1).map((p, i) => (
+              <li key={i}>
+                <PageShown page={p} size="small" favorite={pad.favorite === i} />
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
-      {!more && (
-        <p className="mt-4 text-center text-xl" role="status">
-          {pad.favorite !== null
-            ? `⭐ ${pad.ownerName}'s favorite: a point for ${pad.pages[pad.favorite].name}!`
-            : pad.canPick.length > 0
-              ? `${pad.ownerName} is picking a favorite page…`
-              : ''}
-        </p>
-      )}
     </section>
   )
 }

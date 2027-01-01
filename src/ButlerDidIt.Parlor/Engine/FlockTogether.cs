@@ -12,13 +12,12 @@ namespace ButlerDidIt.Parlor.Engine;
 /// - Whoever is the only one alone with their answer gets the Odd Duck, from whoever had it. Two or more alone, or
 ///   everyone alone, and it stays where it is.
 /// - After the last question the most feathers take 3 points to the evening, then 2, then 1. The Odd Duck's holder takes
-///   none. Places rather than feathers, so a round is worth about the same as one of Doodle Relay.
+///   none. Places rather than feathers, so a round of any game is worth about the same.
 /// </summary>
 public static class FlockTogether
 {
     public const int QuestionsPerRound = 6;
     public const int MaxAnswer = 40;
-    private static readonly int[] PointsByPlace = [3, 2, 1];
 
     /// <summary>How long a question lasts, or null without a clock.</summary>
     public static TimeSpan? TimeFor(Pace pace) => pace switch
@@ -153,14 +152,6 @@ public static class FlockTogether
         }
         r.Stage = FlockStage.Scores;
         r.Answers.Clear();
-        // Equal feathers share a place, and the next number of feathers takes the place after it.
-        var places = r.Feathers.Where(f => f.Key != r.Duck && s.FindPlayer(f.Key) is not null)
-            .GroupBy(f => f.Value).OrderByDescending(g => g.Key).Zip(PointsByPlace);
-        foreach (var (seats, points) in places)
-            foreach (var (seat, _) in seats)
-            {
-                r.Points[seat] = points;
-                s.FindPlayer(seat)!.Score += points;
-            }
+        ParlorEngine.AwardPlaces(s, r.Points, r.Feathers.Where(f => f.Key != r.Duck));
     }
 }

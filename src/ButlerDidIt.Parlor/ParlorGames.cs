@@ -18,7 +18,7 @@ public static class ParlorGames
     public const int MaxPlayers = 12;
 
     public static readonly ParlorGame DoodleRelay = new("doodle-relay", "Doodle Relay", "✏️",
-        "Draw a secret phrase, then pass it on. The next player guesses what it is, the next draws the guess, and by the end it's something else entirely.",
+        "Draw a secret phrase, then pass it on. The next player guesses what it is, the next draws the guess, and by the end it's something else entirely. Every right guess is a star, for the artist too.",
         MinPlayers: 3, MaxPlayers: MaxPlayers);
 
     public static readonly ParlorGame FlockTogether = new("flock-together", "Flock Together", "🐦",

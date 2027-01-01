@@ -4,7 +4,7 @@ import { SHOTS } from './escape-play'
 import { draw, face, joinAs, newEvening, phone } from './parlor-play'
 
 // An evening of parlor games (#156), with Doodle Relay: everyone joins once, draws for real on their phone, and passes it
-// on. The TV shows who's done and nothing more until the reveal. Time running out hands in a drawing as it is, a
+// on. The TV shows who's done and nothing more until the reveal, where they vote on who guessed right (#174). Time running out hands in a drawing as it is, a
 // latecomer plays from the next round, and a drawing survives a reload.
 
 mkdirSync(SHOTS, { recursive: true })
@@ -103,12 +103,34 @@ test('parlor games: draw it, pass it on, guess it, and see what became of it', a
     }
     await owner.getByRole('button', { name: 'Turn the page' }).click()
     await expect(tv.getByTestId('page-on-tv').getByTestId('sketch')).toBeVisible() // handed in by the clock, not by a tap
-    if (pad === 0) await owner.screenshot({ path: `${SHOTS}/98-parlor-pick-phone.png`, fullPage: true })
+    // Who guessed right? One drew it and one guessed it, so the third decides, and nobody can go on before that.
+    await expect(reveal.getByRole('status')).toContainText('Vote on your phones')
+    const voter = phones[['Ada', 'Ben', 'Cleo'].indexOf((await reveal.getByRole('status').textContent())!.match(/Still to go: (Ada|Ben|Cleo)\./)![1])]
+    await expect(voter.getByTestId('relay-vote')).toContainText('A happy potato')
+    await expect(voter.getByTestId('relay-vote')).toContainText(phrases[phones.indexOf(owner)])
+    await expect(owner.getByTestId('relay-vote')).toHaveCount(0)
+    await expect(reveal.getByRole('button', { name: 'Next pad' })).toHaveCount(0)
+    if (pad === 0) {
+      await voter.screenshot({ path: `${SHOTS}/98-parlor-vote-phone.png`, fullPage: true })
+      await tv.screenshot({ path: `${SHOTS}/98-parlor-vote-tv.png` })
+      await owner.screenshot({ path: `${SHOTS}/98-parlor-pick-phone.png`, fullPage: true })
+    }
+    // Yes, then a host who doesn't wait, then no.
+    if (pad === 1) await reveal.getByRole('button', { name: 'Count the votes now' }).click()
+    else await voter.getByRole('button', { name: pad === 0 ? 'Got it' : 'Not quite' }).click()
+    await expect(reveal.getByTestId('pad-stars')).toContainText(pad === 0 ? /got .* ⭐ for both/ : "didn't get")
     await owner.getByRole('button', { name: /^Pick .* guess$/ }).click()
     await expect(reveal.getByRole('status')).toContainText(`${name}'s favorite`)
+    if (pad === 0) await tv.screenshot({ path: `${SHOTS}/98-parlor-stars-tv.png` })
     await owner.getByRole('button', { name: pad < 2 ? 'Next pad' : 'See the scores' }).click()
   }
-  await expect(tv.getByTestId('scores').getByText('1 point')).toHaveCount(3)
+  // A favorite each, and one right guess: its two stars put the guesser and the artist on top together.
+  await expect(tv.getByTestId('relay-result').getByRole('row')).toHaveCount(4)
+  await expect(tv.getByTestId('relay-result').getByText('+3')).toHaveCount(2)
+  await expect(ada.getByTestId('relay-result')).toContainText('(you)')
+  await ada.screenshot({ path: `${SHOTS}/98-parlor-scores-phone.png`, fullPage: true })
+  await expect(tv.getByTestId('scores').getByText('3 points')).toHaveCount(2)
+  await expect(tv.getByTestId('scores').getByText('2 points')).toHaveCount(1)
   await tv.screenshot({ path: `${SHOTS}/98-parlor-scores-tv.png` })
 
   // Another round, with Dev in it. A reload in the middle of drawing keeps the drawing.

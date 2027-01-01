@@ -215,6 +215,9 @@ public sealed class RelayRound : IParlorRound
     public int OpenPad { get; set; }
     public int Shown { get; set; }
 
+    /// <summary>What everyone's stars were worth to the evening, once it's over.</summary>
+    public Dictionary<Guid, int> Points { get; set; } = [];
+
     [JsonIgnore]
     public bool IsOpen => Stage == RelayStage.Passing;
 
@@ -231,6 +234,12 @@ public sealed class RelayPad
 
     /// <summary>The page its first player liked best, once they've picked.</summary>
     public int? Favorite { get; set; }
+
+    /// <summary>Who has voted on the guesses (#174), and which ones they let count. Nobody's vote is shown to anyone else.</summary>
+    public Dictionary<Guid, List<int>> Votes { get; set; } = [];
+
+    /// <summary>The votes are in, and each guess says whether it was right.</summary>
+    public bool Counted { get; set; }
 }
 
 public enum PageKind
@@ -248,6 +257,9 @@ public sealed class RelayPage
     public PageKind Kind { get; set; }
     public Drawing? Drawing { get; set; }
     public string? Text { get; set; }
+
+    /// <summary>A guess: whether it was right, once the votes are counted.</summary>
+    public bool? Right { get; set; }
 
     /// <summary>The host hid it from the screens: a picture that isn't right for this party.</summary>
     public bool Hidden { get; set; }
