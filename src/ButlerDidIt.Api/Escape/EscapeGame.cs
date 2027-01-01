@@ -36,7 +36,8 @@ public sealed class EscapeCatalog(IOptions<ContentOptions> options, IWebHostEnvi
         var rooms = EscapeLibrary.Load(root);
         if (config.GetValue<bool>("Escape:ExposeAnswersForTests") && config["Escape:TestRoomsRoot"] is { Length: > 0 } testRoot)
             rooms.AddRange(EscapeLibrary.Load(testRoot));
-        var problems = rooms.SelectMany(r => EscapeRoomValidator.Validate(r).Select(e => $"{r.Id}: {e}")).ToList();
+        // Proving that a room can be escaped takes seconds, and no room needs another: all at once, the app starts far sooner.
+        var problems = rooms.AsParallel().AsOrdered().SelectMany(r => EscapeRoomValidator.Validate(r).Select(e => $"{r.Id}: {e}")).ToList();
         if (problems.Count > 0) throw new InvalidOperationException("Invalid escape rooms:\n" + string.Join("\n", problems));
         return rooms;
     });
