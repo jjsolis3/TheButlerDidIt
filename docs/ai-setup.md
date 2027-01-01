@@ -5,6 +5,7 @@ AI is optional. Without it the game plays exactly like Phase 1. With it you get:
 | Feature | Uses the role | Where players see it |
 |---|---|---|
 | **Generate a mystery**: a brand-new mystery for any theme, player count, content level and twist | Storyteller | *Host a new party → ✨ Write a brand-new mystery with AI* |
+| **Parlor decks**: cards about the host's own evening for every parlor game | Storyteller | *Host a new party → Parlor games → ✨ Write a deck about your group with AI* |
 | **Solvability check**: every generated mystery must be solvable from its clues | Inspector | Automatic |
 | **Question the NPCs**: guests question characters nobody is playing | Actor | Phone: **Question** tab. Stage: *The interrogation room* (answers read aloud) |
 | **Hints**: one private nudge per player per act | Inspector | Phone: **Clues** tab → *Ask the Inspector* |
@@ -96,6 +97,7 @@ Environment settings are applied at every start-up and overwrite the same-named 
 - Costs are estimates from the price list. A model with no price shows as $0 and is flagged on the admin page.
 - Voices and pictures are cached by their exact text and model, so a mystery's media is paid for once, however many parties play it. A mystery like Blackwood Manor needs about 65 voice clips and pictures in total, including one picture per clue card.
 - Rough guide with Claude: generating a mystery costs well under a couple of dollars; each NPC answer or hint costs a fraction of a cent to a few cents, depending on the model.
+- A **parlor deck** is one call, or up to three if cards are missing, of at most 8,000 tokens each: a fraction of a mystery's cost.
 - **Remixes** ("let the AI write one" on the new-party page) run only when no unplayed version of the story has a guest as the killer. One costs less than a new mystery, because the Storyteller writes a patch (the new solution, the changed character sheets and clues), not a whole story. It takes about a minute while the lobby waits. The host can press **Start without it** at any time, and if it fails, the evening starts with a hand-written version instead.
 
 ## 4. Privacy and safety
@@ -106,6 +108,7 @@ Environment settings are applied at every start-up and overwrite the same-named 
 - **Remixes** send the whole story, including its solution, to the Storyteller, just like generating a mystery. The result must keep everything guests have already seen (bios, costumes, setting, prologue) and pass the validator and the blind solve before it's used.
 - **Content level and tone:** every prompt includes the mystery's rating (Family or Mature), which sets the limits, and the tone the host picked when creating the party, which flavours the AI within them: *Mature* or *Normal* (PG-13, for mixed company) for Adults mysteries, *Normal* or *Funny* (silly, for kids) for Family ones. The tone only changes what the AI says; the written script is the same.
 - **Costume selfies** never go to an AI provider. They are shrunk, stripped of metadata (including GPS location) and stored on your server.
+- **Parlor decks** send what the host typed about the evening, and nothing from the account or from earlier parties. The form says that the provider reads it. What comes back is checked line by line, and a Family deck loses anything on the not-for-children list.
 - **What's sent:** player names and questions go to the AI provider you configured. If that matters to your guests, choose a provider whose data policy you're comfortable with, or run everything locally: Ollama for text, Piper for voices and Stable Diffusion for pictures.
 
 To check each provider against its real API before a party, see [Verifying the real AI providers](verifying-providers.md).

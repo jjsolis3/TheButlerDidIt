@@ -595,6 +595,8 @@ export interface AccountLibrary {
   escapeRooms: number
   /** Games of theirs that escaped */
   escapes: number
+  /** Their own decks for the parlor games */
+  parlorDecks: number
 }
 
 export interface EmailChangeResult {
@@ -1544,6 +1546,45 @@ export type RelayStage = 'passing' | 'reveal' | 'scores'
 export type RelayTaskKind = 'draw' | 'guess'
 export type PageKind = 'drawing' | 'guess' | 'blank'
 
+// A host's own decks (#164): ButlerDidIt.Parlor/Decks/PersonalDeck.cs and ButlerDidIt.Api/Parlor/ParlorDeckShelf.cs
+
+/** A Blend In board: what it's about, and 16 words. */
+export interface WordGrid {
+  topic: string
+  words: string[]
+}
+
+/** One host's own deck, for every game at once. A game it has nothing (new) for plays with our cards. */
+export interface PersonalDeck {
+  title: string
+  rating: ContentRating
+  doodleRelay: string[]
+  flockTogether: string[]
+  blendIn: WordGrid[]
+  slipUp: string[]
+}
+
+export interface ParlorDeckSummary {
+  id: string
+  title: string
+  rating: ContentRating
+  /** How many cards each game gets, by the game's id */
+  cards: Record<string, number>
+  updatedAt: string
+}
+
+export interface ParlorShelf {
+  decks: ParlorDeckSummary[]
+  /** How many of our own cards this host's parties have had, of how many there are */
+  seen: number
+  inAll: number
+}
+
+export interface ParlorDeckDetail {
+  id: string
+  deck: PersonalDeck
+}
+
 /** One line, from finger down to finger up, on a 1000 × 1000 page. */
 export interface Stroke {
   color: number
@@ -1561,6 +1602,8 @@ export interface ParlorStageView {
   version: number
   phase: ParlorPhase
   rating: ContentRating
+  /** The name of the host's own deck they're playing with (#164), or null for ours. Never what's in it */
+  deck: string | null
   players: ParlorPlayerView[]
   round: number
   /** The game being played, or the last one; null before the first round */

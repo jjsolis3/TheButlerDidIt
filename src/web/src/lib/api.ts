@@ -54,7 +54,10 @@ import type {
   ThemeCard,
   Tone,
   UsageReport,
+  ParlorDeckDetail,
   ParlorGame,
+  ParlorShelf,
+  PersonalDeck,
 } from './types'
 import type { EditableRoom, EscapeRoomDoc, SavedRoom } from './escapeDoc'
 import type { ScenarioDoc } from './scenarioDoc'
@@ -195,7 +198,16 @@ export const api = {
     printHandouts = false,
   ) => request<PartyInfo>('POST', '/api/parties/escape', { roomId, mode, puzzles, puzzleSet, useAi, minutes, difficulty, answering, printHandouts }),
   parlorGames: () => request<ParlorGame[]>('GET', '/api/parlor-games'),
-  createParlorParty: (rating: ContentRating, mode: PartyMode) => request<PartyInfo>('POST', '/api/parties/parlor', { rating, mode }),
+  createParlorParty: (rating: ContentRating, mode: PartyMode, deckId: string | null = null) =>
+    request<PartyInfo>('POST', '/api/parties/parlor', { rating, mode, deckId }),
+  /** The host's own decks (#164), and how many of ours their parties have had. */
+  parlorDecks: () => request<ParlorShelf>('GET', '/api/parlor-decks'),
+  parlorDeck: (id: string) => request<ParlorDeckDetail>('GET', `/api/parlor-decks/${encodeURIComponent(id)}`),
+  writeParlorDeck: (about: string, rating: ContentRating) => request<GenerationJob>('POST', '/api/parlor-decks/write', { about, rating }),
+  createParlorDeck: (deck: PersonalDeck) => request<ParlorDeckDetail>('POST', '/api/parlor-decks', deck),
+  saveParlorDeck: (id: string, deck: PersonalDeck) => request<ParlorDeckDetail>('PUT', `/api/parlor-decks/${encodeURIComponent(id)}`, deck),
+  deleteParlorDeck: (id: string) => request<void>('DELETE', `/api/parlor-decks/${encodeURIComponent(id)}`),
+  dealAllAgain: () => request<void>('DELETE', '/api/parlor-decks/seen'),
   /** The host's escape kit (#153): how many envelopes, and whether the party plays with them. */
   escapeKit: (code: string) => request<EscapeKitInfo>('GET', `/api/parties/${encodeURIComponent(code)}/escape-kit`),
   escapeKitUrl: (code: string) => `/api/parties/${encodeURIComponent(code)}/escape-kit.pdf`,

@@ -10,10 +10,10 @@ Set only the ones you want to check, as environment variables. In a Claude Code 
 
 | Variable | Checks |
 |---|---|
-| `LIVE_ANTHROPIC_KEY` | Claude: chat, JSON, streaming, every effort level, the refusal-fallback path |
-| `LIVE_OPENAI_KEY` | OpenAI: chat, JSON, streaming, voices (`tts-1`), portrait and landscape pictures |
-| `LIVE_GEMINI_KEY` | Gemini: chat, JSON, streaming, voices, pictures |
-| `LIVE_OLLAMA_URL` | A local Ollama server, e.g. `http://localhost:11434`: chat, JSON, streaming |
+| `LIVE_ANTHROPIC_KEY` | Claude: chat, JSON, streaming, a parlor deck, every effort level, the refusal-fallback path |
+| `LIVE_OPENAI_KEY` | OpenAI: chat, JSON, streaming, a parlor deck, voices (`tts-1`), portrait and landscape pictures |
+| `LIVE_GEMINI_KEY` | Gemini: chat, JSON, streaming, a parlor deck, voices, pictures |
+| `LIVE_OLLAMA_URL` | A local Ollama server, e.g. `http://localhost:11434`: chat, JSON, streaming, a parlor deck (small models may leave it short, which fails the check) |
 | `LIVE_ELEVENLABS_KEY` | ElevenLabs: a voice clip, cast from your account's voices |
 | `LIVE_PIPER_URL` | A local Piper server, e.g. `http://localhost:5000`: a voice clip |
 | `LIVE_SD_URL` | A local Stable Diffusion WebUI started with `--api`, e.g. `http://localhost:7860`: portrait and landscape pictures |
@@ -34,7 +34,7 @@ Each check prints one table row: provider, check, model, what came back, tokens 
 
 ## What it costs
 
-- **Without `LIVE_FULL`:** a few cents per provider. Short chat replies, one voice clip, and two pictures for OpenAI and Gemini (pictures are the biggest part, roughly $0.04–$0.20 each). ElevenLabs uses about 50 characters of your plan's credit; Piper and Stable Diffusion are free.
+- **Without `LIVE_FULL`:** a few cents per provider. Short chat replies, one parlor deck, one voice clip, and two pictures for OpenAI and Gemini (pictures are the biggest part, roughly $0.04–$0.20 each). ElevenLabs uses about 50 characters of your plan's credit; Piper and Stable Diffusion are free.
 - **With `LIVE_FULL`:** roughly $0.50–$2 more per provider, depending on the model. A mystery is several long calls, and an escape room is one or two long calls plus a tester.
 
 - **With `LIVE_VIDEO`:** one 8-second clip per provider, priced per second of video, so a dollar or more each, depending on the model. Each takes a few minutes.

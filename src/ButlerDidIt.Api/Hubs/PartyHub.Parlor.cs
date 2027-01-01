@@ -1,4 +1,7 @@
+using ButlerDidIt.Api.Parlor;
+using ButlerDidIt.Parlor.Decks;
 using ButlerDidIt.Parlor.Engine;
+using Microsoft.AspNetCore.SignalR;
 
 namespace ButlerDidIt.Api.Hubs;
 
@@ -14,6 +17,15 @@ public sealed partial class PartyHub
     {
         var party = await RequireHostParty(code);
         await parlor.ExecuteAsync(party.Id, now => new StartRound(now, gameId, pace));
+    }
+
+    /// <summary>Between rounds, the host deals from another of their own decks (#164), or from ours alone (null).</summary>
+    public async Task ParlorUseDeck(string code, Guid? deckId)
+    {
+        var party = await RequireHostParty(code);
+        PersonalDeck? deck = null;
+        if (deckId is { } id) deck = await ParlorDecksOfHosts.FindAsync(db, party.HostUserId, id, Context.ConnectionAborted) ?? throw new HubException("Pick one of your own decks.");
+        await parlor.ExecuteAsync(party.Id, now => new UseDeck(now, deck));
     }
 
     /// <summary>The host ends the evening. The scores stay on the screens.</summary>

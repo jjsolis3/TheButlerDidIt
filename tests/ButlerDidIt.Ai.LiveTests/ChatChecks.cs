@@ -80,6 +80,19 @@ public static class ChatChecks
         Assert.Empty(EscapeRoomGenerator.ShapeErrors(result.Room));
     }
 
+    /// <summary>A personal deck for the parlor games (#164): one short call, so it runs without LIVE_FULL.</summary>
+    public static async Task WritesAParlorDeck(ITestOutputHelper output, string name, AiProviderSettings provider, string model)
+    {
+        var ai = new LiveAi(provider, model);
+        var watch = Stopwatch.StartNew();
+        var (deck, warnings) = await new ParlorDeckWriter(ai.Gateway()).WriteAsync(
+            new ParlorDeckRequest("Our family trip to the beach. Dad lost the car keys twice.", ContentRating.Family), LiveAi.Context, null, CancellationToken.None);
+        Report.Add(output, name, "writes a parlor deck", model,
+            $"\"{deck.Title}\": {deck.DoodleRelay.Count} to draw, {deck.FlockTogether.Count} questions, {deck.BlendIn.Count} boards, {deck.SlipUp.Count} to describe, {ai.Usage.Count} calls", ai, watch.ElapsedMilliseconds);
+        Assert.Empty(deck.Problems());
+        Assert.Empty(warnings);
+    }
+
     public static async Task WritesAMystery(ITestOutputHelper output, string name, AiProviderSettings provider, string model)
     {
         var ai = new LiveAi(provider, model);
@@ -110,6 +123,7 @@ public class AnthropicLiveTests(ITestOutputHelper output)
     [LiveFact(Live.AnthropicKey)] public Task Plays_a_character() => ChatChecks.PlaysACharacter(output, Name, P, Live.AnthropicModel);
     [LiveFact(Live.AnthropicKey)] public Task Returns_json() => ChatChecks.ReturnsJson(output, Name, P, Live.AnthropicModel);
     [LiveFact(Live.AnthropicKey)] public Task Streams_a_long_answer() => ChatChecks.StreamsALongAnswer(output, Name, P, Live.AnthropicModel);
+    [LiveFact(Live.AnthropicKey)] public Task Writes_a_parlor_deck() => ChatChecks.WritesAParlorDeck(output, Name, P, Live.AnthropicModel);
     [LiveFact(Live.AnthropicKey, Live.Full)] public Task Writes_an_escape_room() => ChatChecks.WritesAnEscapeRoom(output, Name, P, Live.AnthropicModel);
     [LiveFact(Live.AnthropicKey, Live.Full)] public Task Writes_a_mystery() => ChatChecks.WritesAMystery(output, Name, P, Live.AnthropicModel);
 
@@ -151,6 +165,7 @@ public class OpenAiLiveTests(ITestOutputHelper output)
     [LiveFact(Live.OpenAiKey)] public Task Plays_a_character() => ChatChecks.PlaysACharacter(output, Name, P, Live.OpenAiModel);
     [LiveFact(Live.OpenAiKey)] public Task Returns_json() => ChatChecks.ReturnsJson(output, Name, P, Live.OpenAiModel);
     [LiveFact(Live.OpenAiKey)] public Task Streams_a_long_answer() => ChatChecks.StreamsALongAnswer(output, Name, P, Live.OpenAiModel);
+    [LiveFact(Live.OpenAiKey)] public Task Writes_a_parlor_deck() => ChatChecks.WritesAParlorDeck(output, Name, P, Live.OpenAiModel);
     [LiveFact(Live.OpenAiKey, Live.Full)] public Task Writes_an_escape_room() => ChatChecks.WritesAnEscapeRoom(output, Name, P, Live.OpenAiModel);
     [LiveFact(Live.OpenAiKey, Live.Full)] public Task Writes_a_mystery() => ChatChecks.WritesAMystery(output, Name, P, Live.OpenAiModel);
 }
@@ -164,6 +179,7 @@ public class GeminiLiveTests(ITestOutputHelper output)
     [LiveFact(Live.GeminiKey)] public Task Plays_a_character() => ChatChecks.PlaysACharacter(output, Name, P, Live.GeminiModel);
     [LiveFact(Live.GeminiKey)] public Task Returns_json() => ChatChecks.ReturnsJson(output, Name, P, Live.GeminiModel);
     [LiveFact(Live.GeminiKey)] public Task Streams_a_long_answer() => ChatChecks.StreamsALongAnswer(output, Name, P, Live.GeminiModel);
+    [LiveFact(Live.GeminiKey)] public Task Writes_a_parlor_deck() => ChatChecks.WritesAParlorDeck(output, Name, P, Live.GeminiModel);
     [LiveFact(Live.GeminiKey, Live.Full)] public Task Writes_an_escape_room() => ChatChecks.WritesAnEscapeRoom(output, Name, P, Live.GeminiModel);
     [LiveFact(Live.GeminiKey, Live.Full)] public Task Writes_a_mystery() => ChatChecks.WritesAMystery(output, Name, P, Live.GeminiModel);
 }
@@ -177,6 +193,7 @@ public class OllamaLiveTests(ITestOutputHelper output)
     [LiveFact(Live.OllamaUrl)] public Task Plays_a_character() => ChatChecks.PlaysACharacter(output, Name, P, Live.OllamaModel);
     [LiveFact(Live.OllamaUrl)] public Task Returns_json() => ChatChecks.ReturnsJson(output, Name, P, Live.OllamaModel);
     [LiveFact(Live.OllamaUrl)] public Task Streams_a_long_answer() => ChatChecks.StreamsALongAnswer(output, Name, P, Live.OllamaModel);
+    [LiveFact(Live.OllamaUrl)] public Task Writes_a_parlor_deck() => ChatChecks.WritesAParlorDeck(output, Name, P, Live.OllamaModel);
     [LiveFact(Live.OllamaUrl, Live.Full)] public Task Writes_an_escape_room() => ChatChecks.WritesAnEscapeRoom(output, Name, P, Live.OllamaModel);
     [LiveFact(Live.OllamaUrl, Live.Full)] public Task Writes_a_mystery() => ChatChecks.WritesAMystery(output, Name, P, Live.OllamaModel);
 }

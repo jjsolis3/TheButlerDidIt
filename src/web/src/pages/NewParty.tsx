@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Button, Card, ErrorText, Eyebrow, Field, FilterChip, Heading, inputClass, Shell } from '../components/ui'
 import { api } from '../lib/api'
-import { useJobUpdates } from '../lib/hub'
 import { ConfirmEmailBanner } from './Account'
 import { AccessNotice } from '../components/AccessNotice'
 import { allows } from '../lib/access'
@@ -10,6 +9,7 @@ import { useThemes } from '../lib/theme'
 import type { AiStatus, AuthOptions, ContentRating, GameKind, GenerationJob, MysteryLength, PartyMode, ThemeCard, Tone } from '../lib/types'
 import { NewEscapeParty } from '../escape/NewEscapeParty'
 import { NewParlorParty } from '../parlor/NewParlorParty'
+import { useGenerationJob } from '../lib/useGenerationJob'
 import { useMe } from '../lib/useMe'
 import { MODES, TONES } from '../lib/partyOptions'
 import { SaveDefaults } from '../components/SaveDefaults'
@@ -393,50 +393,7 @@ function GenerateMystery({ themes, content, onReady }: { themes: ThemeCard[]; co
   const [rating, setRating] = useState<ContentRating>(content)
   const [length, setLength] = useState<MysteryLength>('standard')
   const [twist, setTwist] = useState('')
-  const [job, setJob] = useState<GenerationJob | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const onReadyRef = useRef(onReady)
-  useEffect(() => {
-    onReadyRef.current = onReady
-  }, [onReady])
-
-  // Follow the job until it finishes: re-fetch whenever the server signals a change, and
-  // every 15 seconds in case a signal is lost. The work happens on the server, so closing
-  // this page doesn't stop it.
-  const jobId = job && (job.status === 'queued' || job.status === 'running') ? job.id : null
-  const updates = useJobUpdates(jobId !== null)
-  useEffect(() => {
-    if (!jobId) return
-    let active = true
-    const refresh = async () => {
-      try {
-        const next = await api.generationJob(jobId)
-        if (!active) return
-        setJob(next)
-        if (next.status === 'succeeded') await onReadyRef.current(next)
-      } catch (e) {
-        if (active) setError((e as Error).message)
-      }
-    }
-    if (updates > 0) void refresh()
-    const fallback = setInterval(refresh, 15_000)
-    return () => {
-      active = false
-      clearInterval(fallback)
-    }
-  }, [jobId, updates])
-
-  const start = async () => {
-    if (!themeSlug) return
-    setError(null)
-    try {
-      setJob(await api.generate(themeSlug, players, rating, length, twist))
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }
-
-  const running = job && (job.status === 'queued' || job.status === 'running')
+  const { job, running, error, start } = useGenerationJob(onReady)
 
   if (!open) {
     return (
@@ -452,7 +409,7 @@ function GenerateMystery({ themes, content, onReady }: { themes: ThemeCard[]; co
       <p className="font-display mb-4 text-lg text-accent">✨ Write a brand-new mystery with AI</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Theme">
-          <select className={inputClass} value={themeSlug} onChange={(e) => setThemeSlug(e.target.value)} disabled={!!running}>
+          <select className={inputClass} value={themeSlug} onChange={(e) => setThemeSlug(e.target.value)} disabled={running}>
             {themes.map((t) => (
               <option key={t.theme.slug} value={t.theme.slug}>
                 {t.theme.name} ({t.theme.era})
@@ -461,16 +418,16 @@ function GenerateMystery({ themes, content, onReady }: { themes: ThemeCard[]; co
           </select>
         </Field>
         <Field label={`Guests: ${players}`}>
-          <input type="range" min={3} max={8} value={players} onChange={(e) => setPlayers(Number(e.target.value))} className="w-full accent-[var(--theme-accent)]" disabled={!!running} />
+          <input type="range" min={3} max={8} value={players} onChange={(e) => setPlayers(Number(e.target.value))} className="w-full accent-[var(--theme-accent)]" disabled={running} />
         </Field>
         <Field label="Content">
-          <select className={inputClass} value={rating} onChange={(e) => setRating(e.target.value as ContentRating)} disabled={!!running}>
+          <select className={inputClass} value={rating} onChange={(e) => setRating(e.target.value as ContentRating)} disabled={running}>
             <option value="mature">Mature (adults)</option>
             <option value="family">Family friendly</option>
           </select>
         </Field>
         <Field label="Length">
-          <select className={inputClass} value={length} onChange={(e) => setLength(e.target.value as MysteryLength)} disabled={!!running}>
+          <select className={inputClass} value={length} onChange={(e) => setLength(e.target.value as MysteryLength)} disabled={running}>
             <option value="short">Short: 2 acts, about an hour</option>
             <option value="standard">Standard: 3 acts, about two hours</option>
             <option value="long">Long: 4 acts</option>
@@ -478,13 +435,13 @@ function GenerateMystery({ themes, content, onReady }: { themes: ThemeCard[]; co
         </Field>
         <div className="sm:col-span-2">
           <Field label="Twist or special request (optional)" hint="e.g. “the victim is a magician”, “include a pair of twins”, “set it on New Year's Eve”">
-            <input className={inputClass} value={twist} onChange={(e) => setTwist(e.target.value)} maxLength={300} disabled={!!running} />
+            <input className={inputClass} value={twist} onChange={(e) => setTwist(e.target.value)} maxLength={300} disabled={running} />
           </Field>
         </div>
       </div>
       <div className="mt-4 space-y-2">
-        {!running && job?.status !== 'succeeded' && <Button onClick={start}>Write my mystery</Button>}
-        {running && (
+        {!running && job?.status !== 'succeeded' && <Button onClick={() => themeSlug && start(() => api.generate(themeSlug, players, rating, length, twist))}>Write my mystery</Button>}
+        {running && job && (
           <p className="candle text-sm text-accent" role="status">
             {job.progress}
           </p>

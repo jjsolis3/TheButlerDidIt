@@ -754,3 +754,39 @@ public sealed class EscapeRoomEntity
     /// </summary>
     public bool Shared { get; set; }
 }
+
+/// <summary>A host's own deck for the parlor games (#164), written by the AI or by hand. Only its owner can see or play it.</summary>
+public sealed class ParlorDeckEntity
+{
+    public Guid Id { get; set; }
+
+    [MaxLength(450)]
+    public required string OwnerUserId { get; set; }
+
+    [MaxLength(ButlerDidIt.Parlor.Decks.PersonalDeck.MaxTitle)]
+    public required string Title { get; set; }
+
+    public ButlerDidIt.Game.Scenarios.ContentRating Rating { get; set; }
+
+    /// <summary>The deck as jsonb (<see cref="ButlerDidIt.Parlor.Decks.PersonalDeck"/>).</summary>
+    public required string Document { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>
+/// One of our own cards, dealt at a host's party (#164): what the next evening tries not to repeat. Every deal adds a
+/// row, in the same save as the round it was dealt in. Never a card from a host's own deck, or anything a guest wrote.
+/// </summary>
+public sealed class SeenCardEntity
+{
+    /// <summary>Counts up, so the highest is the latest.</summary>
+    public long Id { get; set; }
+
+    [MaxLength(450)]
+    public required string HostUserId { get; set; }
+
+    [MaxLength(ButlerDidIt.Parlor.Decks.PromptDeck.MaxLength)]
+    public required string Text { get; set; }
+}

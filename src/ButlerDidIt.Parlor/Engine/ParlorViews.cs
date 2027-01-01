@@ -7,6 +7,8 @@ public sealed record ParlorStageView(
     int Version,
     ParlorPhase Phase,
     ContentRating Rating,
+    /// <summary>The name of the host's own deck, when one is being dealt. Never what's in it.</summary>
+    string? Deck,
     IReadOnlyList<ParlorPlayerView> Players,
     int Round,
     /// <summary>The game being played, or the last one; null before the first round.</summary>

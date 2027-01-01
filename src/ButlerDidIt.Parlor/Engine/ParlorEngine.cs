@@ -22,7 +22,14 @@ public static class ParlorEngine
     /// </summary>
     public static readonly TimeSpan Grace = TimeSpan.FromSeconds(4);
 
-    public static ParlorState NewEvening(long seed, ContentRating rating) => new() { Seed = seed, Rating = rating };
+    /// <param name="deck">The host's own deck, dealt before ours.</param>
+    /// <param name="seen">What this host's earlier evenings were dealt, the longest ago first.</param>
+    public static ParlorState NewEvening(long seed, ContentRating rating, PersonalDeck? deck = null, IEnumerable<string>? seen = null)
+    {
+        var s = new ParlorState { Seed = seed, Rating = rating, UsedPrompts = [.. seen ?? []] };
+        Use(s, deck);
+        return s;
+    }
 
     /// <summary>When the ticker should look again, or null while nothing is on the clock.</summary>
     public static DateTimeOffset? NextDueAt(ParlorState s) =>
@@ -38,6 +45,7 @@ public static class ParlorEngine
             case RemoveParlorPlayer c: RemovePlayer(s, c); break;
             case SetParlorPlayerPhoto c: (s.FindPlayer(c.SeatId) ?? throw new GameRuleException("You're not at this party.")).PhotoUrl = c.PhotoUrl; break;
             case StartRound c: Start(s, decks, c); break;
+            case UseDeck c: Use(s, c.Deck); break;
             case EndEvening: End(s); break;
             case ParlorTick c: TimeIsUp(s, c.Now); break;
             case CallTime c: s.Current!.Deadline = c.Now; break;
@@ -159,17 +167,40 @@ public static class ParlorEngine
         else throw new GameRuleException($"{game.Title} isn't ready to play yet.");
     }
 
-    /// <summary>Prompts this evening hasn't had yet. When a deck runs out, it's shuffled and starts again.</summary>
-    internal static List<string> Prompts(ParlorState s, IReadOnlyList<string> deck, SeededRandom rng, int count)
+    /// <summary>Which deck to deal from first, chosen between rounds: a round that's going keeps the one it was dealt from.</summary>
+    private static void Use(ParlorState s, PersonalDeck? deck)
     {
-        var fresh = deck.Except(s.UsedPrompts).ToList();
-        if (fresh.Count < count)
+        if (s.Phase == ParlorPhase.Finished) throw new GameRuleException("This evening is over.");
+        if (!s.BetweenRounds) throw new GameRuleException("Finish this round first.");
+        if (deck is { Rating: not ContentRating.Family } && s.Rating == ContentRating.Family) throw new GameRuleException("That deck is for grown-ups, and this is a Family party.");
+        s.Deck = deck;
+    }
+
+    /// <summary>
+    /// Deals prompts nobody at this host's parties has had: the host's own first, then ours. When too few of ours are
+    /// left, the ones from longest ago come back.
+    /// </summary>
+    internal static List<string> Prompts(ParlorState s, IReadOnlyList<string> own, IReadOnlyList<string> ours, SeededRandom rng, int count)
+    {
+        var prompts = rng.Pick(own.Except(s.UsedPrompts).ToList(), count);
+        if (prompts.Count < count)
         {
-            s.UsedPrompts.RemoveAll(deck.Contains);
-            fresh = deck.ToList();
+            var missing = count - prompts.Count;
+            var deck = ours.Except(prompts).ToList();
+            var fresh = deck.Except(s.UsedPrompts).ToList();
+            if (fresh.Count < missing)
+            {
+                // Half of them, not just as many as it takes: with only the very oldest to pick from, a group would
+                // keep getting the same ones together.
+                var seen = s.UsedPrompts.Where(deck.ToHashSet().Contains).ToList();
+                var back = seen.Take(Math.Max(missing - fresh.Count, seen.Count / 2)).ToHashSet();
+                s.UsedPrompts.RemoveAll(back.Contains);
+                fresh.AddRange(back);
+            }
+            prompts.AddRange(rng.Pick(fresh, missing));
         }
-        var prompts = rng.Pick(fresh, count);
         s.UsedPrompts.AddRange(prompts);
+        s.Dealt += prompts.Count;
         return prompts;
     }
 
@@ -178,5 +209,7 @@ public static class ParlorEngine
         if (s.Phase == ParlorPhase.Finished) throw new GameRuleException("This evening is already over.");
         s.Phase = ParlorPhase.Finished;
         s.ClearRound();
+        // Nothing will be dealt any more, and a personal deck has its host's own words in it.
+        (s.Deck, s.UsedPrompts, s.Dealt) = (null, [], 0);
     }
 }

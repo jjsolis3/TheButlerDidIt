@@ -36,9 +36,9 @@ public static class BlendIn
 
     internal static BlendRound Deal(ParlorState s, ParlorDecks decks, SeededRandom rng, DateTimeOffset now)
     {
-        var boards = decks.BlendIn.For(s.Rating);
-        var topic = ParlorEngine.Prompts(s, boards.Select(b => b.Topic).ToList(), rng, 1)[0];
-        var words = rng.Pick(boards.First(b => b.Topic == topic).Words, TopicDeck.WordsPerTopic);
+        var (own, ours) = (s.Deck?.BlendIn ?? [], decks.BlendIn.For(s.Rating));
+        var topic = ParlorEngine.Prompts(s, own.Select(b => b.Topic).ToList(), ours.Select(b => b.Topic).ToList(), rng, 1)[0];
+        var words = rng.Pick(own.Concat(ours).First(b => b.Topic == topic).Words, TopicDeck.WordsPerTopic);
         var seats = rng.Pick(s.Players, s.Players.Count).Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
         var order = seats.Select(x => x.SeatId).ToList();
         return new BlendRound

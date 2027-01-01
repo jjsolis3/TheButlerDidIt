@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Button, Card, ErrorText, Field, inputClass } from '../components/ui'
 import { api } from '../lib/api'
-import { useJobUpdates } from '../lib/hub'
 import type { ContentRating, GenerationJob } from '../lib/types'
+import { useGenerationJob } from '../lib/useGenerationJob'
 
 /** "Write a new escape room with AI": starts a background job from a theme and follows its progress. */
 export function GenerateEscapeRoom({ onReady }: { onReady: (job: GenerationJob) => Promise<void> }) {
@@ -10,49 +10,7 @@ export function GenerateEscapeRoom({ onReady }: { onReady: (job: GenerationJob) 
   const [theme, setTheme] = useState('')
   const [rating, setRating] = useState<ContentRating>('family')
   const [minutes, setMinutes] = useState(45)
-  const [job, setJob] = useState<GenerationJob | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  // Kept in a ref so a new onReady from the parent doesn't restart the polling below.
-  const onReadyRef = useRef(onReady)
-  useEffect(() => {
-    onReadyRef.current = onReady
-  }, [onReady])
-
-  // Follow the job until it finishes: re-fetch whenever the server signals a change, and every
-  // 15 seconds in case a signal is lost. The work happens on the server, so leaving this page doesn't stop it.
-  const jobId = job && (job.status === 'queued' || job.status === 'running') ? job.id : null
-  const updates = useJobUpdates(jobId !== null)
-  useEffect(() => {
-    if (!jobId) return
-    let active = true
-    const refresh = async () => {
-      try {
-        const next = await api.generationJob(jobId)
-        if (!active) return
-        setJob(next)
-        if (next.status === 'succeeded') await onReadyRef.current(next)
-      } catch (e) {
-        if (active) setError((e as Error).message)
-      }
-    }
-    if (updates > 0) void refresh()
-    const fallback = setInterval(refresh, 15_000)
-    return () => {
-      active = false
-      clearInterval(fallback)
-    }
-  }, [jobId, updates])
-
-  const start = async () => {
-    setError(null)
-    try {
-      setJob(await api.generateEscapeRoom(theme, rating, minutes))
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }
-
-  const running = job && (job.status === 'queued' || job.status === 'running')
+  const { job, running, error, start } = useGenerationJob(onReady)
 
   if (!open) {
     return (
@@ -69,17 +27,17 @@ export function GenerateEscapeRoom({ onReady }: { onReady: (job: GenerationJob) 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <Field label="Theme" hint="e.g. “a haunted lighthouse”, “a spaceship whose computer has gone rogue”, “a wizard's library”">
-            <input className={inputClass} value={theme} onChange={(e) => setTheme(e.target.value)} maxLength={120} disabled={!!running} />
+            <input className={inputClass} value={theme} onChange={(e) => setTheme(e.target.value)} maxLength={120} disabled={running} />
           </Field>
         </div>
         <Field label="Content">
-          <select className={inputClass} value={rating} onChange={(e) => setRating(e.target.value as ContentRating)} disabled={!!running}>
+          <select className={inputClass} value={rating} onChange={(e) => setRating(e.target.value as ContentRating)} disabled={running}>
             <option value="family">Family friendly</option>
             <option value="mature">Adults</option>
           </select>
         </Field>
         <Field label="Clock">
-          <select className={inputClass} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} disabled={!!running}>
+          <select className={inputClass} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} disabled={running}>
             <option value={30}>30 minutes</option>
             <option value={45}>45 minutes</option>
             <option value={60}>60 minutes</option>
@@ -88,11 +46,11 @@ export function GenerateEscapeRoom({ onReady }: { onReady: (job: GenerationJob) 
       </div>
       <div className="mt-4 space-y-2">
         {!running && job?.status !== 'succeeded' && (
-          <Button onClick={start} disabled={theme.trim() === ''}>
+          <Button onClick={() => start(() => api.generateEscapeRoom(theme, rating, minutes))} disabled={theme.trim() === ''}>
             Write my escape room
           </Button>
         )}
-        {running && (
+        {running && job && (
           <p className="candle text-sm text-accent" role="status">
             {job.progress}
           </p>

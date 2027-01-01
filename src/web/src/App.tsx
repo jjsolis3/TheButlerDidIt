@@ -7,6 +7,7 @@ import AdminGames from './pages/AdminGames'
 import AdminHosts from './pages/AdminHosts'
 import AdminOverview from './pages/AdminOverview'
 import AdminSignups from './pages/AdminSignups'
+import DeckEditor from './pages/DeckEditor'
 import EscapeHowToPlay from './pages/EscapeHowToPlay'
 import EscapeLanding from './pages/EscapeLanding'
 import EscapeRecap from './pages/EscapeRecap'
@@ -19,6 +20,7 @@ import Login from './pages/Login'
 import NewParty from './pages/NewParty'
 import PassAndPlay from './pages/PassAndPlay'
 import MyAccount from './pages/MyAccount'
+import MyDecks from './pages/MyDecks'
 import MyEscapeRooms from './pages/MyEscapeRooms'
 import Settings from './pages/Settings'
 import Insights from './pages/Insights'
@@ -62,6 +64,8 @@ export default function App() {
       <Route path="/escape/recap/:slug" element={<EscapeRecap />} />
       <Route path="/escape/rooms" element={<MyEscapeRooms />} />
       <Route path="/escape/rooms/:id" element={<EscapeRoomEditor />} />
+      <Route path="/parlor/decks" element={<MyDecks />} />
+      <Route path="/parlor/decks/:id" element={<DeckEditor />} />
       <Route path="/mysteries" element={<MyMysteries />} />
       <Route path="/how-to-play" element={<HowToPlay />} />
       <Route path="/how-to-play/escape" element={<EscapeHowToPlay />} />

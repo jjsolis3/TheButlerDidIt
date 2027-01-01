@@ -11,7 +11,7 @@ namespace ButlerDidIt.Parlor.Engine;
 public static partial class ParlorProjector
 {
     public static ParlorStageView Stage(ParlorState s, DateTimeOffset now) => new(
-        s.Version, s.Phase, s.Rating,
+        s.Version, s.Phase, s.Rating, s.Deck?.Title,
         s.Players.Select(p => new ParlorPlayerView(p.SeatId, p.Name, p.PhotoUrl, p.Score,
             InRound: s.Current?.Seats.Any(x => x.SeatId == p.SeatId) ?? false)).ToList(),
         s.Round, s.GameId is null ? null : ParlorGames.Find(s.GameId), s.Pace, s.BetweenRounds,

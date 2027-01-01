@@ -154,6 +154,11 @@ public sealed class GenerationWorker(IServiceScopeFactory scopes, TimeProvider c
             await RunEscapeRoomAsync(scope.ServiceProvider, db, job, ct);
             return;
         }
+        if (job.Kind == GenerationKind.ParlorDeck)
+        {
+            await RunParlorDeckAsync(scope.ServiceProvider, db, job, ct);
+            return;
+        }
 
         try
         {
@@ -286,6 +291,33 @@ public sealed class GenerationWorker(IServiceScopeFactory scopes, TimeProvider c
             foreach (var added in db.ChangeTracker.Entries<EscapeRoomEntity>().Where(e => e.State == EntityState.Added).ToList())
                 added.State = EntityState.Detached;
         }
+        job.UpdatedAt = clock.GetUtcNow();
+        await db.SaveChangesAsync(ct);
+        await events.ChangedAsync(job.HostUserId);
+    }
+
+    /// <summary>Writes a host's own parlor deck (#164) and puts it on their shelf.</summary>
+    private async Task RunParlorDeckAsync(IServiceProvider sp, AppDbContext db, GenerationJobEntity job, CancellationToken ct)
+    {
+        ParlorDeckEntity? row = null;
+        try
+        {
+            var (deck, warnings) = await sp.GetRequiredService<ParlorDeckWriter>().WriteAsync(GameJson.Deserialize<ParlorDeckRequest>(job.Request),
+                new AiCallContext(job.HostUserId, JobId: job.Id), new JobProgress(scopes, job, clock, events), ct);
+            row = ButlerDidIt.Api.Parlor.ParlorDecksOfHosts.NewRow(job.HostUserId, deck, clock.GetUtcNow());
+            job.Status = GenerationStatus.Succeeded;
+            job.ScenarioId = row.Id.ToString();
+            job.Progress = $"\"{deck.Title}\" is ready.";
+            job.Warnings = GameJson.Serialize(warnings);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogWarning(ex, "Parlor-deck job {JobId} failed", job.Id);
+            job.Status = GenerationStatus.Failed;
+            job.Error = ex is AiException ? ex.Message : "Something went wrong while writing the deck. Please try again.";
+        }
+        // Added only here, so a failed job can't leave a deck behind, and both are saved together.
+        if (row is not null) db.ParlorDecks.Add(row);
         job.UpdatedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(ct);
         await events.ChangedAsync(job.HostUserId);

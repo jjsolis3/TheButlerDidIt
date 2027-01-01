@@ -1,3 +1,5 @@
+using ButlerDidIt.Parlor.Decks;
+
 namespace ButlerDidIt.Parlor.Engine;
 
 /// <summary>Something a person (or the clock) does. Every command carries the time it happened.</summary>
@@ -12,6 +14,9 @@ public sealed record ParlorTick(DateTimeOffset Now) : ParlorCommand(Now);
 
 /// <summary>The host starts a round, of any game, whenever no other round is going.</summary>
 public sealed record StartRound(DateTimeOffset Now, string GameId, Pace Pace) : ParlorCommand(Now);
+
+/// <summary>The host changes which of their own decks is dealt first, or goes back to ours (null), between rounds.</summary>
+public sealed record UseDeck(DateTimeOffset Now, PersonalDeck? Deck) : ParlorCommand(Now);
 
 /// <summary>The host ends the evening. The scores stay on the screens.</summary>
 public sealed record EndEvening(DateTimeOffset Now) : ParlorCommand(Now);

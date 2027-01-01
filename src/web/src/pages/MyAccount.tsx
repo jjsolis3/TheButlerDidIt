@@ -114,6 +114,7 @@ export default function MyAccount() {
           <LibraryLink to="/" label="Your parties" count={account.library.parties} />
           <LibraryLink to="/mysteries" label="Your mysteries" count={account.library.mysteries} />
           <LibraryLink to="/escape/rooms" label="Your escape rooms" count={account.library.escapeRooms} />
+          <LibraryLink to="/parlor/decks" label="Your parlor decks" count={account.library.parlorDecks} />
           <li className="rounded-xl border border-line bg-surface px-4 py-3">
             <span className="font-semibold">{account.library.escapes}</span> <span className="text-muted">successful escapes</span>
           </li>
