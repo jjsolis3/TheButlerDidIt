@@ -58,7 +58,7 @@ public static class SlipUp
         }
         return r;
 
-        List<string> Rules(int count) => ParlorEngine.Prompts(s, decks.SlipUp.Rules, rng, count);
+        List<string> Rules(int count) => ParlorEngine.Prompts(s, [], decks.SlipUp.Rules, rng, count);
     }
 
     /// <summary>What a seat does in the turn that's on, or null when they have no part in the round.</summary>
@@ -93,7 +93,7 @@ public static class SlipUp
     private static void Draw(SlipRound r, ParlorState s, ParlorDecks decks)
     {
         var rng = new SeededRandom(s.Seed + 7919L * s.Round + 104_729L * ++r.Drawn);
-        r.Cards.Add(new SlipCard { Phrase = ParlorEngine.Prompts(s, decks.SlipUp.For(s.Rating), rng, 1)[0] });
+        r.Cards.Add(new SlipCard { Phrase = ParlorEngine.Prompts(s, s.Deck?.SlipUp ?? [], decks.SlipUp.For(s.Rating), rng, 1)[0] });
     }
 
     internal static void Done(SlipRound r, ParlorState s, ParlorDecks decks, PhraseDone c)

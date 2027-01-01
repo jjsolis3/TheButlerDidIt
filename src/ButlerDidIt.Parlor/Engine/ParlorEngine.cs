@@ -12,7 +12,7 @@ namespace ButlerDidIt.Parlor.Engine;
 ///
 /// This class has what every parlor game shares: who's here, starting a round and ending the evening. Each game's own
 /// rules are in their own class (<see cref="DoodleRelay"/>, <see cref="FlockTogether"/>, <see cref="BlendIn"/>,
-/// <see cref="SlipUp"/>), working on that game's round.
+/// <see cref="SlipUp"/>, <see cref="Blackjack"/>, <see cref="Poker"/>), working on that game's round.
 /// </summary>
 public static class ParlorEngine
 {
@@ -22,7 +22,14 @@ public static class ParlorEngine
     /// </summary>
     public static readonly TimeSpan Grace = TimeSpan.FromSeconds(4);
 
-    public static ParlorState NewEvening(long seed, ContentRating rating) => new() { Seed = seed, Rating = rating };
+    /// <param name="deck">The host's own deck, dealt before ours.</param>
+    /// <param name="seen">What this host's earlier evenings were dealt, the longest ago first.</param>
+    public static ParlorState NewEvening(long seed, ContentRating rating, PersonalDeck? deck = null, IEnumerable<string>? seen = null)
+    {
+        var s = new ParlorState { Seed = seed, Rating = rating, UsedPrompts = [.. seen ?? []] };
+        Use(s, deck);
+        return s;
+    }
 
     /// <summary>When the ticker should look again, or null while nothing is on the clock.</summary>
     public static DateTimeOffset? NextDueAt(ParlorState s) =>
@@ -38,6 +45,7 @@ public static class ParlorEngine
             case RemoveParlorPlayer c: RemovePlayer(s, c); break;
             case SetParlorPlayerPhoto c: (s.FindPlayer(c.SeatId) ?? throw new GameRuleException("You're not at this party.")).PhotoUrl = c.PhotoUrl; break;
             case StartRound c: Start(s, decks, c); break;
+            case UseDeck c: Use(s, c.Deck); break;
             case EndEvening: End(s); break;
             case ParlorTick c: TimeIsUp(s, c.Now); break;
             case CallTime c: s.Current!.Deadline = c.Now; break;
@@ -59,6 +67,12 @@ public static class ParlorEngine
             case PhraseDone c: SlipUp.Done(Slip(s), s, decks, c); break;
             case Buzz c: SlipUp.Press(Slip(s), c); break;
             case SettleBuzz c: SlipUp.Settle(Slip(s), s, decks, c); break;
+            case PlaceBet c: Blackjack.Bet(Table(s), s, c); break;
+            case PlayHand c: Blackjack.Play(Table(s), s, c); break;
+            case MakePokerMove c: Poker.Move(PokerTable(s), s, c); break;
+            case ShowCards c: Poker.Show(PokerTable(s), c); break;
+            case LastPokerHand: PokerTable(s).Hands = PokerTable(s).Hand; break;
+            case NextHand c: OnToTheNextHand(s, c); break;
             default: throw new GameRuleException($"Unknown command {command.GetType().Name}.");
         }
         s.Version++;
@@ -90,6 +104,12 @@ public static class ParlorEngine
         PhraseDone c => s.Slip is not { Stage: SlipStage.Talking } || !SlipUp.IsAbout(s, c.Round, c.Turn, c.Card) || IsLate(s, c.Now),
         Buzz c => s.Slip is not { Stage: SlipStage.Talking } || !SlipUp.IsAbout(s, c.Round, c.Turn, c.Card) || IsLate(s, c.Now),
         SettleBuzz c => s.Slip is not { Stage: SlipStage.Buzzed } || !SlipUp.IsAbout(s, c.Round, c.Turn, c.Card),
+        PlaceBet c => s.Blackjack is not { Stage: BlackjackStage.Betting } r || c.Round != s.Round || c.Hand != r.Hand || Blackjack.Find(r, c.SeatId)?.Bet is not null,
+        PlayHand c => s.Blackjack is not { Stage: BlackjackStage.Playing } r || c.Round != s.Round || c.Hand != r.Hand || Blackjack.Find(r, c.SeatId) is { } p && p.Step != c.Step,
+        MakePokerMove c => s.Poker is not { Stage: PokerStage.Betting } r || c.Round != s.Round || c.Turn != r.Turn || c.SeatId != r.Up,
+        ShowCards c => s.Poker is not { Stage: PokerStage.HandOver } r || c.Round != s.Round || c.Hand != r.Hand || Poker.Find(r, c.SeatId) is { Shows: true },
+        LastPokerHand c => s.Poker is not { IsOver: false } r || c.Round != s.Round || r.Hands == r.Hand,
+        NextHand c => c.Round != s.Round || c.Hand != (s.Blackjack is { Stage: BlackjackStage.Settled } b ? b.Hand : s.Poker is { Stage: PokerStage.HandOver } p ? p.Hand : -1),
         _ => false,
     };
 
@@ -97,6 +117,8 @@ public static class ParlorEngine
     private static FlockRound Flock(ParlorState s) => s.Flock ?? throw NoRound();
     private static BlendRound Blend(ParlorState s) => s.Blend ?? throw NoRound();
     private static SlipRound Slip(ParlorState s) => s.Slip ?? throw NoRound();
+    private static BlackjackRound Table(ParlorState s) => s.Blackjack ?? throw NoRound();
+    private static PokerRound PokerTable(ParlorState s) => s.Poker ?? throw NoRound();
     private static GameRuleException NoRound() => new("There's no round of that game going.");
 
     /// <summary>Time was up, and the tick that says so just hasn't come round yet.</summary>
@@ -110,7 +132,16 @@ public static class ParlorEngine
             case FlockRound r: FlockTogether.Close(r); break;
             case BlendRound r: BlendIn.TimeIsUp(r, s, now); break;
             case SlipRound r: SlipUp.TimeIsUp(r, s); break;
+            case BlackjackRound r: Blackjack.TimeIsUp(r, s, now); break;
+            case PokerRound r: Poker.TimeIsUp(r, s, now); break;
         }
+    }
+
+    private static void OnToTheNextHand(ParlorState s, NextHand c)
+    {
+        if (c.SeatId is { } seat && s.Current!.Seats.All(x => x.SeatId != seat)) throw new GameRuleException("You're in from the next round.");
+        if (s.Blackjack is { } b) Blackjack.Next(b, s, c.Now);
+        else Poker.Next(PokerTable(s), s, c.Now);
     }
 
     /// <summary>Welcome at any time: someone who comes late plays from the next round.</summary>
@@ -134,6 +165,8 @@ public static class ParlorEngine
             case FlockRound r: FlockTogether.SomeoneLeft(r, c.SeatId); break;
             case BlendRound r: BlendIn.SomeoneLeft(r, s, c.SeatId, c.Now); break;
             case SlipRound r: SlipUp.SomeoneLeft(r, s, c.SeatId, c.Now); break;
+            case BlackjackRound r: Blackjack.SomeoneLeft(r, s, c.SeatId, c.Now); break;
+            case PokerRound r: Poker.SomeoneLeft(r, s, c.SeatId, c.Now); break;
         }
     }
 
@@ -142,6 +175,7 @@ public static class ParlorEngine
         if (s.Phase == ParlorPhase.Finished) throw new GameRuleException("This evening is over.");
         if (!s.BetweenRounds) throw new GameRuleException("Finish this round first.");
         var game = ParlorGames.Find(c.GameId) ?? throw new GameRuleException("Pick a game to play.");
+        if (game.AdultsOnly && s.Rating == ContentRating.Family) throw new GameRuleException($"{game.Title} is for grown-ups, and this is a Family party.");
         if (!Enum.IsDefined(c.Pace)) throw new GameRuleException("Pick how long everyone gets.");
         if (s.Players.Count < game.MinPlayers) throw new GameRuleException($"{game.Title} needs at least {game.MinPlayers} players.");
 
@@ -156,20 +190,45 @@ public static class ParlorEngine
         else if (game == ParlorGames.FlockTogether) s.Flock = FlockTogether.Deal(s, decks, rng, c.Now);
         else if (game == ParlorGames.BlendIn) s.Blend = BlendIn.Deal(s, decks, rng, c.Now);
         else if (game == ParlorGames.SlipUp) s.Slip = SlipUp.Deal(s, decks, rng);
+        else if (game == ParlorGames.Blackjack) s.Blackjack = Blackjack.Deal(s, c.Now);
+        else if (game == ParlorGames.Poker) s.Poker = Poker.Deal(s, rng, c.Now);
         else throw new GameRuleException($"{game.Title} isn't ready to play yet.");
     }
 
-    /// <summary>Prompts this evening hasn't had yet. When a deck runs out, it's shuffled and starts again.</summary>
-    internal static List<string> Prompts(ParlorState s, IReadOnlyList<string> deck, SeededRandom rng, int count)
+    /// <summary>Which deck to deal from first, chosen between rounds: a round that's going keeps the one it was dealt from.</summary>
+    private static void Use(ParlorState s, PersonalDeck? deck)
     {
-        var fresh = deck.Except(s.UsedPrompts).ToList();
-        if (fresh.Count < count)
+        if (s.Phase == ParlorPhase.Finished) throw new GameRuleException("This evening is over.");
+        if (!s.BetweenRounds) throw new GameRuleException("Finish this round first.");
+        if (deck is { Rating: not ContentRating.Family } && s.Rating == ContentRating.Family) throw new GameRuleException("That deck is for grown-ups, and this is a Family party.");
+        s.Deck = deck;
+    }
+
+    /// <summary>
+    /// Deals prompts nobody at this host's parties has had: the host's own first, then ours. When too few of ours are
+    /// left, the ones from longest ago come back.
+    /// </summary>
+    internal static List<string> Prompts(ParlorState s, IReadOnlyList<string> own, IReadOnlyList<string> ours, SeededRandom rng, int count)
+    {
+        var prompts = rng.Pick(own.Except(s.UsedPrompts).ToList(), count);
+        if (prompts.Count < count)
         {
-            s.UsedPrompts.RemoveAll(deck.Contains);
-            fresh = deck.ToList();
+            var missing = count - prompts.Count;
+            var deck = ours.Except(prompts).ToList();
+            var fresh = deck.Except(s.UsedPrompts).ToList();
+            if (fresh.Count < missing)
+            {
+                // Half of them, not just as many as it takes: with only the very oldest to pick from, a group would
+                // keep getting the same ones together.
+                var seen = s.UsedPrompts.Where(deck.ToHashSet().Contains).ToList();
+                var back = seen.Take(Math.Max(missing - fresh.Count, seen.Count / 2)).ToHashSet();
+                s.UsedPrompts.RemoveAll(back.Contains);
+                fresh.AddRange(back);
+            }
+            prompts.AddRange(rng.Pick(fresh, missing));
         }
-        var prompts = rng.Pick(fresh, count);
         s.UsedPrompts.AddRange(prompts);
+        s.Dealt += prompts.Count;
         return prompts;
     }
 
@@ -178,5 +237,7 @@ public static class ParlorEngine
         if (s.Phase == ParlorPhase.Finished) throw new GameRuleException("This evening is already over.");
         s.Phase = ParlorPhase.Finished;
         s.ClearRound();
+        // Nothing will be dealt any more, and a personal deck has its host's own words in it.
+        (s.Deck, s.UsedPrompts, s.Dealt) = (null, [], 0);
     }
 }

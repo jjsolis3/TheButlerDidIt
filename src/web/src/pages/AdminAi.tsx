@@ -46,7 +46,7 @@ const canDo = (kind: AiProviderKind, role: AiRole) =>
 const KEYLESS: AiProviderKind[] = ['ollama', 'piper', 'stableDiffusion', 'fake']
 
 const ROLES: { id: AiRole; title: string; body: string; tokens: number }[] = [
-  { id: 'storyteller', title: 'Storyteller', body: 'Writes whole new mysteries. Use your strongest model; it runs once per mystery.', tokens: 32000 },
+  { id: 'storyteller', title: 'Storyteller', body: 'Writes whole new mysteries and escape rooms, and decks for the parlor games. Use your strongest model; it runs once for each.', tokens: 32000 },
   { id: 'actor', title: 'Actor', body: 'Plays NPC characters when guests question them. Runs often, so a fast model helps.', tokens: 400 },
   { id: 'inspector', title: 'Inspector', body: 'Gives hints, checks generated mysteries are solvable, and delivers the closing verdicts.', tokens: 2000 },
   {

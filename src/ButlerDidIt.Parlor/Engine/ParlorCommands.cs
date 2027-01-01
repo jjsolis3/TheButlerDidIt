@@ -1,3 +1,5 @@
+using ButlerDidIt.Parlor.Decks;
+
 namespace ButlerDidIt.Parlor.Engine;
 
 /// <summary>Something a person (or the clock) does. Every command carries the time it happened.</summary>
@@ -12,6 +14,9 @@ public sealed record ParlorTick(DateTimeOffset Now) : ParlorCommand(Now);
 
 /// <summary>The host starts a round, of any game, whenever no other round is going.</summary>
 public sealed record StartRound(DateTimeOffset Now, string GameId, Pace Pace) : ParlorCommand(Now);
+
+/// <summary>The host changes which of their own decks is dealt first, or goes back to ours (null), between rounds.</summary>
+public sealed record UseDeck(DateTimeOffset Now, PersonalDeck? Deck) : ParlorCommand(Now);
 
 /// <summary>The host ends the evening. The scores stay on the screens.</summary>
 public sealed record EndEvening(DateTimeOffset Now) : ParlorCommand(Now);
@@ -72,6 +77,26 @@ public sealed record GuessWord(DateTimeOffset Now, Guid SeatId, int Round, strin
 
 /// <summary>The host hides a clue from every screen, or shows it again.</summary>
 public sealed record HideClue(DateTimeOffset Now, int Round, int Turn, bool Hidden) : ParlorCommand(Now);
+
+// ---- The card games. Every tap says which hand it's for, and which move in it, so a double tap counts once.
+
+/// <summary>Blackjack: a player puts their chips down.</summary>
+public sealed record PlaceBet(DateTimeOffset Now, Guid SeatId, int Round, int Hand, int Chips) : ParlorCommand(Now);
+
+/// <summary>Blackjack: a player plays their hand.</summary>
+public sealed record PlayHand(DateTimeOffset Now, Guid SeatId, int Round, int Hand, int Step, BlackjackMove Move) : ParlorCommand(Now);
+
+/// <summary>Poker: whoever is up folds, checks, calls, or raises the bet to <paramref name="To"/> chips.</summary>
+public sealed record MakePokerMove(DateTimeOffset Now, Guid SeatId, int Round, int Turn, PokerMove Move, int To = 0) : ParlorCommand(Now);
+
+/// <summary>Poker: a player shows their cards once the hand is over, though nobody made them.</summary>
+public sealed record ShowCards(DateTimeOffset Now, Guid SeatId, int Round, int Hand) : ParlorCommand(Now);
+
+/// <summary>Poker: the host makes this hand the last one.</summary>
+public sealed record LastPokerHand(DateTimeOffset Now, int Round) : ParlorCommand(Now);
+
+/// <summary>Both: everyone has seen how the hand went, on to the next. By a player (a seat), or by the host from the TV (null).</summary>
+public sealed record NextHand(DateTimeOffset Now, Guid? SeatId, int Round, int Hand) : ParlorCommand(Now);
 
 // ---- Slip-Up. Taps say which turn and phrase they're about: a buzz that lands after "Got it" isn't about the next one.
 

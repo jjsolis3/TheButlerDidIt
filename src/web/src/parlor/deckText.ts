@@ -1,0 +1,12 @@
+import type { ParlorDeckSummary } from '../lib/types'
+
+/** What's in a deck, in a few words: "26 to draw · 14 questions · 5 word boards · 32 to describe". A game without any is left out. */
+export function deckContents(cards: ParlorDeckSummary['cards']) {
+  const parts: [string, (n: number) => string][] = [
+    ['doodle-relay', (n) => `${n} to draw`],
+    ['flock-together', (n) => `${n} question${n === 1 ? '' : 's'}`],
+    ['blend-in', (n) => `${n} word board${n === 1 ? '' : 's'}`],
+    ['slip-up', (n) => `${n} to describe`],
+  ]
+  return parts.flatMap(([game, say]) => (cards[game] > 0 ? [say(cards[game])] : [])).join(' · ')
+}

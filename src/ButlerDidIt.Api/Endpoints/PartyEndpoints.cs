@@ -33,7 +33,8 @@ public sealed record CreateEscapePartyRequest(string RoomId, PartyMode Mode, Dat
     /// <summary>The host will print the escape kit (#153): handouts come in envelopes. Ignored on video calls, where nobody shares the paper.</summary>
     bool PrintHandouts = false);
 /// <summary>Create an evening of parlor games (#156). The host picks each round's game from the TV, so there's only the deck to choose.</summary>
-public sealed record CreateParlorPartyRequest(ContentRating Rating, PartyMode Mode, DateTimeOffset? ScheduledFor = null);
+/// <param name="DeckId">One of the host's own decks (#164), dealt before ours.</param>
+public sealed record CreateParlorPartyRequest(ContentRating Rating, PartyMode Mode, DateTimeOffset? ScheduledFor = null, Guid? DeckId = null);
 public sealed record JoinRequest(string Name);
 public sealed record AddSeatRequest(string Name, bool IsLocal);
 public sealed record SeatResponse(Guid SeatId, string Token, string Code);
@@ -193,16 +194,25 @@ public static class PartyEndpoints
         }).RequireAuthorization(AuthPolicies.Host).AddEndpointFilter(AuthEndpoints.RequireConfirmedHost).AddEndpointFilter(Access.RequireGame(GameKind.EscapeRoom));
 
         // ---- Host: start an evening of parlor games.
-        group.MapPost("/parlor", async (CreateParlorPartyRequest req, ClaimsPrincipal user, AppDbContext db, GameModules modules, PartyService parties, CancellationToken ct) =>
+        group.MapPost("/parlor", async (CreateParlorPartyRequest req, ClaimsPrincipal user, AppDbContext db, GameModules modules, PartyService parties,
+            ButlerDidIt.Api.Parlor.ParlorCatalog catalog, CancellationToken ct) =>
         {
             if (!Enum.IsDefined(req.Rating)) return Results.Problem("Choose Adults or Family.", statusCode: 400);
             // Everyone draws and guesses at once, so one shared device can't play.
             if (req.Mode is not (PartyMode.SharedScreen or PartyMode.Remote)) return Results.Problem("Parlor games are played together or on a video call.", statusCode: 400);
+            var hostId = user.FindFirstValue(ClaimTypes.NameIdentifier)!;
+            ButlerDidIt.Parlor.Decks.PersonalDeck? deck = null;
+            if (req.DeckId is { } deckId)
+            {
+                deck = await ButlerDidIt.Api.Parlor.ParlorDecksOfHosts.FindAsync(db, hostId, deckId, ct);
+                if (deck is null) return Results.Problem("Pick one of your own decks.", statusCode: 400);
+            }
+            var seen = await ButlerDidIt.Api.Parlor.ParlorDecksOfHosts.SeenAsync(db, hostId, catalog.Decks.CardsFor(req.Rating), ct);
             var party = new Party
             {
                 Id = Guid.NewGuid(),
                 Code = await UniqueCodeAsync(db, ct),
-                HostUserId = user.FindFirstValue(ClaimTypes.NameIdentifier)!,
+                HostUserId = hostId,
                 Kind = GameKind.Parlor,
                 ScenarioId = ButlerDidIt.Api.Parlor.ParlorModule.ContentId,
                 Mode = req.Mode,
@@ -212,8 +222,10 @@ public static class PartyEndpoints
                 CreatedAt = parties.Now,
                 UpdatedAt = parties.Now,
                 ScheduledFor = req.ScheduledFor,
+                // All 64 bits of the seed: with fewer, somebody could try every one of them against the cards they've seen
+                // and know everyone else's.
                 State = GameJson.Serialize(ButlerDidIt.Parlor.Engine.ParlorEngine.NewEvening(
-                    System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MaxValue), req.Rating)),
+                    BitConverter.ToInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(sizeof(long))), req.Rating, deck, seen)),
             };
             db.Parties.Add(party);
             await db.SaveChangesAsync(ct);

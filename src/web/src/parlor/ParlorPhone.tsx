@@ -5,12 +5,15 @@ import { useParty } from '../lib/hub'
 import { PARLOR_PALETTE, usePalette } from '../lib/theme'
 import type { ParlorPlayerScreen, ParlorStageView, RelayPadView, RelayTaskView, Stroke } from '../lib/types'
 import { savedDraft, saveDraft } from './drafts'
+import { BlackjackPhone } from './BlackjackPhone'
 import { BlendResult } from './BlendPages'
 import { BlendPhone } from './BlendPhone'
+import { CardGameResult } from './CardPages'
 import { DrawingPad } from './DrawingPad'
 import { FlockPhone } from './FlockPhone'
 import { ParlorClock } from './ParlorClock'
 import { FlockResult } from './FlockPages'
+import { PokerPhone } from './PokerPhone'
 import { PageShown, Scoreboard } from './RelayPages'
 import { Sketch } from './Sketch'
 import { SlipResult } from './SlipPages'
@@ -23,7 +26,7 @@ type Invoke = <T = void>(method: string, ...args: unknown[]) => Promise<T>
  * A player's phone at an evening of parlor games (#156). In Doodle Relay it's the pad in front of them: something to draw
  * or a drawing to guess, and nothing else until the reveal. Then whoever's pad is on the TV turns its pages and picks a
  * favorite from here. The other games have a screen of their own:
- * {@link FlockPhone}, {@link BlendPhone}, {@link SlipPhone}.
+ * {@link FlockPhone}, {@link BlendPhone}, {@link SlipPhone}, {@link BlackjackPhone}, {@link PokerPhone}.
  */
 export function ParlorPhone({ code, token, onLeave }: { code: string; token: string; onLeave: () => void }) {
   usePalette(PARLOR_PALETTE)
@@ -42,6 +45,7 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
   if (!player || !me) return <p className="p-8 text-center text-muted">Finding your seat…</p>
   const { stage, task } = player
   const relay = stage.relay
+  const cardGame = stage.blackjack ?? stage.poker
 
   return (
     <div className="mx-auto max-w-md space-y-5 px-4 py-5">
@@ -63,6 +67,8 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
       {/* Keyed on the round, so a new card always starts face down. */}
       {stage.blend && player.card && <BlendPhone key={player.card.round} code={code} stage={stage} blend={stage.blend} card={player.card} me={player.seatId} invoke={invoke} />}
       {stage.slip && player.part && <SlipPhone stage={stage} slip={stage.slip} part={player.part} me={player.seatId} invoke={invoke} />}
+      {stage.blackjack && player.turn && <BlackjackPhone stage={stage} game={stage.blackjack} turn={player.turn} me={player.seatId} invoke={invoke} />}
+      {stage.poker && player.cards && <PokerPhone stage={stage} game={stage.poker} cards={player.cards} me={player.seatId} invoke={invoke} />}
       {stage.phase === 'playing' && !stage.betweenRounds && !me.inRound && relay?.stage !== 'reveal' && (
         <Note title={`You're in, ${me.name}.`}>They're in the middle of a round. You'll play from the next one.</Note>
       )}
@@ -71,6 +77,7 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
           {stage.flock && <FlockResult flock={stage.flock} me={player.seatId} />}
           {stage.blend && <BlendResult blend={stage.blend} me={player.seatId} />}
           {stage.slip && <SlipResult slip={stage.slip} me={player.seatId} />}
+          {cardGame && <CardGameResult game={cardGame} me={player.seatId} />}
           <h1 className="font-display text-3xl">{stage.phase === 'finished' ? 'Thanks for playing!' : 'Scores so far'}</h1>
           <Scoreboard players={stage.players} me={player.seatId} />
           {stage.phase === 'finished' ? (

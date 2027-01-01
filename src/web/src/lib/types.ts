@@ -595,6 +595,8 @@ export interface AccountLibrary {
   escapeRooms: number
   /** Games of theirs that escaped */
   escapes: number
+  /** Their own decks for the parlor games */
+  parlorDecks: number
 }
 
 export interface EmailChangeResult {
@@ -1536,6 +1538,8 @@ export interface ParlorGame {
   summary: string
   minPlayers: number
   maxPlayers: number
+  /** Not offered at Family parties (#165) */
+  adultsOnly: boolean
 }
 
 export type ParlorPhase = 'lobby' | 'playing' | 'finished'
@@ -1543,6 +1547,45 @@ export type Pace = 'normal' | 'quick' | 'relaxed' | 'noClock'
 export type RelayStage = 'passing' | 'reveal' | 'scores'
 export type RelayTaskKind = 'draw' | 'guess'
 export type PageKind = 'drawing' | 'guess' | 'blank'
+
+// A host's own decks (#164): ButlerDidIt.Parlor/Decks/PersonalDeck.cs and ButlerDidIt.Api/Parlor/ParlorDeckShelf.cs
+
+/** A Blend In board: what it's about, and 16 words. */
+export interface WordGrid {
+  topic: string
+  words: string[]
+}
+
+/** One host's own deck, for every game at once. A game it has nothing (new) for plays with our cards. */
+export interface PersonalDeck {
+  title: string
+  rating: ContentRating
+  doodleRelay: string[]
+  flockTogether: string[]
+  blendIn: WordGrid[]
+  slipUp: string[]
+}
+
+export interface ParlorDeckSummary {
+  id: string
+  title: string
+  rating: ContentRating
+  /** How many cards each game gets, by the game's id */
+  cards: Record<string, number>
+  updatedAt: string
+}
+
+export interface ParlorShelf {
+  decks: ParlorDeckSummary[]
+  /** How many of our own cards this host's parties have had, of how many there are */
+  seen: number
+  inAll: number
+}
+
+export interface ParlorDeckDetail {
+  id: string
+  deck: PersonalDeck
+}
 
 /** One line, from finger down to finger up, on a 1000 × 1000 page. */
 export interface Stroke {
@@ -1561,6 +1604,8 @@ export interface ParlorStageView {
   version: number
   phase: ParlorPhase
   rating: ContentRating
+  /** The name of the host's own deck they're playing with (#164), or null for ours. Never what's in it */
+  deck: string | null
   players: ParlorPlayerView[]
   round: number
   /** The game being played, or the last one; null before the first round */
@@ -1572,6 +1617,8 @@ export interface ParlorStageView {
   flock: FlockView | null
   blend: BlendView | null
   slip: SlipView | null
+  blackjack: BlackjackView | null
+  poker: PokerView | null
   serverNow: string
 }
 
@@ -1635,6 +1682,139 @@ export interface ParlorPlayerScreen {
   card: BlendCardView | null
   /** Slip-Up: this player's part in the turn, and what they can do now; null when they aren't in the round */
   part: SlipPartView | null
+  /** Blackjack: what this player can do now; null when they aren't in the game */
+  turn: BlackjackTurnView | null
+  /** Poker: this player's own two cards, and what they can do now; null when they aren't in the game */
+  cards: PokerCardsView | null
+}
+
+/** A playing card: its rank, then its suit. "QS" is the queen of spades, and "TH" the ten of hearts. */
+export type CardCode = string
+
+export type BlackjackStageName = 'betting' | 'playing' | 'settled' | 'scores'
+export type BlackjackMove = 'hit' | 'stand' | 'double' | 'split'
+export type BlackjackResultName = 'lost' | 'bust' | 'push' | 'won' | 'blackjack'
+
+/** A game of Blackjack (#165). Everyone's cards are face up, except the house's second until the hand is settled. */
+export interface BlackjackView {
+  stage: BlackjackStageName
+  hand: number
+  hands: number
+  deadline: string | null
+  /** Only the first while people are playing */
+  house: CardCode[]
+  /** What they come to, once they're all there to see */
+  houseTotal: number | null
+  players: BlackjackSeatView[]
+}
+
+export interface BlackjackSeatView {
+  seatId: string
+  name: string
+  /** In front of them: what they've bet has left it */
+  chips: number
+  bet: number | null
+  /** Has bet, or has played, depending on the stage */
+  done: boolean
+  /** They had run out, and got a few chips to carry on with */
+  onTheHouse: boolean
+  /** What the hand won or cost them, once it's settled */
+  change: number | null
+  /** None once the cards are dealt: they're sitting this one out */
+  hands: BlackjackHandView[]
+  /** Once the game is over: what it gave them */
+  points: number | null
+}
+
+export interface BlackjackHandView {
+  cards: CardCode[]
+  total: number
+  /** An ace in it still counts as 11 */
+  soft: boolean
+  bet: number
+  done: boolean
+  result: BlackjackResultName | null
+}
+
+export interface BlackjackTurnView {
+  round: number
+  hand: number
+  /** Moves made in this hand: sent back with the next one */
+  step: number
+  canBet: boolean
+  leastBet: number
+  /** Which of their hands they're deciding about, from 0; null when there's nothing to decide */
+  active: number | null
+  moves: BlackjackMove[]
+  canGoOn: boolean
+}
+
+export type PokerStageName = 'betting' | 'handOver' | 'scores'
+export type PokerMove = 'fold' | 'check' | 'call' | 'raise'
+
+/** A game of Poker (#165). Nobody's own two cards are in it until they're on the table, nor any that are still to come. */
+export interface PokerView {
+  stage: PokerStageName
+  hand: number
+  hands: number
+  deadline: string | null
+  smallBlind: number
+  bigBlind: number
+  /** The cards turned so far */
+  board: CardCode[]
+  /** Everything put in during this hand */
+  pot: number
+  /** Whose turn it is */
+  up: string | null
+  /** In the order they sit */
+  players: PokerSeatView[]
+  /** Who won what, once the hand is over */
+  pots: { chips: number; winners: string[]; hand: string | null }[]
+}
+
+export interface PokerSeatView {
+  seatId: string
+  name: string
+  chips: number
+  /** Put in during this betting round */
+  bet: number
+  button: boolean
+  /** Was dealt cards for this hand */
+  inHand: boolean
+  folded: boolean
+  allIn: boolean
+  /** Let their time run out, and hasn't been back */
+  away: boolean
+  lastMove: PokerMove | null
+  /** Only once they're on the table */
+  cards: CardCode[] | null
+  /** What those cards make with the board */
+  shows: string | null
+  won: number
+  /** Has lost every chip */
+  out: boolean
+  /** Once the game is over: what it gave them */
+  points: number | null
+}
+
+/** For this player's own phone only. */
+export interface PokerCardsView {
+  round: number
+  hand: number
+  /** Sent back with the next move */
+  turn: number
+  cards: CardCode[]
+  /** What they make with the board so far */
+  makes: string | null
+  isUp: boolean
+  /** What it costs to stay in; 0 means they can check */
+  toCall: number
+  /** The least and the most they can raise the bet to; null when they can't */
+  raiseFrom: number | null
+  raiseTo: number | null
+  /** The hand is over, and nobody has seen their cards */
+  canShow: boolean
+  canGoOn: boolean
 }
 
 export interface RelayTaskView {

@@ -11,10 +11,12 @@ using ButlerDidIt.Api.Data;
 using ButlerDidIt.Api.Endpoints;
 using ButlerDidIt.Api.Escape;
 using ButlerDidIt.Api.Hubs;
+using ButlerDidIt.Api.Parlor;
 using ButlerDidIt.Escape.Engine;
 using ButlerDidIt.Game;
 using ButlerDidIt.Game.Engine;
 using ButlerDidIt.Game.Scenarios;
+using ButlerDidIt.Parlor.Decks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -64,7 +66,7 @@ public class IsolationTests(IsolationFactory app) : IClassFixture<IsolationFacto
 
     /// <summary>Everything host A owns.</summary>
     public sealed record World(Host A, Host B, string MysteryParty, string EscapeParty, SeatResponse Guest, SeatResponse EscapeGuest,
-        string Mystery, string Room, Guid Job, string CheckoutId, string EscapeOfB, SeatResponse GuestOfB);
+        string Mystery, string Room, Guid Job, string CheckoutId, string EscapeOfB, SeatResponse GuestOfB, Guid Deck);
 
     /// <summary>
     /// Routes anyone may call, without signing in, and why. Anything else must need a sign-in (a host's cookie or a
@@ -160,6 +162,10 @@ public class IsolationTests(IsolationFactory app) : IClassFixture<IsolationFacto
         var guest = await JoinAsync(mysteryParty.Code, "Gus");
         var escapeGuest = await JoinAsync(escapeParty.Code, "Esme");
 
+        // A's own deck for the parlor games.
+        var deck = (await Read<ParlorDeckDetail>(await a.Client.PostAsJsonAsync("/api/parlor-decks",
+            new PersonalDeck { Title = "Alice's Deck", DoodleRelay = ["Alice's secret phrase"] }, GameJson.Options))).Id;
+
         // A story the AI wrote for A, and what A's AI has cost this month.
         var job = Guid.NewGuid();
         using (var scope = app.Services.CreateScope())
@@ -191,7 +197,7 @@ public class IsolationTests(IsolationFactory app) : IClassFixture<IsolationFacto
         var guestOfB = await JoinAsync(escapeOfB.Code, "Bea");
 
         return app.World = new World(a, b, mysteryParty.Code, escapeParty.Code, guest, escapeGuest, mystery, room, job,
-            checkout[(checkout.LastIndexOf('/') + 1)..], escapeOfB.Code, guestOfB);
+            checkout[(checkout.LastIndexOf('/') + 1)..], escapeOfB.Code, guestOfB, deck);
     }
 
     private async Task<SeatResponse> JoinAsync(string code, string name) =>
@@ -313,6 +319,26 @@ public class IsolationTests(IsolationFactory app) : IClassFixture<IsolationFacto
         Assert.All(new[] { w.MysteryParty, w.EscapeParty }, code => Assert.Contains(list, p => p.Code == code && p.Status == PartyStatus.Lobby && p.PlayerCount == 1));
     }
 
+    [Fact]
+    public async Task Host_B_cannot_read_play_change_or_delete_host_As_deck()
+    {
+        var w = await WorldAsync();
+        var b = w.B.Client;
+        Assert.Empty((await Read<ParlorShelf>(await b.GetAsync("/api/parlor-decks"))).Decks);
+        Refused(HttpStatusCode.NotFound, await b.GetAsync($"/api/parlor-decks/{w.Deck}"), "read A's deck");
+        Refused(HttpStatusCode.NotFound, await b.PutAsJsonAsync($"/api/parlor-decks/{w.Deck}", new PersonalDeck { Title = "Mine now", SlipUp = ["Ha"] }, GameJson.Options), "change A's deck");
+        Refused(HttpStatusCode.NotFound, await b.DeleteAsync($"/api/parlor-decks/{w.Deck}"), "delete A's deck");
+        Refused(HttpStatusCode.BadRequest, await b.PostAsJsonAsync("/api/parties/parlor",
+            new CreateParlorPartyRequest(ContentRating.Mature, PartyMode.SharedScreen, DeckId: w.Deck), GameJson.Options), "host a party with A's deck");
+
+        // Not at B's own party either, where B is the host.
+        var party = await Read<PartyInfo>(await b.PostAsJsonAsync("/api/parties/parlor", new CreateParlorPartyRequest(ContentRating.Mature, PartyMode.SharedScreen), GameJson.Options));
+        await using var hub = await app.ConnectAsync(cookie: w.B.Cookie);
+        Assert.Contains("one of your own decks", await RefusedAsync(hub, nameof(PartyHub.ParlorUseDeck), party.Code, w.Deck));
+
+        Assert.Equal("Alice's Deck", Assert.Single((await Read<ParlorShelf>(await w.A.Client.GetAsync("/api/parlor-decks"))).Decks).Title);
+    }
+
     /// <summary>Every hub method that takes a party code is a host control. Found by reflection, so a new one is covered too.</summary>
     private static List<MethodInfo> HostControls() =>
         typeof(PartyHub).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
@@ -321,7 +347,7 @@ public class IsolationTests(IsolationFactory app) : IClassFixture<IsolationFacto
 
     private static object?[] Arguments(MethodInfo method, string code) =>
         method.GetParameters().Select((p, i) => i == 0 ? code
-            : p.ParameterType == typeof(Guid) ? Guid.NewGuid()
+            : p.ParameterType == typeof(Guid) || p.ParameterType == typeof(Guid?) ? Guid.NewGuid()
             : p.ParameterType == typeof(int) ? 5
             : p.ParameterType == typeof(bool) ? false
             : p.ParameterType.IsEnum ? Enum.GetValues(p.ParameterType).GetValue(0)

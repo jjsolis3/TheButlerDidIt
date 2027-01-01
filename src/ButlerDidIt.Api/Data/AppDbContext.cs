@@ -34,6 +34,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     public DbSet<BillingEventEntity> BillingEvents => Set<BillingEventEntity>();
     public DbSet<AlertEntity> Alerts => Set<AlertEntity>();
     public DbSet<GameStartEntity> GameStarts => Set<GameStartEntity>();
+    public DbSet<ParlorDeckEntity> ParlorDecks => Set<ParlorDeckEntity>();
+    public DbSet<SeenCardEntity> SeenCards => Set<SeenCardEntity>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -52,6 +54,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
         b.Entity<EscapeRoomEntity>().HasIndex(r => r.OwnerUserId);
         b.Entity<EscapeRoomEntity>().Property(r => r.Document).HasColumnType("jsonb");
         b.Entity<EscapeRoomEntity>().Property(r => r.ContentRating).HasConversion<string>().HasMaxLength(20);
+
+        // Parlor decks (#164): a host's own, and which of ours their parties have had.
+        b.Entity<ParlorDeckEntity>(e =>
+        {
+            e.HasIndex(x => x.OwnerUserId);
+            e.Property(x => x.Document).HasColumnType("jsonb");
+            e.Property(x => x.Rating).HasConversion<string>().HasMaxLength(20);
+        });
+        b.Entity<SeenCardEntity>().HasIndex(c => new { c.HostUserId, c.Text });
 
         // Documents are stored as jsonb rather than text: Postgres validates the
         // JSON and lets you query inside it, e.g.

@@ -45,7 +45,7 @@ public static class DoodleRelay
         var round = new RelayRound
         {
             Seats = seats,
-            Pads = ParlorEngine.Prompts(s, decks.DoodleRelay.For(s.Rating), rng, seats.Count).Select(p => new RelayPad { Phrase = p }).ToList(),
+            Pads = ParlorEngine.Prompts(s, s.Deck?.DoodleRelay ?? [], decks.DoodleRelay.For(s.Rating), rng, seats.Count).Select(p => new RelayPad { Phrase = p }).ToList(),
             Steps = Math.Min(seats.Count, MaxSteps),
         };
         OpenStep(round, s, now);

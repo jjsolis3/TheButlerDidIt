@@ -1,0 +1,248 @@
+using ButlerDidIt.Game;
+using ButlerDidIt.Game.Engine;
+
+namespace ButlerDidIt.Parlor.Engine;
+
+/// <summary>
+/// Blackjack (#165): get closer to 21 than the house, without going over.
+///
+/// - Everyone plays against the house and nobody against each other, so all bet at once and all play at once. Twelve
+///   people taking turns would be twelve times as long a wait.
+/// - A picture card is 10, and an ace 11, or 1 when 11 would be too many.
+/// - Hit, stand, double (twice the bet, one more card) and split (two cards worth the same become two hands, once; split
+///   aces get one card each).
+/// - The house draws up to 17 and then stands. It looks at its second card first: with 21 it has won at once, except
+///   from anyone with 21 themselves.
+/// - 21 with the first two cards pays 3 for every 2. Otherwise a win pays the bet.
+/// - Cards come from an endless shoe, every card as likely every time, so there's nothing to count.
+/// - Whoever runs out gets a few chips on the house: they're only a score, and nobody should have to sit and watch.
+/// </summary>
+public static class Blackjack
+{
+    public const int Hands = 6;
+    public const int StartWith = 200;
+    public const int MinBet = 10;
+
+    /// <summary>What someone with too little left to bet gets to carry on with.</summary>
+    public const int OnTheHouse = 20;
+
+    public const int HouseStandsOn = 17;
+
+    public static TimeSpan? TimeToBet(Pace pace) => pace switch
+    {
+        Pace.NoClock => null,
+        Pace.Quick => TimeSpan.FromSeconds(12),
+        Pace.Relaxed => TimeSpan.FromSeconds(40),
+        _ => TimeSpan.FromSeconds(20),
+    };
+
+    public static TimeSpan? TimeToPlay(Pace pace) => pace switch
+    {
+        Pace.NoClock => null,
+        Pace.Quick => TimeSpan.FromSeconds(25),
+        Pace.Relaxed => TimeSpan.FromSeconds(75),
+        _ => TimeSpan.FromSeconds(45),
+    };
+
+    /// <summary>How long a settled hand stays up before the next one.</summary>
+    public static TimeSpan? TimeToLook(Pace pace) => pace switch
+    {
+        Pace.NoClock => null,
+        Pace.Quick => TimeSpan.FromSeconds(8),
+        Pace.Relaxed => TimeSpan.FromSeconds(20),
+        _ => TimeSpan.FromSeconds(12),
+    };
+
+    internal static BlackjackRound Deal(ParlorState s, DateTimeOffset now) => new()
+    {
+        Seats = s.Players.Select(p => new RoundSeat(p.SeatId, p.Name)).ToList(),
+        Players = s.Players.Select(p => new BlackjackPlayer { SeatId = p.SeatId, Chips = StartWith }).ToList(),
+        Deadline = now + TimeToBet(s.Pace),
+    };
+
+    // ------------------------------------------------------------------ counting
+
+    /// <summary>What the cards come to, and whether an ace in them still counts as 11 ("soft": one more card can't break it).</summary>
+    public static (int Total, bool Soft) Count(IReadOnlyList<string> cards)
+    {
+        var total = cards.Sum(Worth);
+        var aces = cards.Count(c => Cards.Rank(c) == 14);
+        for (; total > 21 && aces > 0; aces--) total -= 10;
+        return (total, aces > 0);
+    }
+
+    private static int Worth(string card) => Cards.Rank(card) switch { 14 => 11, > 10 => 10, var n => n };
+
+    private static bool IsNatural(IReadOnlyList<string> cards) => cards.Count == 2 && Count(cards).Total == 21;
+
+    public static BlackjackPlayer? Find(BlackjackRound r, Guid seatId) => r.Players.FirstOrDefault(p => p.SeatId == seatId);
+
+    /// <summary>The hand they're deciding about, or null when they're done (or sitting this one out).</summary>
+    public static BlackjackHand? Active(BlackjackRound r, BlackjackPlayer p) => r.Stage == BlackjackStage.Playing ? p.Hands.FirstOrDefault(h => !h.Done) : null;
+
+    /// <summary>What they can do with that hand.</summary>
+    public static IReadOnlyList<BlackjackMove> Moves(BlackjackRound r, BlackjackPlayer p)
+    {
+        if (Active(r, p) is not { } hand) return [];
+        List<BlackjackMove> moves = [BlackjackMove.Hit, BlackjackMove.Stand];
+        // Both put the same bet down again.
+        if (hand.Cards.Count == 2 && p.Chips >= hand.Bet)
+        {
+            moves.Add(BlackjackMove.Double);
+            if (p.Hands.Count == 1 && Worth(hand.Cards[0]) == Worth(hand.Cards[1])) moves.Add(BlackjackMove.Split);
+        }
+        return moves;
+    }
+
+    // ------------------------------------------------------------------ playing
+
+    internal static void Bet(BlackjackRound r, ParlorState s, PlaceBet c)
+    {
+        var p = Find(r, c.SeatId) ?? throw new GameRuleException("You're in from the next round.");
+        if (c.Chips < MinBet) throw new GameRuleException($"Bet at least {MinBet} chips.");
+        if (c.Chips > p.Chips) throw new GameRuleException($"You have {p.Chips} chips.");
+        p.Bet = c.Chips;
+        p.Chips -= c.Chips;
+        if (r.Players.All(x => x.Bet is not null)) CloseBets(r, s, c.Now);
+    }
+
+    /// <summary>The cards go out to everyone who bet.</summary>
+    private static void CloseBets(BlackjackRound r, ParlorState s, DateTimeOffset now)
+    {
+        var playing = r.Players.Where(p => p.Bet is not null).ToList();
+        if (playing.Count == 0) { Next(r, s, now); return; }
+        foreach (var p in playing) p.Hands = [new BlackjackHand { Bet = p.Bet!.Value, Cards = [Draw(r, s), Draw(r, s)] }];
+        r.House = [Draw(r, s), Draw(r, s)];
+        r.Stage = BlackjackStage.Playing;
+        r.Deadline = now + TimeToPlay(s.Pace);
+        foreach (var hand in playing.Select(p => p.Hands[0])) hand.Done = IsNatural(hand.Cards) || IsNatural(r.House);
+        SettleIfDone(r, s, now);
+    }
+
+    internal static void Play(BlackjackRound r, ParlorState s, PlayHand c)
+    {
+        var p = Find(r, c.SeatId) ?? throw new GameRuleException("You're in from the next round.");
+        if (!Moves(r, p).Contains(c.Move)) throw new GameRuleException(Active(r, p) is null ? "You're done with this hand." : "You can't do that with this hand.");
+        var hand = Active(r, p)!;
+        p.Step++;
+        switch (c.Move)
+        {
+            case BlackjackMove.Hit:
+                hand.Cards.Add(Draw(r, s));
+                break;
+            case BlackjackMove.Stand:
+                hand.Done = true;
+                break;
+            case BlackjackMove.Double:
+                p.Chips -= hand.Bet;
+                hand.Bet *= 2;
+                hand.Cards.Add(Draw(r, s));
+                hand.Done = true;
+                break;
+            case BlackjackMove.Split:
+                p.Chips -= hand.Bet;
+                var second = new BlackjackHand { Bet = hand.Bet, Cards = [hand.Cards[1]] };
+                hand.Cards.RemoveAt(1);
+                p.Hands.Add(second);
+                foreach (var h in p.Hands)
+                {
+                    var aces = Cards.Rank(h.Cards[0]) == 14;
+                    h.Cards.Add(Draw(r, s));
+                    h.Done = aces;
+                }
+                break;
+        }
+        foreach (var h in p.Hands) h.Done |= Count(h.Cards).Total >= 21; // nothing left to decide
+        SettleIfDone(r, s, c.Now);
+    }
+
+    internal static void TimeIsUp(BlackjackRound r, ParlorState s, DateTimeOffset now)
+    {
+        switch (r.Stage)
+        {
+            case BlackjackStage.Betting: CloseBets(r, s, now); break; // whoever hasn't bet sits this one out
+            case BlackjackStage.Playing: Settle(r, s, now); break; // and whoever hasn't decided stands
+            case BlackjackStage.Settled: Next(r, s, now); break;
+        }
+    }
+
+    internal static void SomeoneLeft(BlackjackRound r, ParlorState s, Guid seatId, DateTimeOffset now)
+    {
+        r.Players.RemoveAll(p => p.SeatId == seatId);
+        r.Seats.RemoveAll(x => x.SeatId == seatId);
+        if (r.IsOver) return;
+        if (r.Players.Count == 0) Finish(r, s);
+        else if (r.Stage == BlackjackStage.Betting && r.Players.All(p => p.Bet is not null)) CloseBets(r, s, now);
+        else if (r.Stage == BlackjackStage.Playing) SettleIfDone(r, s, now);
+    }
+
+    // ------------------------------------------------------------------ settling
+
+    private static void SettleIfDone(BlackjackRound r, ParlorState s, DateTimeOffset now)
+    {
+        if (r.Players.All(p => p.Hands.All(h => h.Done))) Settle(r, s, now);
+    }
+
+    /// <summary>The house turns its second card, draws if anyone's bet still depends on it, and everyone is paid.</summary>
+    private static void Settle(BlackjackRound r, ParlorState s, DateTimeOffset now)
+    {
+        bool Natural(BlackjackPlayer p) => p.Hands.Count == 1 && IsNatural(p.Hands[0].Cards);
+        var houseNatural = IsNatural(r.House);
+        if (!houseNatural && r.Players.Any(p => !Natural(p) && p.Hands.Any(h => Count(h.Cards).Total <= 21)))
+            while (Count(r.House).Total < HouseStandsOn) r.House.Add(Draw(r, s));
+        var house = Count(r.House).Total;
+
+        foreach (var p in r.Players.Where(p => p.Hands.Count > 0))
+        {
+            var back = 0;
+            foreach (var h in p.Hands)
+            {
+                var total = Count(h.Cards).Total;
+                h.Done = true;
+                h.Result = total > 21 ? BlackjackResult.Bust
+                    : Natural(p) ? houseNatural ? BlackjackResult.Push : BlackjackResult.Blackjack
+                    : houseNatural ? BlackjackResult.Lost
+                    : house > 21 || total > house ? BlackjackResult.Won
+                    : total == house ? BlackjackResult.Push
+                    : BlackjackResult.Lost;
+                back += h.Result switch
+                {
+                    BlackjackResult.Blackjack => h.Bet + (3 * h.Bet + 1) / 2, // half a chip is rounded up
+                    BlackjackResult.Won => 2 * h.Bet,
+                    BlackjackResult.Push => h.Bet,
+                    _ => 0,
+                };
+            }
+            p.Chips += back;
+            p.Change = back - p.Hands.Sum(h => h.Bet);
+        }
+        r.Stage = BlackjackStage.Settled;
+        r.Deadline = now + TimeToLook(s.Pace);
+    }
+
+    /// <summary>The next hand, or the scores after the last.</summary>
+    internal static void Next(BlackjackRound r, ParlorState s, DateTimeOffset now)
+    {
+        if (r.Hand >= Hands) { Finish(r, s); return; }
+        r.Hand++;
+        r.House = [];
+        foreach (var p in r.Players)
+        {
+            (p.Bet, p.Hands, p.Step, p.Change) = (null, [], 0, null);
+            p.OnTheHouse = p.Chips < MinBet;
+            if (p.OnTheHouse) p.Chips = OnTheHouse;
+        }
+        r.Stage = BlackjackStage.Betting;
+        r.Deadline = now + TimeToBet(s.Pace);
+    }
+
+    private static void Finish(BlackjackRound r, ParlorState s)
+    {
+        r.Stage = BlackjackStage.Scores;
+        r.Deadline = null;
+        Chips.Award(s, r.Points, r.Players.Select(p => (p.SeatId, p.Chips)));
+    }
+
+    private static string Draw(BlackjackRound r, ParlorState s) =>
+        Cards.Pack[new SeededRandom(s.Seed + 7919L * s.Round + 104_729L * ++r.Drawn).Next(Cards.Pack.Count)];
+}

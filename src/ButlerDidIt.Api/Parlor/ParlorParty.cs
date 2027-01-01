@@ -69,6 +69,18 @@ public sealed class ParlorSession(ParlorState state, ParlorDecks decks) : GameSe
     public override GameSummary Describe(bool isHost) => new(ContentId, ParlorGames.Title, ParlorModule.ContentId, State.Players.Count, ParlorGames.MaxPlayers);
     public override string? PhotoUrl(Guid seatId) => State.FindPlayer(seatId)?.PhotoUrl;
 
+    /// <summary>
+    /// Remembers which of our cards this change dealt (#164), in the same save, so the host's next evening starts with
+    /// others. Only ours: a host's own deck is theirs to play as often as they like.
+    /// </summary>
+    public override void OnSaving(AppDbContext db, Party party, GameSession previous)
+    {
+        var dealt = State.Dealt - ((ParlorSession)previous).State.Dealt;
+        if (dealt <= 0) return;
+        var ours = decks.CardsFor(State.Rating).ToHashSet();
+        foreach (var card in State.UsedPrompts.TakeLast(dealt).Where(ours.Contains)) db.SeenCards.Add(new SeenCardEntity { HostUserId = party.HostUserId, Text = card });
+    }
+
     public override GameSession AddPlayer(DateTimeOffset now, Guid seatId, string name, bool isHost, bool isLocal) =>
         Apply(new AddParlorPlayer(now, seatId, name, isHost, isLocal));
     public override GameSession RemovePlayer(DateTimeOffset now, Guid seatId) => Apply(new RemoveParlorPlayer(now, seatId));
@@ -86,10 +98,10 @@ public sealed class ParlorService(PartyRuntime runtime)
 }
 
 /// <summary>A game on the create page.</summary>
-public sealed record ParlorGameSummary(string Id, string Title, string Icon, string Summary, int MinPlayers, int MaxPlayers);
+public sealed record ParlorGameSummary(string Id, string Title, string Icon, string Summary, int MinPlayers, int MaxPlayers, bool AdultsOnly);
 
 public static class ParlorEndpoints
 {
     public static void MapParlorEndpoints(this IEndpointRouteBuilder app) =>
-        app.MapGet("/api/parlor-games", () => ParlorGames.All.Select(g => new ParlorGameSummary(g.Id, g.Title, g.Icon, g.Summary, g.MinPlayers, g.MaxPlayers)));
+        app.MapGet("/api/parlor-games", () => ParlorGames.All.Select(g => new ParlorGameSummary(g.Id, g.Title, g.Icon, g.Summary, g.MinPlayers, g.MaxPlayers, g.AdultsOnly)));
 }

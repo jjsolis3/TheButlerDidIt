@@ -22,6 +22,10 @@ public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogethe
     public IEnumerable<(ParlorGame Game, IParlorDeck Deck)> All =>
         [(ParlorGames.DoodleRelay, DoodleRelay), (ParlorGames.FlockTogether, FlockTogether), (ParlorGames.BlendIn, BlendIn), (ParlorGames.SlipUp, SlipUp)];
 
+    /// <summary>Every card, board and rule a party of this kind can be dealt, by the text that remembers it's been seen.</summary>
+    public IEnumerable<string> CardsFor(ContentRating rating) =>
+        [.. DoodleRelay.For(rating), .. FlockTogether.For(rating), .. BlendIn.For(rating).Select(b => b.Topic), .. SlipUp.For(rating), .. SlipUp.Rules];
+
     /// <summary>Every problem with every deck. The app refuses to start with any, like a broken mystery or room.</summary>
     public List<string> Problems() => All.SelectMany(d => d.Deck.Problems().Select(p => $"{d.Game.Id}: {p}")).ToList();
 }
@@ -90,19 +94,22 @@ public sealed record TopicDeck : IParlorDeck
     {
         if (deck.Count < MinTopics) yield return $"the {name} deck needs at least {MinTopics} topics, and has {deck.Count}";
         foreach (var p in DeckChecks.Twice($"the {name} deck", deck.Select(t => t.Topic))) yield return p;
-        foreach (var t in deck)
-        {
-            if (t.Words.Count != WordsPerTopic) yield return $"“{t.Topic}” needs {WordsPerTopic} words, and has {t.Words.Count}";
-            foreach (var p in DeckChecks.Lengths(t.Words.Prepend(t.Topic), MaxLength)) yield return p;
-            // "Star" and "Stars" on one board couldn't be told apart when the clues are checked.
-            for (var i = 0; i < t.Words.Count; i++)
-                for (var j = i + 1; j < t.Words.Count; j++)
-                    if (LooseText.SameThing(t.Words[i], t.Words[j])) yield return $"“{t.Words[i]}” and “{t.Words[j]}” in “{t.Topic}” are the same word";
-        }
+        foreach (var p in deck.SelectMany(t => t.Problems())) yield return p;
     }
 }
 
-public sealed record WordGrid(string Topic, IReadOnlyList<string> Words);
+public sealed record WordGrid(string Topic, IReadOnlyList<string> Words)
+{
+    public IEnumerable<string> Problems()
+    {
+        if (Words.Count != TopicDeck.WordsPerTopic) yield return $"“{Topic}” needs {TopicDeck.WordsPerTopic} words, and has {Words.Count}";
+        foreach (var p in DeckChecks.Lengths(Words.Prepend(Topic), TopicDeck.MaxLength)) yield return p;
+        // "Star" and "Stars" on one board couldn't be told apart when the clues are checked.
+        for (var i = 0; i < Words.Count; i++)
+            for (var j = i + 1; j < Words.Count; j++)
+                if (LooseText.SameThing(Words[i], Words[j])) yield return $"“{Words[i]}” and “{Words[j]}” in “{Topic}” are the same word";
+    }
+}
 
 /// <summary>Slip-Up's phrases to describe, and the rules to describe them by. The rules are for everyone, so there's one list.</summary>
 public sealed record SlipDeck : IParlorDeck

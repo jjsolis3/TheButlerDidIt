@@ -14,7 +14,7 @@
 
 # Terms of Service
 
-_Last updated: October 7, 2026_
+_Last updated: January 1, 2027_
 
 These terms are an agreement between you and {{Operator}} ("we", "us"), who runs {{SiteName}} at {{SiteUrl}}. By creating an account, buying a plan or joining a party, you agree to them, and to our [Privacy Policy](/privacy) and [Refund Policy](/refunds). If you don't agree, please don't use the site.
 
@@ -27,7 +27,11 @@ These terms are an agreement between you and {{Operator}} ("we", "us"), who runs
 
 ## What we provide
 
-{{SiteName}} lets you host murder-mystery parties and escape rooms, played on a TV and on guests' phones, and print party kits. Where the site's AI features are on, it can also write mysteries and rooms for you, and give the characters voices and the rooms pictures.
+{{SiteName}} lets you host murder-mystery parties, escape rooms and parlor games, played on a TV and on guests' phones, and print party kits. Where the site's AI features are on, it can also write mysteries and rooms for you, and give the characters voices and the rooms pictures.
+
+**Chips are only a score.** The card games for Adults parties, Blackjack and Poker, count pretend chips. Everyone starts each game with the same number. Chips have no value: nobody can buy, sell, give away, keep or cash them in, and we offer no prizes. Please don't use {{SiteName}} to play for money or anything else of value.
+
+<!-- REVIEW: gambling. The card games (#165) are free of stakes by design: no purchases of chips, no prizes, nothing kept after a game, adults only. Some states look at whether virtual chips are a "thing of value" (Washington, for one, when players could buy more). Check that this wording and design are enough in the states you sell to, and that Stripe is happy with it. -->
 
 We may change, add or remove features. We work to keep the site running, but we can't promise it will always be available or free of mistakes.
 

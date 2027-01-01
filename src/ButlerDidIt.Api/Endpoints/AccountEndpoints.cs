@@ -29,7 +29,8 @@ public sealed record AccountUsage(int MysteriesThisMonth, int EscapeRoomsThisMon
 /// <param name="Mysteries">Their own copies and AI-written mysteries.</param>
 /// <param name="EscapeRooms">Rooms the AI wrote for them.</param>
 /// <param name="Escapes">Games of theirs that escaped.</param>
-public sealed record AccountLibrary(int Parties, int Mysteries, int EscapeRooms, int Escapes);
+/// <param name="ParlorDecks">Their own decks for the parlor games.</param>
+public sealed record AccountLibrary(int Parties, int Mysteries, int EscapeRooms, int Escapes, int ParlorDecks);
 
 public sealed record ProfileRequest(string DisplayName);
 public sealed record ChangeEmailRequest(string NewEmail, string Password);
@@ -78,7 +79,8 @@ public static class AccountEndpoints
                 await parties.CountAsync(p => p.HiddenAt == null, ct),
                 await db.Scenarios.CountAsync(s => s.OwnerUserId == user.Id && s.ArchivedAt == null, ct),
                 await db.EscapeRooms.CountAsync(r => r.OwnerUserId == user.Id, ct),
-                await db.EscapeResults.CountAsync(r => r.HostUserId == user.Id && r.Escaped, ct));
+                await db.EscapeResults.CountAsync(r => r.HostUserId == user.Id && r.Escaped, ct),
+                await db.ParlorDecks.CountAsync(d => d.OwnerUserId == user.Id, ct));
             return Results.Ok(new AccountView(user.DisplayName, user.Email ?? "", user.EmailConfirmed, user.IsAdmin, email.IsConfigured, usage, library,
                 await Access.ForAsync(db, user, now, ct) with { Payments = billing.Enabled }));
         });
@@ -217,6 +219,8 @@ public static class AccountEndpoints
                 .Select(s => new { s.Id, s.Title, s.Source, s.UpdatedAt, Document = JsonDocument.Parse(s.Document).RootElement });
             var rooms = (await db.EscapeRooms.AsNoTracking().Where(r => r.OwnerUserId == user.Id).OrderBy(r => r.CreatedAt).ToListAsync(ct))
                 .Select(r => new { r.Id, r.Title, r.CreatedAt, Document = JsonDocument.Parse(r.Document).RootElement });
+            var decks = (await db.ParlorDecks.AsNoTracking().Where(d => d.OwnerUserId == user.Id).OrderBy(d => d.CreatedAt).ToListAsync(ct))
+                .Select(d => new { d.Id, d.Title, d.CreatedAt, Document = JsonDocument.Parse(d.Document).RootElement });
             var escapes = await db.EscapeResults.AsNoTracking().Where(r => r.HostUserId == user.Id).OrderBy(r => r.FinishedAt)
                 .Select(r => new { r.RoomId, r.Escaped, r.Score, r.ElapsedSeconds, r.HintsUsed, r.PlayerCount, r.Team, r.FinishedAt }).ToListAsync(ct);
             var aiUsage = await db.AiUsage.AsNoTracking().Where(u => u.HostUserId == user.Id)
@@ -232,7 +236,9 @@ public static class AccountEndpoints
                 Plays = await db.PlayRecords.AsNoTracking().Where(r => r.HostUserId == user.Id).OrderBy(r => r.FinishedAt)
                     .Select(r => new { r.Kind, r.ContentId, r.FinishedAt, r.PlayerCount, r.DurationSeconds, r.Accusers, r.Correct, r.Escaped, r.HintsUsed })
                     .ToListAsync(ct),
-                Parties = parties, Mysteries = mysteries, EscapeRooms = rooms, Escapes = escapes, AiUsage = aiUsage,
+                Parties = parties, Mysteries = mysteries, EscapeRooms = rooms, ParlorDecks = decks, Escapes = escapes, AiUsage = aiUsage,
+                // Which of our cards their parlor evenings have had (#164), so they aren't dealt again too soon.
+                ParlorCardsSeen = await db.SeenCards.AsNoTracking().Where(c => c.HostUserId == user.Id).Select(c => c.Text).Distinct().OrderBy(t => t).ToListAsync(ct),
                 // Trials, free access, subscriptions and passes (#100, #101). Payments themselves are at Stripe, on the invoices.
                 Plans = await db.AccessGrants.AsNoTracking().Where(g => g.UserId == user.Id).OrderBy(g => g.StartsAt)
                     .Select(g => new { g.Kind, g.Games, g.StartsAt, g.EndsAt, g.RevokedAt, g.Status, g.RenewsAt, g.PeriodStart, g.Note }).ToListAsync(ct),
@@ -286,6 +292,8 @@ public static class AccountEndpoints
                 await db.MediaJobs.Where(j => scenarioIds.Contains(j.ScenarioId) || roomJobIds.Contains(j.ScenarioId)).ExecuteDeleteAsync(ct);
                 await db.Scenarios.Where(s => s.OwnerUserId == user.Id).ExecuteDeleteAsync(ct);
                 await db.EscapeRooms.Where(r => r.OwnerUserId == user.Id).ExecuteDeleteAsync(ct);
+                await db.ParlorDecks.Where(d => d.OwnerUserId == user.Id).ExecuteDeleteAsync(ct);
+                await db.SeenCards.Where(c => c.HostUserId == user.Id).ExecuteDeleteAsync(ct);
                 await db.GenerationJobs.Where(j => j.HostUserId == user.Id).ExecuteDeleteAsync(ct);
                 await db.EscapeResults.Where(r => r.HostUserId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.HostUserId, "").SetProperty(r => r.Team, ""), ct);
                 // Insights (#130): what was played of their own mysteries and rooms goes with them. Their games of anyone

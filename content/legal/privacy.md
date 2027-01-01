@@ -24,14 +24,15 @@ The short version: we collect what the games need and little else. We don't sell
 **If you host (you have an account)**
 
 - your name, your email address, and your password, which we store only in a scrambled form (a "hash") that can't be turned back into the password;
-- your parties, the mysteries and escape rooms you write, edit or have the AI write, the files you upload, and your saved party settings;
+- your parties, the mysteries, escape rooms and parlor-game decks you write, edit or have the AI write, what you tell the AI to write about, the files you upload, and your saved party settings;
+- which of our parlor-game cards your parties have had, so that the next one starts with others. You can clear this under My decks;
 - your plan: your free trial, and, if you pay, the dates of your plan and the references Stripe gives us for you and your subscription. We never see or store your card number;
 - when you created your account, and what the AI features cost for your games.
 
 **If you're a guest (no account)**
 
 - the name you type to join a party. A first name or a nickname is all the game needs;
-- what you do in the game: the character you play, your accusations and puzzle answers, any questions you ask the characters, and in the parlor games, what you draw and write, who you vote for, and when you press the buzzer;
+- what you do in the game: the character you play, your accusations and puzzle answers, any questions you ask the characters, and in the parlor games, what you draw and write, who you vote for, when you press the buzzer, and what you bet and play in the card games;
 - your private notes, if you write any;
 - a costume selfie, only if you choose to add one (see below);
 - a rating of the game and, on Adults games only, a short comment. These are stored without your name.
@@ -77,16 +78,16 @@ We don't sell personal information, and we don't share it for advertising.
 
 - **Games that never finished** are deleted, with everything their guests shared, {{IdlePartyDays}} days after they were last used.
 - **Finished games** lose their guests' notes, selfies and places at the party {{FinishedPartyDays}} days after the party. The game's outcome and the names guests typed stay, so the host's recap keeps working, until the host deletes their account (or asks us to delete it sooner).
-- **Parlor-game drawings, guesses, answers, clues and votes** are kept until the next round begins or the host ends the evening at the latest, and then deleted. The scores stay.
+- **Parlor-game drawings, guesses, answers, clues, votes, cards and bets** are kept until the next round begins or the host ends the evening at the latest, and then deleted. The scores stay.
 - **Leaderboards** keep times and the number of players. The players' names are shown only to the host who ran the game.
 - **Ratings and play statistics** are kept without names.
-- **Host accounts** are kept until you delete yours. Deleting your account removes your account, your plan, your parties with their guests' information, and your own mysteries, rooms and files. We keep leaderboard times and the record of AI costs without your name. Stripe keeps its own records of your payments, as tax law requires.
+- **Host accounts** are kept until you delete yours. Deleting your account removes your account, your plan, your parties with their guests' information, and your own mysteries, rooms, decks and files. We keep leaderboard times and the record of AI costs without your name. Stripe keeps its own records of your payments, as tax law requires.
 - **Messages from Stripe** about payments are kept for 90 days.
 - **Backups** of our database are kept for up to {{BackupMonths}} months, so something deleted from the site disappears from the backups as they're replaced.
 
 ## AI features
 
-When the site's AI features are on, the AI providers listed above receive the text they need to play their part: the story, the characters, the names guests typed and the questions they ask the characters, to write answers, hints and the game master's lines, and the story's words, to make voices and pictures. They never receive email addresses, payment details, private notes or photos.
+When the site's AI features are on, the AI providers listed above receive the text they need to play their part: the story, the characters, the names guests typed and the questions they ask the characters, to write answers, hints and the game master's lines, and the story's words, to make voices and pictures. When a host has the AI write a mystery, a room or a deck, they also receive what the host asks for, including what the host says about their group. They never receive email addresses, payment details, private notes or photos.
 
 <!-- REVIEW: check each AI provider's terms for whether it keeps what it receives, or trains on it, and say so here. Most providers' paid API terms say they don't train on it. -->
 

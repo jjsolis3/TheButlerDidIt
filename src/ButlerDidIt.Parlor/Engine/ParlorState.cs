@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using ButlerDidIt.Game.Scenarios;
+using ButlerDidIt.Parlor.Decks;
 
 namespace ButlerDidIt.Parlor.Engine;
 
@@ -36,8 +37,14 @@ public sealed class ParlorState
     public int Version { get; set; }
     public ParlorPhase Phase { get; set; }
 
-    /// <summary>Which deck the prompts come from.</summary>
+    /// <summary>Which of our decks the prompts come from.</summary>
     public ContentRating Rating { get; set; }
+
+    /// <summary>
+    /// The host's own deck (#164), dealt before ours, or null. A copy: changing or deleting the deck later can't change
+    /// an evening that's under way.
+    /// </summary>
+    public PersonalDeck? Deck { get; set; }
 
     /// <summary>Everything dealt comes from this and the round's number. Picked by the server when the party is made.</summary>
     public long Seed { get; set; }
@@ -51,8 +58,14 @@ public sealed class ParlorState
     public string? GameId { get; set; }
     public Pace Pace { get; set; }
 
-    /// <summary>Prompts already dealt this evening, so none comes up twice.</summary>
+    /// <summary>
+    /// Prompts this host's parties have had, the longest ago first: what earlier evenings saw (#164), then tonight's. A
+    /// prompt comes up again only when there's nothing newer.
+    /// </summary>
     public List<string> UsedPrompts { get; set; } = [];
+
+    /// <summary>How many have been dealt tonight. They're the last ones in <see cref="UsedPrompts"/>.</summary>
+    public int Dealt { get; set; }
 
     /// <summary>Doodle Relay's round.</summary>
     public RelayRound? Relay { get; set; }
@@ -66,12 +79,18 @@ public sealed class ParlorState
     /// <summary>Slip-Up's round.</summary>
     public SlipRound? Slip { get; set; }
 
+    /// <summary>Blackjack's game.</summary>
+    public BlackjackRound? Blackjack { get; set; }
+
+    /// <summary>Poker's game.</summary>
+    public PokerRound? Poker { get; set; }
+
     /// <summary>The round being played or just finished, whichever game it is.</summary>
     [JsonIgnore]
-    public IParlorRound? Current => (IParlorRound?)Relay ?? (IParlorRound?)Flock ?? (IParlorRound?)Blend ?? Slip;
+    public IParlorRound? Current => new IParlorRound?[] { Relay, Flock, Blend, Slip, Blackjack, Poker }.FirstOrDefault(r => r is not null);
 
     /// <summary>Puts the last round away. What people drew, wrote and voted has done its job, and nothing shows it any more.</summary>
-    public void ClearRound() => (Relay, Flock, Blend, Slip) = (null, null, null, null);
+    public void ClearRound() => (Relay, Flock, Blend, Slip, Blackjack, Poker) = (null, null, null, null, null, null);
 
     public ParlorPlayer? FindPlayer(Guid seatId) => Players.FirstOrDefault(p => p.SeatId == seatId);
 

@@ -131,7 +131,7 @@ public sealed class GenerationJobEntity
     [MaxLength(300)]
     public string Progress { get; set; } = "";
 
-    /// <summary>The id of what was written: a mystery (or version), or for an escape-room job, the room.</summary>
+    /// <summary>The id of what was written: a mystery (or version), an escape room or a parlor deck.</summary>
     [MaxLength(120)]
     public string? ScenarioId { get; set; }
 
@@ -165,5 +165,8 @@ public enum GenerationKind
 
     /// <summary>A new escape room from a theme (see EscapeRoomGenerator).</summary>
     EscapeRoom,
+
+    /// <summary>A host's own deck for the parlor games (see ParlorDeckWriter).</summary>
+    ParlorDeck,
 }
 

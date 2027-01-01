@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { CheerBar, CheerOverlay } from '../components/Cheers'
 import { QrCode } from '../components/Scene'
-import { Button, ErrorText, StatusPill } from '../components/ui'
+import { Button, ErrorText, inputClass, StatusPill } from '../components/ui'
 import { WatchersPanel } from '../components/WatchersPanel'
 import { api } from '../lib/api'
 import { useCheers } from '../lib/cheers'
@@ -9,12 +9,15 @@ import { useParty } from '../lib/hub'
 import { PACES } from '../lib/partyOptions'
 import type { WatchingAs } from '../lib/seats'
 import { PARLOR_PALETTE, usePalette } from '../lib/theme'
-import type { Pace, ParlorGame, ParlorPlayerScreen, ParlorStageView, PartyInfo, RelayView } from '../lib/types'
+import type { Pace, ParlorDeckSummary, ParlorGame, ParlorPlayerScreen, ParlorStageView, PartyInfo, RelayView } from '../lib/types'
+import { BlackjackTv } from './BlackjackTv'
 import { BlendResult } from './BlendPages'
 import { BlendTv } from './BlendTv'
+import { CardGameResult } from './CardPages'
 import { FlockResult } from './FlockPages'
 import { FlockTv } from './FlockTv'
 import { ParlorClock } from './ParlorClock'
+import { PokerTv } from './PokerTv'
 import { PageShown, Scoreboard } from './RelayPages'
 import { RemovePlayer, type Act } from './RemovePlayer'
 import { SlipResult } from './SlipPages'
@@ -24,6 +27,10 @@ import { useStepSeconds } from './useStepSeconds'
 
 /** How long a drawing takes to draw itself again when its page is turned. */
 const REPLAY_SECONDS = 2.5
+
+/** The deck menu's two choices that aren't one of the host's saved decks. */
+const OURS = 'ours'
+const KEPT = 'kept'
 
 /**
  * An evening of parlor games on the TV (#156): who's here, the round being played, and the scores. While the pads are
@@ -54,6 +61,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
       }
     : undefined
   const relay = stage.relay
+  const cardGame = stage.blackjack ?? stage.poker
   const joining = stage.phase === 'lobby'
 
   return (
@@ -65,6 +73,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
             {info.title}
             {stage.round > 0 && ` · Round ${stage.round}`}
             {stage.rating === 'family' && ' · Family'}
+            {stage.deck && ` · 🎴 ${stage.deck}`}
           </p>
           {!joining && stage.phase !== 'finished' && (
             <p className="text-sm text-muted">
@@ -79,12 +88,15 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
         {stage.flock && stage.flock.stage !== 'scores' && <FlockTv stage={stage} flock={stage.flock} act={act} />}
         {stage.blend && stage.blend.stage !== 'scores' && <BlendTv stage={stage} blend={stage.blend} act={act} />}
         {stage.slip && stage.slip.stage !== 'scores' && <SlipTv stage={stage} slip={stage.slip} act={act} />}
+        {stage.blackjack && stage.blackjack.stage !== 'scores' && <BlackjackTv stage={stage} game={stage.blackjack} act={act} />}
+        {stage.poker && stage.poker.stage !== 'scores' && <PokerTv stage={stage} game={stage.poker} act={act} />}
         {stage.phase === 'playing' && stage.betweenRounds && (
           <div className="grid gap-8 lg:grid-cols-2">
             <section>
               {stage.flock && <FlockResult flock={stage.flock} />}
               {stage.blend && <BlendResult blend={stage.blend} />}
               {stage.slip && <SlipResult slip={stage.slip} />}
+              {cardGame && <CardGameResult game={cardGame} />}
               <h1 className="font-display mb-5 text-5xl">Scores so far</h1>
               <Scoreboard players={stage.players} large />
             </section>
@@ -172,8 +184,9 @@ function StartRound({ stage, act, again = false }: { stage: ParlorStageView; act
   const [picked, setPicked] = useState<string | null>(stage.game?.id ?? null)
   const [pace, setPace] = useState<Pace>(stage.round > 0 ? stage.pace : 'normal')
   useEffect(() => {
-    api.parlorGames().then(setGames, () => {})
-  }, [])
+    // The card games are for grown-ups (#165): a Family party doesn't get to see them.
+    api.parlorGames().then((all) => setGames(all.filter((g) => !g.adultsOnly || stage.rating === 'mature')), () => {})
+  }, [stage.rating])
   const game = games.find((g) => g.id === picked) ?? games[0]
   if (!game) return null
   const missing = game.minPlayers - stage.players.length
@@ -200,6 +213,7 @@ function StartRound({ stage, act, again = false }: { stage: ParlorStageView; act
           </label>
         ))}
       </div>
+      <DeckChoice stage={stage} act={act} />
       <Button className="px-8 py-3 text-lg" disabled={missing > 0} onClick={() => act('ParlorStart', game.id, pace)}>
         {again && game.id === stage.game?.id ? 'Play another round' : `Start ${game.title}`}
       </Button>
@@ -209,6 +223,32 @@ function StartRound({ stage, act, again = false }: { stage: ParlorStageView; act
         </p>
       )}
     </div>
+  )
+}
+
+/** Whose cards to play with (#164). Only for a host with a deck of their own that suits this party. */
+function DeckChoice({ stage, act }: { stage: ParlorStageView; act: NonNullable<Act> }) {
+  const [decks, setDecks] = useState<ParlorDeckSummary[]>([])
+  useEffect(() => {
+    api.parlorDecks().then((s) => setDecks(s.decks), () => {})
+  }, [])
+  const suits = decks.filter((d) => stage.rating === 'mature' || d.rating === 'family')
+  // The party has its own copy of the deck, so the one on the TV may have been renamed or deleted since.
+  const current = stage.deck === null ? OURS : (suits.find((d) => d.title === stage.deck)?.id ?? KEPT)
+  if (suits.length === 0 && current === OURS) return null
+  return (
+    <label className="flex flex-wrap items-center gap-3">
+      <span className="text-sm font-semibold">🎴 Cards</span>
+      <select className={`${inputClass} max-w-sm`} value={current} onChange={(e) => act('ParlorUseDeck', e.target.value === OURS ? null : e.target.value)}>
+        <option value={OURS}>The ones that come with the games</option>
+        {current === KEPT && <option value={KEPT}>{stage.deck}</option>}
+        {suits.map((d) => (
+          <option key={d.id} value={d.id}>
+            {d.title}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }
 

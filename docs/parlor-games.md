@@ -4,7 +4,7 @@ Parlor games are quick games for the whole room (#156). Everyone joins once, and
 
 ## The decks
 
-Each game has one file in `content/parlor/`, named after the game's id:
+Blackjack and Poker (#165) play with ordinary cards, so they have no deck to write. Each of the others has one file in `content/parlor/`, named after the game's id:
 
 ```jsonc
 // content/parlor/doodle-relay.json
@@ -57,7 +57,20 @@ The app checks every deck when it starts, and won't start with a broken one:
 - **Our own, always.** No lines from other games' cards, and no brands, famous characters or real people.
 - **Adults means cheeky, not crude.** Nothing about hurting people, and nothing you'd be sorry to see on a TV in front of the in-laws.
 
-An evening never deals the same prompt, board or phrase twice until the deck runs out.
+An evening never deals the same prompt, board or phrase twice until the deck runs out, and each new evening of a host starts with the ones their parties haven't had.
+
+## A host's own decks
+
+A host can write a deck of their own, or have the AI write one about their evening (**My decks** in the account menu, or *Which cards?* on the new party page, #164). One deck serves every game, and it can leave any of them out. It's kept in the database, not in `content/`, and only its owner sees it.
+
+| | Written by the AI | By hand |
+|---|---|---|
+| Doodle Relay, phrases to draw | asks for 40, happy with 24 | up to 200 |
+| Flock Together, questions | asks for 24, happy with 12 | up to 200 |
+| Blend In, boards of 16 words | asks for 8, happy with 4 | up to 30 |
+| Slip-Up, phrases to describe | asks for 50, happy with 30 | up to 200 |
+
+The lengths are the same as above. Slip-Up's rules are always ours: they're about how people talk, not what about. To try the AI's side without a real one, the Fake provider always writes *The Fake Vacation* (`FakeParlorDeck.json`).
 
 ## Names
 
@@ -67,11 +80,12 @@ The mechanics of a game can be reused, but names, card text and artwork belong t
 
 ## Adding a game
 
-1. **The name:** add it to `ParlorGames`, with how many can play.
+1. **The name:** add it to `ParlorGames`, with how many can play, and `AdultsOnly` if it has no place at a Family party.
 2. **The rules:** a round class that is an `IParlorRound`, a property for it on `ParlorState` (and in `Current`), the commands, and a static class with the rules, like `FlockTogether`. Add it to `ClearRound` too. Wire it into `ParlorEngine`: starting it, its commands, what happens when its time is up or someone leaves, and which late taps to ignore. The clock, calling time and the scores between rounds work from `IParlorRound`.
-3. **The deck:** a file in `content/parlor/` and a property on `ParlorDecks`, added to its `All` so it's checked at startup. Plain prompts can use `PromptDeck`; anything else gets a record of its own that is an `IParlorDeck`, like `TopicDeck`.
-4. **The views:** records in `ParlorViews.cs`, copied field by field in `ParlorProjector`, and mirrored in `src/web/src/lib/types.ts`. Anything secret needs a test that looks for it on every screen. If the secret is on show anyway (a word on a board), compare the screens with what they'd be had the secret been another, as `BlendInTests` does.
-5. **The live actions** in `PartyHub.Parlor.cs`: a player's take no party code (the seat token says who), and the host's take it first, so the isolation tests find them.
-6. **The screens:** a part for the TV (like `FlockTv`, shown by `ParlorStage`) and one for the phones (`FlockPhone`, shown by `ParlorPhone`) in `src/web/src/parlor/`, and its times in `PACES`.
+3. **The deck,** if it has one: a file in `content/parlor/` and a property on `ParlorDecks`, added to its `All` so it's checked at startup. Plain prompts can use `PromptDeck`; anything else gets a record of its own that is an `IParlorDeck`, like `TopicDeck`.
+4. **Hosts' own decks:** a list for it on `PersonalDeck` (and in its `Problems`, `Tidied` and `Trimmed`), a target in `ParlorDeckWriter`, its count in `ParlorDeckShelf`, and a field in `DeckEditor.tsx`. Pass it to `Prompts` before ours.
+5. **The views:** records in `ParlorViews.cs`, copied field by field in `ParlorProjector`, and mirrored in `src/web/src/lib/types.ts`. Anything secret needs a test that looks for it on every screen. If the secret is on show anyway (a word on a board), compare the screens with what they'd be had the secret been another, as `BlendInTests` does.
+6. **The live actions** in `PartyHub.Parlor.cs`: a player's take no party code (the seat token says who), and the host's take it first, so the isolation tests find them.
+7. **The screens:** a part for the TV (like `FlockTv`, shown by `ParlorStage`) and one for the phones (`FlockPhone`, shown by `ParlorPhone`) in `src/web/src/parlor/`, and its times in `PACES`.
 
 Joining, latecomers, the picker, rounds, scores, watching and cheers come with the evening.

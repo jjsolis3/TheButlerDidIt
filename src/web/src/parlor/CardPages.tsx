@@ -1,0 +1,54 @@
+import { useEffect, useState } from 'react'
+import { Button } from '../components/ui'
+import type { BlackjackView, PokerView } from '../lib/types'
+import { count, listNames } from './cardText'
+
+/** A number of chips, with a chip. */
+export const ChipCount = ({ n, className = '' }: { n: number; className?: string }) => (
+  <span className={`inline-flex items-center gap-[0.35em] whitespace-nowrap tabular-nums ${className}`}>
+    <span aria-hidden className="inline-block size-[0.8em] rounded-full bg-accent shadow-[inset_0_0_0_0.14em_var(--theme-accent),inset_0_0_0_0.22em_var(--theme-bg)]" />
+    {count(n)}
+    <span className="sr-only"> chips</span>
+  </span>
+)
+
+/**
+ * On to the next hand, from a phone. It can't be pressed right away: it appears where the last button was, and a double
+ * tap there would skip how the hand went.
+ */
+export function NextHandButton({ last, onPress }: { last: boolean; onPress: () => void }) {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 1500)
+    return () => clearTimeout(timer)
+  }, [])
+  return (
+    <Button className="w-full text-base" variant="ghost" disabled={!ready} onClick={onPress}>
+      {last ? 'See the scores' : 'Next hand'}
+    </Button>
+  )
+}
+
+/** How a game of Blackjack or Poker ended: by chips, and what each place is worth to the evening. */
+export function CardGameResult({ game, me }: { game: BlackjackView | PokerView; me?: string }) {
+  const players = [...game.players].sort((a, b) => (b.points ?? 0) - (a.points ?? 0) || b.chips - a.chips)
+  const first = players.filter((p) => p.points === 3).map((p) => p.name)
+  return (
+    <section className="mb-8 space-y-4" data-testid="cards-result">
+      <h2 className="font-display text-3xl">{first.length === 0 ? 'The table is empty!' : first.length > 1 ? `${listNames(first)} tie for first!` : `${first[0]} takes the table!`}</h2>
+      <ul className="space-y-1 text-lg">
+        {players.map((p) => (
+          <li key={p.seatId} className="flex items-baseline justify-between gap-4 rounded-lg border border-line bg-surface px-4 py-2">
+            <span className="min-w-0 flex-1 truncate">
+              {p.name}
+              {p.seatId === me && ' (you)'}
+            </span>
+            <ChipCount n={p.chips} className="text-muted" />
+            <span className={`w-10 text-right tabular-nums ${p.points ? 'text-accent' : 'text-muted'}`}>+{p.points ?? 0}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm text-muted">The first three places are worth 3, 2 and 1 points, except for whoever is last. The chips stay here: the next game starts afresh.</p>
+    </section>
+  )
+}

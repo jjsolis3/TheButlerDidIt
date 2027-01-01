@@ -39,9 +39,9 @@ export const PARLOR_MODES: { id: PartyMode; title: string; body: string }[] = [
 
 /** How long everyone gets each time (#156), in each game. The times are the server's (each game's TimeFor). */
 export const PACES: { id: Pace; title: string; body: Record<string, string> }[] = [
-  { id: 'normal', title: '🙂 Normal', body: { 'doodle-relay': '75 seconds to draw, 40 to guess', 'flock-together': '35 seconds to answer', 'blend-in': '40 seconds a clue, 2 minutes to vote', 'slip-up': 'A minute a turn' } },
-  { id: 'quick', title: '⚡ Quick', body: { 'doodle-relay': '45 seconds to draw, 25 to guess', 'flock-together': '20 seconds to answer', 'blend-in': '20 seconds a clue, a minute to vote', 'slip-up': '40 seconds a turn' } },
-  { id: 'relaxed', title: '🛋️ Relaxed', body: { 'doodle-relay': '2 minutes to draw, 1 to guess', 'flock-together': 'A minute to answer', 'blend-in': '75 seconds a clue, 4 minutes to vote', 'slip-up': '90 seconds a turn' } },
+  { id: 'normal', title: '🙂 Normal', body: { 'doodle-relay': '75 seconds to draw, 40 to guess', 'flock-together': '35 seconds to answer', 'blend-in': '40 seconds a clue, 2 minutes to vote', 'slip-up': 'A minute a turn', blackjack: '20 seconds to bet, 45 to play', poker: '30 seconds a turn' } },
+  { id: 'quick', title: '⚡ Quick', body: { 'doodle-relay': '45 seconds to draw, 25 to guess', 'flock-together': '20 seconds to answer', 'blend-in': '20 seconds a clue, a minute to vote', 'slip-up': '40 seconds a turn', blackjack: '12 seconds to bet, 25 to play', poker: '15 seconds a turn' } },
+  { id: 'relaxed', title: '🛋️ Relaxed', body: { 'doodle-relay': '2 minutes to draw, 1 to guess', 'flock-together': 'A minute to answer', 'blend-in': '75 seconds a clue, 4 minutes to vote', 'slip-up': '90 seconds a turn', blackjack: '40 seconds to bet, 75 to play', poker: 'A minute a turn' } },
   {
     id: 'noClock',
     title: '🧸 No clock',
@@ -50,6 +50,8 @@ export const PACES: { id: Pace; title: string; body: Record<string, string> }[] 
       'flock-together': 'Moves on when everyone’s done: good with little ones',
       'blend-in': 'Take all the time you like over each clue, and the vote',
       'slip-up': 'Five phrases a turn, however long they take',
+      blackjack: 'Moves on when everyone has bet, and played',
+      poker: 'Take all the time you like over each turn',
     },
   },
 ]

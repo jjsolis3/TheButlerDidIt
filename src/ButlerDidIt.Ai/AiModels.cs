@@ -54,7 +54,7 @@ public static class AiProviderAbilities
 /// </summary>
 public enum AiRole
 {
-    /// <summary>Writes new mysteries.</summary>
+    /// <summary>Writes new mysteries, escape rooms and decks for the parlor games.</summary>
     Storyteller,
 
     /// <summary>Plays NPC characters when guests question them.</summary>

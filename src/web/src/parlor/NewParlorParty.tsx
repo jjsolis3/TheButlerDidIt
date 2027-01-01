@@ -1,18 +1,23 @@
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Button, ErrorText } from '../components/ui'
 import { api } from '../lib/api'
 import { PARLOR_MODES } from '../lib/partyOptions'
-import type { ContentRating, ParlorGame, PartyMode } from '../lib/types'
+import type { ContentRating, GenerationJob, ParlorGame, ParlorShelf, PartyMode } from '../lib/types'
+import { deckContents } from './deckText'
+import { WriteDeck } from './WriteDeck'
 
 const SHELVES: { id: ContentRating; title: string; body: string }[] = [
   { id: 'family', title: '🧸 Family', body: 'Silly and safe for all ages. Good for a mixed table too.' },
   { id: 'mature', title: '🍷 Adults', body: 'Cheekier prompts, for grown-ups who know each other well.' },
 ]
 
+/** Playing with the cards that come with the games, rather than a deck of the host's own. */
+const OURS = 'ours'
+
 /**
- * Start an evening of parlor games (#156). There's little to choose here: which prompts, and how you're together. The
- * games themselves are picked on the TV, round by round, once everyone has joined.
+ * Start an evening of parlor games (#156). There's little to choose here: who's playing, which cards (#164), and how
+ * you're together. The games themselves are picked on the TV, round by round, once everyone has joined.
  */
 export function NewParlorParty({ locked = false }: { locked?: boolean }) {
   const navigate = useNavigate()
@@ -25,11 +30,38 @@ export function NewParlorParty({ locked = false }: { locked?: boolean }) {
     api.parlorGames().then(setGames, (e: Error) => setError(e.message))
   }, [])
 
+  // The host's own decks. "Play it" on My decks comes here with ?deck=.
+  const [params] = useSearchParams()
+  const askedDeck = params.get('deck')
+  const [shelf, setShelf] = useState<ParlorShelf | null>(null)
+  const [deckId, setDeckId] = useState<string>(OURS)
+  const [canWrite, setCanWrite] = useState(false)
+  /** Loads the shelf and, if it has this deck, picks it, with Adults for an adult one. */
+  const pick = useCallback(async (id: string | null) => {
+    const now = await api.parlorDecks()
+    setShelf(now)
+    const deck = now.decks.find((d) => d.id === id)
+    if (!deck) return
+    setDeckId(deck.id)
+    if (deck.rating === 'mature') setRating('mature')
+  }, [])
+  useEffect(() => {
+    // pick() only sets state after awaiting the network; the rule can't see into it.
+    // oxlint-disable-next-line react/set-state-in-effect
+    pick(askedDeck).catch(() => {}) // signed out: the page is on its way to the sign-in
+    api.aiStatus().then((ai) => setCanWrite(ai.storyteller), () => {})
+  }, [pick, askedDeck])
+  const onWritten = (job: GenerationJob) => pick(job.scenarioId)
+
+  // An adult deck isn't offered at a Family party, and isn't kept from before either.
+  const decks = (shelf?.decks ?? []).filter((d) => rating === 'mature' || d.rating === 'family')
+  const deck = decks.some((d) => d.id === deckId) ? deckId : OURS
+
   const create = async () => {
     setBusy(true)
     setError(null)
     try {
-      navigate(`/stage/${(await api.createParlorParty(rating, mode)).code}`)
+      navigate(`/stage/${(await api.createParlorParty(rating, mode, deck === OURS ? null : deck)).code}`)
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)
@@ -62,6 +94,7 @@ export function NewParlorParty({ locked = false }: { locked?: boolean }) {
               <p className="mt-1 text-sm text-muted">{g.summary}</p>
               <p className="mt-2 text-xs text-muted">
                 {g.minPlayers} to {g.maxPlayers} players
+                {g.adultsOnly && ' · 🍷 Adults parties only'}
               </p>
             </li>
           ))}
@@ -72,7 +105,27 @@ export function NewParlorParty({ locked = false }: { locked?: boolean }) {
         {choice('parlor-rating', "Who's playing?", SHELVES, rating, setRating)}
       </section>
       <section className="space-y-3">
-        <h2 className="font-display text-xl">2. How will you play?</h2>
+        <h2 className="font-display text-xl">2. Which cards?</h2>
+        {choice(
+          'parlor-deck',
+          'Which cards?',
+          [
+            { id: OURS, title: '🎴 The ones that come with the games', body: shelf?.seen ? "Starting with the ones your parties haven't had." : 'Plenty for many evenings.' },
+            ...decks.map((d) => ({ id: d.id, title: d.title, body: deckContents(d.cards) })),
+          ],
+          deck,
+          setDeckId,
+        )}
+        {canWrite && !locked && <WriteDeck startWith={rating} onReady={onWritten} next="It's picked for this evening." />}
+        <p className="text-sm text-muted">
+          <Link to="/parlor/decks" className="text-accent underline">
+            My decks
+          </Link>{' '}
+          has them all, and lets you write your own.
+        </p>
+      </section>
+      <section className="space-y-3">
+        <h2 className="font-display text-xl">3. How will you play?</h2>
         {choice('parlor-mode', 'How will you play?', PARLOR_MODES, mode, setMode)}
       </section>
       <div>

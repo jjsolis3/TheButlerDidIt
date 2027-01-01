@@ -74,6 +74,9 @@ export function AccountMenu() {
           <MenuLink to="/escape/rooms" onClick={close}>
             My escape rooms
           </MenuLink>
+          <MenuLink to="/parlor/decks" onClick={close}>
+            My decks
+          </MenuLink>
           <MenuLink to="/settings" onClick={close}>
             Party settings
           </MenuLink>
