@@ -354,6 +354,23 @@ public class BlackjackTests
         Assert.Same(s, Do(s, new LastHand(T0, s.Round)));
     }
 
+    [Fact]
+    public void A_game_saved_before_there_was_a_choice_goes_on_in_the_middle_of_a_hand()
+    {
+        var old = System.Text.Json.Nodes.JsonNode.Parse(GameJson.Serialize(Bet(Bet(Started(seed: 3), A, 50), B, 50)))!;
+        foreach (var added in new[] { "hands", "lastCalled", "hints", "decks", "shoe", "shuffles" }) Assert.True(old["blackjack"]!.AsObject().Remove(added), added);
+        old["blackjack"]!["drawn"] = 6; // what it kept instead
+        var s = GameJson.Deserialize<ParlorState>(old.ToJsonString());
+        Assert.Equal((6, 6, false), (s.Blackjack!.Hands, s.Blackjack.Decks, s.Blackjack.IsLastHand));
+        for (var i = 0; i < 100 && !s.BetweenRounds; i++)
+        {
+            if (s.Blackjack!.Stage == BlackjackStage.Playing)
+                foreach (var seat in new[] { A, B }.Where(x => Turn(s, x).Moves.Count > 0).ToList()) s = Play(s, seat, BlackjackMove.Hit);
+            else s = Do(s, new ParlorTick(s.Blackjack.Deadline!.Value.AddSeconds(1)));
+        }
+        Assert.Equal((true, 6), (s.BetweenRounds, s.Blackjack!.Hand));
+    }
+
     private static IEnumerable<string> OnTheTable(BlackjackRound r) => r.House.Concat(r.Players.SelectMany(p => p.Hands).SelectMany(h => h.Cards));
 
     [Theory]

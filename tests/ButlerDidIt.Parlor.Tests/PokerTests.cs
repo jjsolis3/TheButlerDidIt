@@ -134,6 +134,17 @@ public class PokerTests
     }
 
     [Fact]
+    public void A_game_saved_before_there_was_a_choice_goes_on_in_the_middle_of_a_hand()
+    {
+        var old = System.Text.Json.Nodes.JsonNode.Parse(GameJson.Serialize(Move(Started(3), PokerMove.Call)))!;
+        foreach (var added in new[] { "lastCalled", "hints" }) Assert.True(old["poker"]!.AsObject().Remove(added), added);
+        var s = GameJson.Deserialize<ParlorState>(old.ToJsonString());
+        Assert.Equal((10, false, true), (s.Poker!.Hands, s.Poker.IsLastHand, s.Poker.Hints));
+        for (var i = 0; i < 300 && !s.BetweenRounds; i++) s = TimeUp(s);
+        Assert.Equal((true, 10), (s.BetweenRounds, s.Poker!.Hand));
+    }
+
+    [Fact]
     public void The_big_blind_has_a_say_and_then_the_cards_come_three_one_one()
     {
         var s = Moves(Started(3), PokerMove.Call, PokerMove.Call);

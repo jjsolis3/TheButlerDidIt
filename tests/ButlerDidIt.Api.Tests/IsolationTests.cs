@@ -379,7 +379,7 @@ public class IsolationTests(IsolationFactory app) : IClassFixture<IsolationFacto
     private static object?[] Arguments(MethodInfo method, string code) =>
         method.GetParameters().Select((p, i) => i == 0 ? code
             : p.ParameterType == typeof(Guid) || p.ParameterType == typeof(Guid?) ? Guid.NewGuid()
-            : p.ParameterType == typeof(int) ? 5
+            : p.ParameterType == typeof(int) || p.ParameterType == typeof(int?) ? 5
             : p.ParameterType == typeof(bool) ? false
             : p.ParameterType.IsEnum ? Enum.GetValues(p.ParameterType).GetValue(0)
             : (object)"x").ToArray();
