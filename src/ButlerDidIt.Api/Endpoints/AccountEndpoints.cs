@@ -236,6 +236,9 @@ public static class AccountEndpoints
                 Plays = await db.PlayRecords.AsNoTracking().Where(r => r.HostUserId == user.Id).OrderBy(r => r.FinishedAt)
                     .Select(r => new { r.Kind, r.ContentId, r.FinishedAt, r.PlayerCount, r.DurationSeconds, r.Accusers, r.Correct, r.Escaped, r.HintsUsed })
                     .ToListAsync(ct),
+                // The groups they keep standings for (#167). The names in them belong to the guests, like everywhere in here.
+                ParlorSeasons = await db.ParlorSeasons.AsNoTracking().Where(s => s.HostUserId == user.Id).OrderBy(s => s.CreatedAt)
+                    .Select(s => new { s.Title, s.Number, s.CreatedAt, Evenings = db.SeasonResults.Where(r => r.SeasonId == s.Id).Select(r => r.PartyId).Distinct().Count() }).ToListAsync(ct),
                 Parties = parties, Mysteries = mysteries, EscapeRooms = rooms, ParlorDecks = decks, Escapes = escapes, AiUsage = aiUsage,
                 // Which of our cards their parlor evenings have had (#164), so they aren't dealt again too soon.
                 ParlorCardsSeen = await db.SeenCards.AsNoTracking().Where(c => c.HostUserId == user.Id).Select(c => c.Text).Distinct().OrderBy(t => t).ToListAsync(ct),
@@ -294,6 +297,7 @@ public static class AccountEndpoints
                 await db.EscapeRooms.Where(r => r.OwnerUserId == user.Id).ExecuteDeleteAsync(ct);
                 await db.ParlorDecks.Where(d => d.OwnerUserId == user.Id).ExecuteDeleteAsync(ct);
                 await db.SeenCards.Where(c => c.HostUserId == user.Id).ExecuteDeleteAsync(ct);
+                await db.ParlorSeasons.Where(s => s.HostUserId == user.Id).ExecuteDeleteAsync(ct);
                 await db.GenerationJobs.Where(j => j.HostUserId == user.Id).ExecuteDeleteAsync(ct);
                 await db.EscapeResults.Where(r => r.HostUserId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.HostUserId, "").SetProperty(r => r.Team, ""), ct);
                 // Insights (#130): what was played of their own mysteries and rooms goes with them. Their games of anyone

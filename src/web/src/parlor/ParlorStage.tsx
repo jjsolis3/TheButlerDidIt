@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { CheerBar, CheerOverlay } from '../components/Cheers'
+import { RecapShare } from '../components/RecapShare'
 import { QrCode } from '../components/Scene'
 import { Button, ErrorText, inputClass, StatusPill } from '../components/ui'
 import { WatchersPanel } from '../components/WatchersPanel'
@@ -18,14 +19,18 @@ import { ButlerTv } from './ButlerTv'
 import { CardGameResult } from './CardPages'
 import { FlockResult } from './FlockPages'
 import { FlockTv } from './FlockTv'
+import { Keepsakes } from './Keepsakes'
 import { ParlorClock } from './ParlorClock'
 import { PokerTv } from './PokerTv'
 import { PageShown, Scoreboard } from './RelayPages'
 import { RemovePlayer, type Act } from './RemovePlayer'
+import { SeasonChoice } from './SeasonChoice'
+import { SeasonTable } from './SeasonTable'
 import { SlipResult } from './SlipPages'
 import { SlipTv } from './SlipTv'
 import { useBuzzerSound } from './useBuzzerSound'
 import { useStepSeconds } from './useStepSeconds'
+import { whoWon } from './whoWon'
 
 /** How long a drawing takes to draw itself again when its page is turned. */
 const REPLAY_SECONDS = 2.5
@@ -33,6 +38,11 @@ const REPLAY_SECONDS = 2.5
 /** The deck menu's two choices that aren't one of the host's saved decks. */
 const OURS = 'ours'
 const KEPT = 'kept'
+
+const RECAP_BLURB = {
+  mature: "A page with the scores, each round's best moments, and the drawings and answers below. Switch off what shouldn't be on it.",
+  family: "A page with the scores and each round's best moments. The drawings and answers below are off until you switch them on.",
+}
 
 /**
  * An evening of parlor games on the TV (#156): who's here, the round being played, and the scores. While the pads are
@@ -115,14 +125,23 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
           </div>
         )}
         {stage.phase === 'finished' && (
-          <section className="mx-auto max-w-2xl text-center">
+          <section className={`mx-auto text-center ${stage.season ? 'max-w-5xl' : 'max-w-2xl'}`}>
             <p className="text-7xl" aria-hidden>
               🏆
             </p>
-            <h1 className="font-display mt-4 mb-8 text-5xl">{winners(stage)}</h1>
-            <div className="text-left">
+            <h1 className="font-display mt-4 mb-8 text-5xl">{whoWon(stage.players)}</h1>
+            <div className={`grid items-start gap-8 text-left ${stage.season ? 'lg:grid-cols-2' : ''}`}>
               <Scoreboard players={stage.players} large />
+              {stage.season && <SeasonTable season={stage.season} large />}
             </div>
+            {act && (
+              <div className="mx-auto mt-8 max-w-2xl text-left">
+                <SeasonChoice stage={stage} act={act} />
+              </div>
+            )}
+            {act && stage.hasRecap && (
+              <RecapShare code={info.code} load={api.parlorRecap} blurb={RECAP_BLURB[stage.rating]} extra={(loaded) => <Keepsakes code={info.code} all={loaded.page.recap.keepsakes} />} />
+            )}
           </section>
         )}
         {info.isHost && (
@@ -139,13 +158,6 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
 
 function Centered({ children }: { children: ReactNode }) {
   return <div className="grid min-h-dvh place-items-center p-6 text-center text-muted">{children}</div>
-}
-
-function winners(stage: ParlorStageView) {
-  const best = Math.max(0, ...stage.players.map((p) => p.score))
-  const names = stage.players.filter((p) => p.score === best).map((p) => p.name)
-  if (best === 0 || names.length === 0) return 'What an evening!'
-  return names.length === 1 ? `${names[0]} wins!` : `${names.slice(0, -1).join(', ')} and ${names.at(-1)} win!`
 }
 
 function Lobby({ stage, info, act }: { stage: ParlorStageView; info: PartyInfo; act: Act }) {
@@ -174,9 +186,16 @@ function Lobby({ stage, info, act }: { stage: ParlorStageView; info: PartyInfo; 
         )}
       </div>
       <div className="text-center">
-        <QrCode url={`${window.location.origin}/join/${info.code}`} size={220} />
+        <div className="flex justify-center">
+          <QrCode url={`${window.location.origin}/join/${info.code}`} size={220} />
+        </div>
         <p className="mt-3 text-sm text-muted">Join at {window.location.host}/join</p>
         <p className="font-display text-4xl tracking-widest">{info.code}</p>
+        {stage.season && (
+          <div className="mt-8 w-72 text-left">
+            <SeasonTable season={stage.season} />
+          </div>
+        )}
       </div>
     </div>
   )
@@ -218,6 +237,7 @@ function StartRound({ stage, act, again = false }: { stage: ParlorStageView; act
         ))}
       </div>
       <DeckChoice stage={stage} act={act} />
+      <SeasonChoice stage={stage} act={act} />
       <Button className="px-8 py-3 text-lg" disabled={missing > 0} onClick={() => act('ParlorStart', game.id, pace)}>
         {again && game.id === stage.game?.id ? 'Play another round' : `Start ${game.title}`}
       </Button>

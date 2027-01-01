@@ -281,7 +281,7 @@ public class BlackjackTests
     public void The_card_games_are_not_for_a_family_party(string game)
     {
         var s = ParlorEngine.NewEvening(1, ContentRating.Family);
-        foreach (var seat in new[] { A, B }) s = Do(s, new AddParlorPlayer(T0, seat, "Somebody", false, false));
+        foreach (var seat in new[] { A, B }) s = Do(s, new AddParlorPlayer(T0, seat, seat == A ? "Ada" : "Ben", false, false));
         Assert.Contains("for grown-ups", Assert.Throws<GameRuleException>(() => Do(s, new StartRound(T0, game, Pace.Normal))).Message);
     }
 

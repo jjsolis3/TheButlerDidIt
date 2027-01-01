@@ -95,6 +95,8 @@ public class IsolationTests(IsolationFactory app) : IClassFixture<IsolationFacto
         ["GET /api/recap/{slug}"] = "a recap the host shared (random link)",
         ["GET /api/escape-recap/{slug}"] = "an escape recap the host shared (random link)",
         ["GET /escape/recap/{slug}"] = "the shared escape recap's link preview",
+        ["GET /api/parlor-recap/{slug}"] = "a parlor evening's recap the host shared (random link)",
+        ["GET /parlor/recap/{slug}"] = "the shared parlor recap's link preview",
         ["GET /media/assets/{id:guid}"] = "generated and uploaded files (random ids)",
         ["GET /media/themes/{slug}/{**path}"] = "the themes' own pictures and sounds",
         ["POST /api/billing/webhook"] = "Stripe, proven by the signature",
@@ -337,6 +339,35 @@ public class IsolationTests(IsolationFactory app) : IClassFixture<IsolationFacto
         Assert.Contains("one of your own decks", await RefusedAsync(hub, nameof(PartyHub.ParlorUseDeck), party.Code, w.Deck));
 
         Assert.Equal("Alice's Deck", Assert.Single((await Read<ParlorShelf>(await w.A.Client.GetAsync("/api/parlor-decks"))).Decks).Title);
+    }
+
+    [Fact]
+    public async Task Host_B_cannot_see_use_or_change_host_As_seasons_or_an_evenings_recap()
+    {
+        var w = await WorldAsync();
+        var (a, b) = (w.A.Client, w.B.Client);
+        var season = await Read<ParlorSeason>(await a.PostAsJsonAsync("/api/parlor-seasons", new SeasonTitleRequest("Alice's crew")));
+        var evening = await Read<PartyInfo>(await a.PostAsJsonAsync("/api/parties/parlor", new CreateParlorPartyRequest(ContentRating.Mature, PartyMode.SharedScreen), GameJson.Options));
+        await using var tv = await app.ConnectAsync(cookie: w.A.Cookie);
+        await tv.InvokeAsync(nameof(PartyHub.ParlorUseSeason), evening.Code, season.Id);
+        await tv.InvokeAsync(nameof(PartyHub.ParlorEnd), evening.Code);
+
+        Assert.DoesNotContain("Alice's crew", await b.GetStringAsync("/api/parlor-seasons"));
+        var path = $"/api/parlor-seasons/{season.Id}";
+        Refused(HttpStatusCode.NotFound, await b.PutAsJsonAsync(path, new SeasonTitleRequest("Mine now")), "rename A's season");
+        Refused(HttpStatusCode.NotFound, await b.PostAsync($"{path}/next", null), "start A's next season");
+        Refused(HttpStatusCode.NotFound, await b.PutAsJsonAsync($"{path}/players", new SeasonRenameRequest("Ada", "Ben")), "rename a player in A's season");
+        Refused(HttpStatusCode.NotFound, await b.DeleteAsync($"{path}/players?name=Ada"), "take a player out of A's season");
+        Refused(HttpStatusCode.NotFound, await b.DeleteAsync(path), "delete A's season");
+
+        // B's own party can't play for it, and A's evening isn't B's to read or to put drawings on.
+        var party = await Read<PartyInfo>(await b.PostAsJsonAsync("/api/parties/parlor", new CreateParlorPartyRequest(ContentRating.Mature, PartyMode.SharedScreen), GameJson.Options));
+        await using var hub = await app.ConnectAsync(cookie: w.B.Cookie);
+        Assert.Contains("one of your own groups", await RefusedAsync(hub, nameof(PartyHub.ParlorUseSeason), party.Code, season.Id));
+        Refused(HttpStatusCode.NotFound, await b.GetAsync($"/api/parties/{evening.Code}/parlor-recap"), "A's parlor recap");
+        Refused(HttpStatusCode.NotFound, await b.PutAsJsonAsync($"/api/parties/{evening.Code}/parlor-recap/keepsakes/1", new KeepsakeRequest(true)), "put a drawing on A's recap");
+
+        Assert.Equal("Alice's crew", Assert.Single(await Read<List<ParlorSeason>>(await a.GetAsync("/api/parlor-seasons"))).Title);
     }
 
     /// <summary>Every hub method that takes a party code is a host control. Found by reflection, so a new one is covered too.</summary>

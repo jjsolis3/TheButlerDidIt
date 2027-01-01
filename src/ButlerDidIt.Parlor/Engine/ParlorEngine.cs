@@ -47,6 +47,9 @@ public static class ParlorEngine
             case StartRound c: Start(s, decks, c); break;
             case UseDeck c: Use(s, c.Deck); break;
             case EndEvening: End(s); break;
+            case UseSeason c: s.SeasonId = c.SeasonId; break;
+            case KeepOnRecap c: Find(s, c.Id).Shown = c.Shown; break;
+            case ForgetKeepsakes c: s.Keepsakes.RemoveAll(k => c.All || !k.Shown); break;
             case ParlorTick c: TimeIsUp(s, c.Now); break;
             case CallTime c: s.Current!.Deadline = c.Now; break;
             case HandInPage c: DoodleRelay.HandIn(Relay(s), s, c); break;
@@ -81,6 +84,7 @@ public static class ParlorEngine
             case NextHand c: OnToTheNextHand(s, c); break;
             default: throw new GameRuleException($"Unknown command {command.GetType().Name}.");
         }
+        if (state.Current is not { IsOver: true } && s.Current is { IsOver: true } over) Diary.Write(s, over);
         s.Version++;
         return s;
     }
@@ -93,6 +97,9 @@ public static class ParlorEngine
     {
         ParlorTick c => NextDueAt(s) is not { } due || c.Now < due,
         HandInPage c => s.Relay is not { Stage: RelayStage.Passing } r || c.Round != s.Round || c.Step != r.Step || DoodleRelay.HasHandedIn(r, c.SeatId),
+        UseSeason c => c.SeasonId == s.SeasonId,
+        KeepOnRecap c => s.Keepsakes.Any(k => k.Id == c.Id && k.Shown == c.Shown),
+        ForgetKeepsakes c => !s.Keepsakes.Any(k => c.All || !k.Shown),
         CallTime c => s.Current is not { IsOpen: true } r || r.Deadline <= c.Now,
         TurnPage c => s.Relay is not { Stage: RelayStage.Reveal } r || c.Pad != r.OpenPad || c.Shown != r.Shown,
         PickFavorite c => s.Relay is not { Stage: RelayStage.Reveal } r || c.Pad != r.OpenPad || r.Pads[c.Pad].Favorite is not null,
@@ -132,6 +139,7 @@ public static class ParlorEngine
     private static ButlerRound Butler(ParlorState s) => s.Butler ?? throw NoRound();
     private static BlackjackRound Table(ParlorState s) => s.Blackjack ?? throw NoRound();
     private static PokerRound PokerTable(ParlorState s) => s.Poker ?? throw NoRound();
+    private static Keepsake Find(ParlorState s, int id) => s.Keepsakes.Find(k => k.Id == id) ?? throw new GameRuleException("That isn't kept any more.");
     private static GameRuleException NoRound() => new("There's no round of that game going.");
 
     /// <summary>Time was up, and the tick that says so just hasn't come round yet.</summary>
@@ -166,6 +174,9 @@ public static class ParlorEngine
         if (s.Players.Count >= ParlorGames.MaxPlayers) throw new GameRuleException($"Parlor games are for at most {ParlorGames.MaxPlayers} players.");
         var name = c.Name.Trim();
         if (name.Length is 0 or > 40) throw new GameRuleException("Pick a name of 1–40 characters.");
+        // Names say who drew, who's bluffing and whose points these are, so two people can't share one.
+        if (s.Players.Any(p => Season.Key(p.Name) == Season.Key(name)))
+            throw new GameRuleException($"There's already a {name} here. Add an initial, so everyone knows who's who. (If that's you on another phone, ask the host to remove the first one.)");
         s.Players.Add(new ParlorPlayer { SeatId = c.SeatId, Name = name, IsHost = c.IsHost });
     }
 
@@ -198,6 +209,7 @@ public static class ParlorEngine
         s.GameId = game.Id;
         s.Pace = c.Pace;
         s.Round++;
+        foreach (var p in s.Players) p.ScoreBefore = p.Score;
         // Each round deals its own way, and always the same way for the same party: a reloaded game can't change its prompts.
         var rng = new SeededRandom(s.Seed + 7919L * s.Round);
         s.ClearRound();

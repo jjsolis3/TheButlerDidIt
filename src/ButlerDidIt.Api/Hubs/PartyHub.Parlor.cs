@@ -28,6 +28,13 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(party.Id, now => new UseDeck(now, deck));
     }
 
+    /// <summary>The host counts the evening for one of their groups' seasons (#167), or for none. Also once it's over.</summary>
+    public async Task ParlorUseSeason(string code, Guid? seasonId)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.UseSeasonAsync(party.Id, seasonId, Context.ConnectionAborted);
+    }
+
     /// <summary>The host ends the evening. The scores stay on the screens.</summary>
     public async Task ParlorEnd(string code)
     {

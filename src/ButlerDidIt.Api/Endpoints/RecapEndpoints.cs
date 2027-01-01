@@ -6,7 +6,9 @@ using ButlerDidIt.Api.Content;
 using ButlerDidIt.Api.Data;
 using ButlerDidIt.Api.Escape;
 using ButlerDidIt.Api.Parties;
+using ButlerDidIt.Api.Parlor;
 using ButlerDidIt.Escape.Engine;
+using ButlerDidIt.Parlor.Engine;
 using ButlerDidIt.Game;
 using ButlerDidIt.Game.Engine;
 using ButlerDidIt.Game.Scenarios;
@@ -23,12 +25,23 @@ public sealed record RecapSharing(bool Shared, string? Url, RecapPage Page);
 public sealed record EscapeRecapPage(EscapeRecapView Recap, string HostName, int? Rank);
 public sealed record EscapeRecapSharing(bool Shared, string? Url, EscapeRecapPage Page);
 
+/// <param name="Season">How the evening's players stood in their season after it (#167); null without one.</param>
+public sealed record ParlorRecapPage(ParlorRecapView Recap, string HostName, DateTimeOffset PlayedAt, RecapSeason? Season);
+public sealed record ParlorRecapSharing(bool Shared, string? Url, ParlorRecapPage Page);
+
+/// <param name="Players">Only who was there that evening. The others in the group didn't choose to be on this page.</param>
+public sealed record RecapSeason(string Title, int Number, IReadOnlyList<RecapSeasonPlayer> Players);
+public sealed record RecapSeasonPlayer(string Name, int Points, int Place);
+
+/// <param name="Shown">On the recap, for anyone with its link.</param>
+public sealed record KeepsakeRequest(bool Shown);
+
 /// <summary>
-/// The after-party recap, for both games. Private by default: the host can preview it, and chooses
+/// The after-party recap, for every game. Private by default: the host can preview it, and chooses
 /// whether to share it. A shared recap is reachable only through a link with 128 random bits in it,
 /// so nobody can find it by guessing. Sharing works the same for every game (it only sets
 /// <see cref="Party.RecapSlug"/>); each game has its own page: /recap/… for a mystery, /escape/recap/…
-/// for an escape room (#111).
+/// for an escape room (#111), /parlor/recap/… for an evening of parlor games (#167).
 /// </summary>
 public static class RecapEndpoints
 {
@@ -55,12 +68,37 @@ public static class RecapEndpoints
             return Results.Ok(new { Url = Url(party.Kind, slug) });
         });
 
-        host.MapDelete("/share", async (string code, ClaimsPrincipal user, PartyService parties, AppDbContext db, CancellationToken ct) =>
+        host.MapDelete("/share", async (string code, ClaimsPrincipal user, PartyService parties, PartyRuntime runtime, AppDbContext db, CancellationToken ct) =>
         {
             if (await HostsPartyAsync(code, user, parties, ct) is not { } party) return Results.NotFound();
             await db.Parties.Where(p => p.Id == party.Id).ExecuteUpdateAsync(u => u.SetProperty(p => p.RecapSlug, (string?)null), ct);
+            // The clean-up job has been by already, and left what the shared page showed. Nothing shows it any more.
+            if (party.PrunedAt is not null) await runtime.ExecuteAsync(party.Id, (s, now) => s.Forget(now, recapShared: false), ct: ct);
             return Results.NoContent();
         });
+
+        // The host's preview of an evening of parlor games (#167), with what isn't on the page yet.
+        app.MapGet("/api/parties/{code}/parlor-recap", async (string code, ClaimsPrincipal user, PartyService parties, AppDbContext db, CancellationToken ct) =>
+        {
+            if (await HostsPartyAsync(code, user, parties, ct) is not { Kind: GameKind.Parlor } party) return Results.NotFound();
+            if (party.Status != PartyStatus.Finished) return Results.Problem(NotOver, statusCode: 409);
+            return Results.Ok(new ParlorRecapSharing(party.RecapSlug is not null, Url(party.Kind, party.RecapSlug), await ParlorPageAsync(party, db, forHost: true, ct)));
+        }).RequireAuthorization(AuthPolicies.Host);
+
+        // Puts one drawing or answer on the page, or takes it off.
+        app.MapPut("/api/parties/{code}/parlor-recap/keepsakes/{id:int}", async (string code, int id, KeepsakeRequest req, ClaimsPrincipal user, PartyService parties, ParlorService parlor, CancellationToken ct) =>
+        {
+            if (await HostsPartyAsync(code, user, parties, ct) is not { Kind: GameKind.Parlor } party) return Results.NotFound();
+            try
+            {
+                await parlor.ExecuteAsync(party.Id, now => new KeepOnRecap(now, id, req.Shown), ct);
+            }
+            catch (GameRuleException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: 409);
+            }
+            return Results.NoContent();
+        }).RequireAuthorization(AuthPolicies.Host);
 
         // The host's preview of an escape room's recap, before (or after) sharing it.
         app.MapGet("/api/parties/{code}/escape-recap", async (string code, ClaimsPrincipal user, PartyService parties, AppDbContext db, EscapeCatalog rooms, CancellationToken ct) =>
@@ -87,6 +125,13 @@ public static class RecapEndpoints
             return await EscapePageAsync(party, db, rooms, parties.Now, ct) is { } page ? Results.Ok(page) : Results.Problem(RoomGone, statusCode: 404);
         });
 
+        app.MapGet("/api/parlor-recap/{slug}", async (string slug, AppDbContext db, HttpContext http, CancellationToken ct) =>
+        {
+            if (await SharedAsync(db, slug, GameKind.Parlor, ct) is not { } party) return Results.NotFound();
+            http.Response.Headers["X-Robots-Tag"] = "noindex";
+            return Results.Ok(await ParlorPageAsync(party, db, forHost: false, ct));
+        });
+
         // The escape recap's page itself, with a preview card for chat apps. WhatsApp, Messages and the like read
         // the page's Open Graph tags and never run its JavaScript, so the server writes the tags into index.html.
         app.MapGet("/escape/recap/{slug}", async (string slug, AppDbContext db, EscapeCatalog rooms, PartyService parties, IWebHostEnvironment env,
@@ -98,11 +143,55 @@ public static class RecapEndpoints
             // An unknown or unshared link still gets the app, which says "this recap isn't available".
             if (page is not null)
             {
-                var origin = appOptions.Value.PublicUrl?.TrimEnd('/') is { Length: > 0 } configured ? configured : $"{http.Request.Scheme}://{http.Request.Host}";
+                var origin = Origin(appOptions.Value, http.Request);
                 html = WithPreview(html, page.Recap, $"{origin}/escape/recap/{slug}", page.Recap.CoverUrl is { } cover ? origin + cover : null);
             }
             return Results.Content(html, "text/html; charset=utf-8");
         });
+
+        // The same for an evening of parlor games. Who won, and nothing anyone drew or wrote: a preview is copied to wherever
+        // the link is pasted, and stays there when the host takes a drawing off the page.
+        app.MapGet("/parlor/recap/{slug}", async (string slug, AppDbContext db, IWebHostEnvironment env, IOptions<AppOptions> appOptions, HttpContext http, CancellationToken ct) =>
+        {
+            var html = await IndexHtmlAsync(env, ct);
+            http.Response.Headers["X-Robots-Tag"] = "noindex";
+            if (await SharedAsync(db, slug, GameKind.Parlor, ct) is { } party)
+            {
+                var (title, description) = PreviewOf(ParlorProjector.Recap(GameJson.Deserialize<ParlorState>(party.State)));
+                html = WithPreview(html, title, description, $"{Origin(appOptions.Value, http.Request)}/parlor/recap/{slug}", null);
+            }
+            return Results.Content(html, "text/html; charset=utf-8");
+        });
+    }
+
+    private static string Origin(AppOptions options, HttpRequest request) =>
+        options.PublicUrl?.TrimEnd('/') is { Length: > 0 } configured ? configured : $"{request.Scheme}://{request.Host}";
+
+    private static async Task<ParlorRecapPage> ParlorPageAsync(Party party, AppDbContext db, bool forHost, CancellationToken ct)
+    {
+        var state = GameJson.Deserialize<ParlorState>(party.State);
+        var hostName = await db.Users.AsNoTracking().Where(u => u.Id == party.HostUserId).Select(u => u.DisplayName).FirstOrDefaultAsync(ct);
+        return new(ParlorProjector.Recap(state, forHost), hostName ?? "The host", party.ScheduledFor ?? party.CreatedAt, await SeasonAfterAsync(party, db, ct));
+    }
+
+    /// <summary>The standings as they were after this evening, from the results: the page tells the same story next month, whoever has won since.</summary>
+    private static async Task<RecapSeason?> SeasonAfterAsync(Party party, AppDbContext db, CancellationToken ct)
+    {
+        var mine = await db.SeasonResults.AsNoTracking().Where(r => r.PartyId == party.Id).ToListAsync(ct);
+        if (mine.Count == 0) return null;
+        var (seasonId, number, last) = (mine[0].SeasonId, mine[0].Number, mine.Max(r => r.Id));
+        if (await db.ParlorSeasons.Where(s => s.Id == seasonId).Select(s => s.Title).FirstOrDefaultAsync(ct) is not { } title) return null;
+        var table = ParlorSeasons.Standings(await db.SeasonResults.AsNoTracking().Where(r => r.SeasonId == seasonId && r.Number == number && r.Id <= last).ToListAsync(ct));
+        var here = mine.Select(r => r.Key).ToHashSet();
+        return new(title, number, table.Where(p => here.Contains(Season.Key(p.Name))).Select(p => new RecapSeasonPlayer(p.Name, p.Points, 1 + table.Count(x => x.Points > p.Points))).ToList());
+    }
+
+    private static (string Title, string Description) PreviewOf(ParlorRecapView recap)
+    {
+        var winners = recap.Players.Where(p => p.Place == 1 && p.Score > 0).Select(p => p.Name).ToList();
+        var games = string.Join(", ", recap.Rounds.Select(r => r.Game).Distinct());
+        return (winners.Count switch { 0 => "An evening of parlor games", 1 => $"{winners[0]} won the evening", _ => $"{string.Join(", ", winners[..^1])} and {winners[^1]} won the evening" },
+            $"{string.Join(", ", recap.Players.Select(p => p.Name))}{(games.Length > 0 ? $" · {games}" : "")}. Party games from The Butler Did It.");
     }
 
     private const string RoomGone = "This escape room is no longer available, so its recap can't be shown.";
@@ -155,6 +244,11 @@ public static class RecapEndpoints
         var team = string.Join(", ", recap.Team.Select(p => p.Name));
         var hints = recap.HintsUsed == 1 ? "1 hint" : $"{recap.HintsUsed} hints";
         var description = $"{(team.Length > 0 ? team + " · " : "")}{recap.SolvedCount} of {recap.PuzzleCount} puzzles · {hints}. An escape room from The Butler Did It.";
+        return WithPreview(html, title, description, url, imageUrl);
+    }
+
+    internal static string WithPreview(string html, string title, string description, string url, string? imageUrl)
+    {
         string Meta(string property, string content) => $"<meta property=\"{property}\" content=\"{WebUtility.HtmlEncode(content)}\" />";
 
         var tags = string.Join("\n    ", new[]
@@ -191,5 +285,10 @@ public static class RecapEndpoints
     private static string NewSlug() =>
         Convert.ToBase64String(RandomNumberGenerator.GetBytes(16)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
-    private static string? Url(GameKind kind, string? slug) => slug is null ? null : kind == GameKind.EscapeRoom ? $"/escape/recap/{slug}" : $"/recap/{slug}";
+    private static string? Url(GameKind kind, string? slug) => slug is null ? null : kind switch
+    {
+        GameKind.EscapeRoom => $"/escape/recap/{slug}",
+        GameKind.Parlor => $"/parlor/recap/{slug}",
+        _ => $"/recap/{slug}",
+    };
 }

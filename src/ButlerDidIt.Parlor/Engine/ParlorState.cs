@@ -91,6 +91,19 @@ public sealed class ParlorState
     /// <summary>Poker's game.</summary>
     public PokerRound? Poker { get; set; }
 
+    /// <summary>The rounds played so far, for the recap (#167).</summary>
+    public List<RoundNote> Notes { get; set; } = [];
+
+    /// <summary>Drawings and answers worth keeping, for the recap. The oldest first.</summary>
+    public List<Keepsake> Keepsakes { get; set; } = [];
+    public int KeepsakesMade { get; set; }
+
+    /// <summary>
+    /// Which of the host's seasons tonight's scores count for, or null. The standings themselves aren't the engine's: they
+    /// go on from one evening to the next, and this is only one evening.
+    /// </summary>
+    public Guid? SeasonId { get; set; }
+
     /// <summary>The round being played or just finished, whichever game it is.</summary>
     [JsonIgnore]
     public IParlorRound? Current => new IParlorRound?[] { Relay, Flock, Blend, Slip, Butler, Blackjack, Poker }.FirstOrDefault(r => r is not null);
@@ -114,6 +127,9 @@ public sealed class ParlorPlayer
 
     /// <summary>Points so far this evening.</summary>
     public int Score { get; set; }
+
+    /// <summary>What they had when this round began, so the round's winners can be told.</summary>
+    public int ScoreBefore { get; set; }
 }
 
 /// <summary>Someone playing a round. The name is kept, so what they did still has it if they leave.</summary>
@@ -254,12 +270,17 @@ public sealed class FlockRound : IParlorRound
     /// <summary>Once it's over: the points each seat took from the round to the evening.</summary>
     public Dictionary<Guid, int> Points { get; set; } = [];
 
+    /// <summary>The answers that earned the Odd Duck, for the recap. Each was on the TV, with its name.</summary>
+    public List<OddAnswer> Odd { get; set; } = [];
+
     [JsonIgnore]
     public bool IsOpen => Stage == FlockStage.Answering;
 
     [JsonIgnore]
     public bool IsOver => Stage == FlockStage.Scores;
 }
+
+public sealed record OddAnswer(string Question, string By, string Text);
 
 public sealed class FlockAnswer
 {

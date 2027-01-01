@@ -10,14 +10,16 @@ namespace ButlerDidIt.Parlor.Engine;
 /// </summary>
 public static partial class ParlorProjector
 {
-    public static ParlorStageView Stage(ParlorState s, DateTimeOffset now) => new(
+    /// <param name="season">The standings before tonight, when the evening counts for a season.</param>
+    public static ParlorStageView Stage(ParlorState s, DateTimeOffset now, SeasonSoFar? season = null) => new(
         s.Version, s.Phase, s.Rating, s.Deck?.Title,
         s.Players.Select(p => new ParlorPlayerView(p.SeatId, p.Name, p.PhotoUrl, p.Score,
             InRound: s.Current?.Seats.Any(x => x.SeatId == p.SeatId) ?? false)).ToList(),
         s.Round, s.GameId is null ? null : ParlorGames.Find(s.GameId), s.Pace, s.BetweenRounds,
         s.Relay is null ? null : Relay(s, s.Relay), s.Flock is null ? null : Flock(s.Flock), s.Blend is null ? null : Blend(s.Blend),
         s.Slip is null ? null : Slip(s.Slip), s.Butler is null ? null : Butler(s.Butler),
-        s.Blackjack is null ? null : Blackjack(s.Blackjack), s.Poker is null ? null : Poker(s.Poker), now);
+        s.Blackjack is null ? null : Blackjack(s.Blackjack), s.Poker is null ? null : Poker(s.Poker),
+        season is not null && (s.BetweenRounds || s.Phase == ParlorPhase.Finished) ? Season.With(season, s) : null, s.Notes.Count > 0, now);
 
     private static RelayView Relay(ParlorState s, RelayRound r) => new(
         r.Stage, r.Step, r.Steps, r.Deadline,
@@ -60,10 +62,10 @@ public static partial class ParlorProjector
         return new(s.Round, r.Index, mine?.Text, CanAnswer: r.IsOpen && mine is null);
     }
 
-    public static ParlorPlayerScreen Player(ParlorState s, Guid seatId, DateTimeOffset now)
+    public static ParlorPlayerScreen Player(ParlorState s, Guid seatId, DateTimeOffset now, SeasonSoFar? season = null)
     {
         if (s.FindPlayer(seatId) is null) throw new GameRuleException("You're not at this party.");
-        return new(s.Version, Stage(s, now), seatId, Task(s, seatId), Answer(s, seatId), Card(s, seatId), Part(s, seatId),
+        return new(s.Version, Stage(s, now, season), seatId, Task(s, seatId), Answer(s, seatId), Card(s, seatId), Part(s, seatId),
             ButlerPart(s, seatId), BlackjackTurn(s, seatId), PokerCards(s, seatId));
     }
 

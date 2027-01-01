@@ -830,6 +830,35 @@ namespace ButlerDidIt.Api.Data.Migrations
                     b.ToTable("ParlorDecks");
                 });
 
+            modelBuilder.Entity("ButlerDidIt.Api.Data.ParlorSeasonEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("HostUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HostUserId");
+
+                    b.ToTable("ParlorSeasons");
+                });
+
             modelBuilder.Entity("ButlerDidIt.Api.Data.Party", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1143,6 +1172,51 @@ namespace ButlerDidIt.Api.Data.Migrations
                     b.ToTable("ScenarioMedia");
                 });
 
+            modelBuilder.Entity("ButlerDidIt.Api.Data.SeasonResultEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("SeasonId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Won")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PartyId");
+
+                    b.HasIndex("SeasonId", "Number");
+
+                    b.ToTable("SeasonResults");
+                });
+
             modelBuilder.Entity("ButlerDidIt.Api.Data.Seat", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1446,6 +1520,21 @@ namespace ButlerDidIt.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Provider");
+                });
+
+            modelBuilder.Entity("ButlerDidIt.Api.Data.SeasonResultEntity", b =>
+                {
+                    b.HasOne("ButlerDidIt.Api.Data.Party", null)
+                        .WithMany()
+                        .HasForeignKey("PartyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ButlerDidIt.Api.Data.ParlorSeasonEntity", null)
+                        .WithMany()
+                        .HasForeignKey("SeasonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ButlerDidIt.Api.Data.Seat", b =>

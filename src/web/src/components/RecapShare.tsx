@@ -3,7 +3,7 @@ import { api } from '../lib/api'
 import { Button, ErrorText } from './ui'
 
 /**
- * The host's recap panel at the end of a game, for both games: the recap stays private until the host
+ * The host's recap panel at the end of a game, for every kind of game: the recap stays private until the host
  * shares it, and a shared link can be copied, opened or switched off (the old link then stops working).
  *
  * `load` fetches the host's preview of this game's recap; pass a function that doesn't change between

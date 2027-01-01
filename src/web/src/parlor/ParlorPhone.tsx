@@ -18,6 +18,7 @@ import { FlockResult } from './FlockPages'
 import { PokerPhone } from './PokerPhone'
 import { PageShown, Scoreboard } from './RelayPages'
 import { Sketch } from './Sketch'
+import { SeasonTable } from './SeasonTable'
 import { SlipResult } from './SlipPages'
 import { SlipPhone } from './SlipPhone'
 import { useHandInOnTime, useStepSeconds } from './useStepSeconds'
@@ -84,6 +85,7 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
           {cardGame && <CardGameResult game={cardGame} me={player.seatId} />}
           <h1 className="font-display text-3xl">{stage.phase === 'finished' ? 'Thanks for playing!' : 'Scores so far'}</h1>
           <Scoreboard players={stage.players} me={player.seatId} />
+          {stage.phase === 'finished' && stage.season && <SeasonTable season={stage.season} me={me.name} />}
           {stage.phase === 'finished' ? (
             <Link to="/" className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 text-sm hover:border-accent">
               Back to home

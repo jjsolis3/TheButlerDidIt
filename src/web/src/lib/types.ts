@@ -1621,7 +1621,69 @@ export interface ParlorStageView {
   butler: ButlerView | null
   blackjack: BlackjackView | null
   poker: PokerView | null
+  /** The standings of the host's season, tonight included (#167). Only between rounds and at the end; null without a season */
+  season: SeasonView | null
+  /** There's something for the recap to tell */
+  hasRecap: boolean
   serverNow: string
+}
+
+/** A season's standings (#167), best first. */
+export interface SeasonView {
+  id: string
+  title: string
+  number: number
+  /** `points` are over the whole season; `tonight` is how many of them are tonight's, null for someone who isn't here */
+  players: { name: string; points: number; tonight: number | null }[]
+}
+
+/** The evening's recap (#167): C# ParlorRecapView. */
+export interface ParlorRecapView {
+  rating: ContentRating
+  /** Best first */
+  players: { name: string; photoUrl: string | null; score: number; place: number; roundsWon: number }[]
+  rounds: { number: number; game: string; icon: string; winners: string[]; moments: { icon: string; text: string }[] }[]
+  /** What the host left on the page. Their own preview has the rest too, with `shown: false` */
+  keepsakes: KeepsakeView[]
+}
+
+/** A drawing, or something someone said, with what it was about. */
+export interface KeepsakeView {
+  id: number
+  round: number
+  game: string
+  icon: string
+  by: string
+  title: string
+  drawing: Drawing | null
+  text: string | null
+  foot: string | null
+  shown: boolean
+}
+
+export interface ParlorRecapPage {
+  recap: ParlorRecapView
+  hostName: string
+  playedAt: string
+  /** How the evening's players stood in their season after it; null without one */
+  season: { title: string; number: number; players: { name: string; points: number; place: number }[] } | null
+}
+
+export interface ParlorRecapSharing {
+  shared: boolean
+  url: string | null
+  page: ParlorRecapPage
+}
+
+/** A group that meets again, on its host's page (#167; C# ParlorSeason). */
+export interface ParlorSeason {
+  id: string
+  title: string
+  number: number
+  evenings: number
+  players: { name: string; points: number; evenings: number; wins: number }[]
+  /** The seasons before, the latest first */
+  past: { number: number; evenings: number; winners: string[]; points: number }[]
 }
 
 export interface ParlorPlayerView {

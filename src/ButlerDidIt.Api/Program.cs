@@ -342,6 +342,7 @@ app.MapEscapeEditorEndpoints();
 app.MapEscapeMediaEndpoints();
 app.MapParlorEndpoints();
 app.MapParlorDeckEndpoints();
+app.MapParlorSeasonEndpoints();
 app.MapMysteryMediaEndpoints();
 app.MapInsightsEndpoints();
 app.MapPartyEndpoints();

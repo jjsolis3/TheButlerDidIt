@@ -1,0 +1,184 @@
+using ButlerDidIt.Game;
+using ButlerDidIt.Game.Scenarios;
+
+namespace ButlerDidIt.Parlor.Engine;
+
+/// <summary>A round that was played to the end, as the recap tells it (#167).</summary>
+public sealed class RoundNote
+{
+    public int Round { get; set; }
+    public string GameId { get; set; } = "";
+
+    /// <summary>Who took the most points from it. Nobody, when nobody took any.</summary>
+    public List<RoundSeat> Winners { get; set; } = [];
+
+    public List<Moment> Moments { get; set; } = [];
+}
+
+/// <summary>
+/// One line about a round: who won and how. Names, scores and words from the decks only. Nothing a guest wrote or drew is
+/// ever in here; that's what a <see cref="Keepsake"/> is for.
+/// </summary>
+public sealed record Moment(string Icon, string Text);
+
+/// <summary>Something a guest drew or wrote that's worth keeping: a favorite drawing, or an answer nobody else gave.</summary>
+public sealed class Keepsake
+{
+    /// <summary>Counts up through the evening, so the host's switch says which one it's about.</summary>
+    public int Id { get; set; }
+    public int Round { get; set; }
+    public string GameId { get; set; } = "";
+
+    /// <summary>Whose it is.</summary>
+    public string By { get; set; } = "";
+
+    /// <summary>What it was about: the phrase, the question, the secret word.</summary>
+    public string Title { get; set; } = "";
+
+    public Drawing? Drawing { get; set; }
+    public string? Text { get; set; }
+
+    /// <summary>What came of it, when that's worth telling.</summary>
+    public string? Foot { get; set; }
+
+    /// <summary>
+    /// On the recap. At a Family party they all start off it: children drew and wrote these, so each one waits for the
+    /// host to say it may be shared. The host can take any of them off at an Adults party.
+    /// </summary>
+    public bool Shown { get; set; }
+}
+
+/// <summary>
+/// Writes down each round as it ends (#167): the round itself is put away when the next one starts, and by the end of the
+/// evening there'd be nothing left to tell.
+/// </summary>
+internal static class Diary
+{
+    /// <summary>Drawings are the largest thing in a party's state, which is saved after every tap. The oldest make room.</summary>
+    public const int MaxKeepsakes = 24;
+
+    public static void Write(ParlorState s, IParlorRound round)
+    {
+        var (moments, keepsakes) = round switch
+        {
+            RelayRound r => About(r),
+            FlockRound r => About(r),
+            BlendRound r => About(r),
+            SlipRound r => About(r),
+            ButlerRound r => About(r),
+            BlackjackRound or PokerRound => MostChips(s),
+            _ => ([], []),
+        };
+        // Called off: there's nothing to tell.
+        if (round is BlendRound { Outcome: BlendOutcome.CalledOff } or ButlerRound { Outcome: ButlerOutcome.CalledOff }) return;
+
+        s.Notes.Add(new RoundNote { Round = s.Round, GameId = s.GameId!, Winners = Winners(s), Moments = moments });
+        foreach (var k in keepsakes)
+        {
+            (k.Id, k.Round, k.GameId, k.Shown) = (++s.KeepsakesMade, s.Round, s.GameId!, s.Rating != ContentRating.Family);
+            s.Keepsakes.Add(k);
+        }
+        s.Keepsakes.RemoveRange(0, Math.Max(0, s.Keepsakes.Count - MaxKeepsakes));
+    }
+
+    /// <summary>
+    /// Whoever's score went up the most since the round began. Not from the round's own points: Doodle Relay gives its
+    /// points to the evening one favorite at a time.
+    /// </summary>
+    private static List<RoundSeat> Winners(ParlorState s)
+    {
+        var best = s.Players.Select(p => p.Score - p.ScoreBefore).DefaultIfEmpty().Max();
+        return best == 0 ? [] : s.Players.Where(p => p.Score - p.ScoreBefore == best).Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
+    }
+
+    private static (List<Moment>, List<Keepsake>) About(RelayRound r)
+    {
+        // What the phrase had become. The last page may be a drawing of it, so this isn't always the last page.
+        static int LastGuess(RelayPad pad) => pad.Pages.FindLastIndex(p => p.Kind == PageKind.Guess);
+        // A phrase that came all the way through. It's so rare that it's worth telling.
+        var intact = r.Pads.Where(p => LastGuess(p) is >= 0 and var i && p.Pages[i] is { Hidden: false } last && LooseText.SameThing(last.Text!, p.Phrase))
+            .Select(p => new Moment("🎯", $"“{p.Phrase}” came through the whole relay in one piece.")).ToList();
+        var keepsakes = new List<Keepsake>();
+        foreach (var pad in r.Pads)
+        {
+            if (pad.Favorite is not { } favorite || pad.Pages[favorite] is not { Hidden: false } page) continue;
+            var ending = LastGuess(pad);
+            keepsakes.Add(new Keepsake
+            {
+                By = NameOf(r, page.SeatId), Title = $"It started as “{pad.Phrase}”", Drawing = page.Drawing, Text = page.Text,
+                Foot = ending < 0 || ending == favorite || pad.Pages[ending].Hidden ? null
+                    : $"{(ending > favorite ? "It ended as" : "By then it was")} “{pad.Pages[ending].Text}”",
+            });
+        }
+        return (intact, keepsakes);
+    }
+
+    private static (List<Moment>, List<Keepsake>) About(FlockRound r)
+    {
+        var moments = new List<Moment>();
+        var most = r.Feathers.Values.DefaultIfEmpty().Max();
+        if (most > 0)
+        {
+            var who = r.Seats.Where(x => r.Feathers.GetValueOrDefault(x.SeatId) == most).Select(x => x.Name).ToList();
+            if (who.Count > 0) moments.Add(new("🪶", $"{Names(who)} flew with the flock {(most == 1 ? "once" : $"{most} times")} out of {r.Questions.Count}."));
+        }
+        if (r.Duck is { } duck && r.Seats.Any(x => x.SeatId == duck)) moments.Add(new("🦆", $"{NameOf(r, duck)} went home with the Odd Duck."));
+        // The last few are plenty, and the later ones usually come from a room that has warmed up.
+        return (moments, r.Odd.TakeLast(3).Select(o => new Keepsake { By = o.By, Title = o.Question, Text = o.Text, Foot = "Nobody else said that." }).ToList());
+    }
+
+    private static (List<Moment>, List<Keepsake>) About(BlendRound r)
+    {
+        // Someone who left while they were guessing is still in the round's seats.
+        var who = NameOf(r, r.Impostor);
+        var moment = r.Outcome switch
+        {
+            BlendOutcome.GotAway => $"{who} was the impostor, and got away with it.",
+            BlendOutcome.NamedIt => $"{who} was the impostor, and was caught, but still named the word: “{r.Secret}”.",
+            _ => $"{who} was the impostor, and was caught.",
+        };
+        var bluff = r.Clues.LastOrDefault(c => c.SeatId == r.Impostor && c is { Text: not null, Hidden: false });
+        return ([new("🕵️", moment)], bluff is null ? [] : [new Keepsake { By = who, Title = $"The secret word was “{r.Secret}”, and {who} had no idea", Text = bluff.Text }]);
+    }
+
+    private static (List<Moment>, List<Keepsake>) About(SlipRound r)
+    {
+        var sides = r.Sides.OrderByDescending(x => x.Points).ToList();
+        var (first, second) = (sides[0], sides[1]);
+        if (first.Points == 0) return ([], []);
+        var teams = r.Sides.Count == 2;
+        var level = sides.Where(x => x.Points == first.Points).Select(x => x.Name).ToList();
+        return ([new("🚨", (level.Count > 1, teams) switch
+        {
+            (true, true) => $"The {first.Name} and the {second.Name} tied at {first.Points}.",
+            (true, _) => $"{Names(level)} tied at {first.Points}.",
+            (_, true) => $"The {first.Name} beat the {second.Name}, {first.Points} to {second.Points}.",
+            _ => $"{first.Name} came out on top with {first.Points}.",
+        })], []);
+    }
+
+    private static (List<Moment>, List<Keepsake>) About(ButlerRound r)
+    {
+        var moment = (r.Outcome, r.Together) switch
+        {
+            (ButlerOutcome.AllFound, true) => "They found everything together, and never woke the butler.",
+            (ButlerOutcome.AllFound, _) => $"The {r.Sides[r.Winner!.Value].Name} found all their doors.",
+            (ButlerOutcome.Caught, true) => "The butler caught them!",
+            (ButlerOutcome.Caught, _) => $"The {r.Sides[1 - r.Winner!.Value].Name} opened the butler's door!",
+            _ => "They ran out of clues.",
+        };
+        var best = r.Clues.Where(c => c is { Hidden: false, Found: >= 2 } && c.Found >= c.Count).MaxBy(c => c.Found);
+        return ([new("🛎️", moment)], best is null ? [] :
+            [new Keepsake { By = r.Seats.FirstOrDefault(x => x.SeatId == r.Sides[best.Side].ClueGiver)?.Name ?? r.Sides[best.Side].Name, Title = $"One clue, {best.Found} doors", Text = best.Text }]);
+    }
+
+    private static (List<Moment>, List<Keepsake>) MostChips(ParlorState s)
+    {
+        var winners = Winners(s).Select(w => w.Name).ToList();
+        return (winners.Count == 0 ? [] : [new("🃏", $"{Names(winners)} finished with the most chips.")], []);
+    }
+
+    private static string NameOf(IParlorRound r, Guid seat) => r.Seats.FirstOrDefault(x => x.SeatId == seat)?.Name ?? "Someone";
+
+    private static string Names(IReadOnlyList<string> names) => names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
+}

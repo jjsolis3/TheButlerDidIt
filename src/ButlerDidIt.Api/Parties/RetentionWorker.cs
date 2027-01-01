@@ -25,7 +25,8 @@ public sealed class RetentionOptions
 /// <list type="bullet">
 /// <item>Abandoned lobbies and games are deleted, which also frees their join codes.</item>
 /// <item>Finished parties lose their seats (so old seat tokens stop working), private
-/// notes and costume selfies. The party row stays so its recap page keeps working.</item>
+/// notes and costume selfies, and what guests drew and wrote that isn't on a shared recap. The party row stays so its
+/// recap page keeps working.</item>
 /// <item>Selfies that no longer belong to any party are deleted.</item>
 /// </list>
 /// </summary>
@@ -139,9 +140,11 @@ public sealed class RetentionWorker(IServiceScopeFactory scopes, IOptions<Retent
 
             // Clear the photo URLs through the engine, like any other change to the game,
             // so the saved state never points at deleted files.
-            var (_, session) = await runtime.LoadAsync(id, ct);
+            var (party, session) = await runtime.LoadAsync(id, ct);
             foreach (var seatId in session.SeatIds.Where(seat => session.PhotoUrl(seat) is not null))
                 await runtime.ExecuteAsync(id, (s, t) => s.SetPlayerPhoto(t, seatId, null), ct: ct);
+            // And the drawings and answers a parlor evening kept for its recap (#167).
+            await runtime.ExecuteAsync(id, (s, t) => s.Forget(t, party.RecapSlug is not null), ct: ct);
 
             await using (await sp.GetRequiredService<PartyLocks>().AcquireAsync(id, ct))
             {

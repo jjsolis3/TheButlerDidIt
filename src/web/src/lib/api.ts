@@ -56,6 +56,9 @@ import type {
   UsageReport,
   ParlorDeckDetail,
   ParlorGame,
+  ParlorRecapPage,
+  ParlorRecapSharing,
+  ParlorSeason,
   ParlorShelf,
   PersonalDeck,
 } from './types'
@@ -208,6 +211,14 @@ export const api = {
   saveParlorDeck: (id: string, deck: PersonalDeck) => request<ParlorDeckDetail>('PUT', `/api/parlor-decks/${encodeURIComponent(id)}`, deck),
   deleteParlorDeck: (id: string) => request<void>('DELETE', `/api/parlor-decks/${encodeURIComponent(id)}`),
   dealAllAgain: () => request<void>('DELETE', '/api/parlor-decks/seen'),
+  /** The standings from one evening to the next (#167). */
+  parlorSeasons: () => request<ParlorSeason[]>('GET', '/api/parlor-seasons'),
+  createParlorSeason: (title: string) => request<ParlorSeason>('POST', '/api/parlor-seasons', { title }),
+  renameParlorSeason: (id: string, title: string) => request<void>('PUT', `/api/parlor-seasons/${encodeURIComponent(id)}`, { title }),
+  nextParlorSeason: (id: string) => request<void>('POST', `/api/parlor-seasons/${encodeURIComponent(id)}/next`),
+  renameSeasonPlayer: (id: string, from: string, to: string) => request<void>('PUT', `/api/parlor-seasons/${encodeURIComponent(id)}/players`, { from, to }),
+  removeSeasonPlayer: (id: string, name: string) => request<void>('DELETE', `/api/parlor-seasons/${encodeURIComponent(id)}/players?name=${encodeURIComponent(name)}`),
+  deleteParlorSeason: (id: string) => request<void>('DELETE', `/api/parlor-seasons/${encodeURIComponent(id)}`),
   /** The host's escape kit (#153): how many envelopes, and whether the party plays with them. */
   escapeKit: (code: string) => request<EscapeKitInfo>('GET', `/api/parties/${encodeURIComponent(code)}/escape-kit`),
   escapeKitUrl: (code: string) => `/api/parties/${encodeURIComponent(code)}/escape-kit.pdf`,
@@ -243,6 +254,9 @@ export const api = {
   // Escape rooms share their recap the same way (shareRecap / unshareRecap); only the page differs.
   escapeRecap: (code: string) => request<EscapeRecapSharing>('GET', `/api/parties/${encodeURIComponent(code)}/escape-recap`),
   publicEscapeRecap: (slug: string) => request<EscapeRecapPage>('GET', `/api/escape-recap/${encodeURIComponent(slug)}`),
+  parlorRecap: (code: string) => request<ParlorRecapSharing>('GET', `/api/parties/${encodeURIComponent(code)}/parlor-recap`),
+  publicParlorRecap: (slug: string) => request<ParlorRecapPage>('GET', `/api/parlor-recap/${encodeURIComponent(slug)}`),
+  showKeepsake: (code: string, id: number, shown: boolean) => request<void>('PUT', `/api/parties/${encodeURIComponent(code)}/parlor-recap/keepsakes/${id}`, { shown }),
   myMysteries: () => request<MyMystery[]>('GET', '/api/scenarios/mine'),
   scenario: (id: string) => request<{ id: string; source: MyMystery['source']; canEdit: boolean; document: ScenarioDoc }>('GET', `/api/scenarios/${encodeURIComponent(id)}`),
   validateScenario: (document: ScenarioDoc) => request<ValidationResult>('POST', '/api/scenarios/validate', { document }),

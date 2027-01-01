@@ -77,6 +77,9 @@ export function AccountMenu() {
           <MenuLink to="/parlor/decks" onClick={close}>
             My decks
           </MenuLink>
+          <MenuLink to="/parlor/seasons" onClick={close}>
+            My seasons
+          </MenuLink>
           <MenuLink to="/settings" onClick={close}>
             Party settings
           </MenuLink>

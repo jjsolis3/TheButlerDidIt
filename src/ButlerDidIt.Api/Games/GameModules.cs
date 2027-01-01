@@ -55,6 +55,12 @@ public abstract class GameSession
     public abstract GameSession RemovePlayer(DateTimeOffset now, Guid seatId);
     public abstract GameSession SetPlayerPhoto(DateTimeOffset now, Guid seatId, string? url);
     public abstract GameSession Tick(DateTimeOffset now);
+
+    /// <summary>
+    /// The clean-up job's turn, some weeks after the party: lets go of what guests made, the way their selfies go. What the
+    /// host put on a recap they share can stay, since that's what the page is for. Most games keep nothing of the kind.
+    /// </summary>
+    public virtual GameSession Forget(DateTimeOffset now, bool recapShared) => this;
 }
 
 /// <param name="ContentId">The id to show. A mystery shows guests the shared story's id, never the version's, which would hint at the killer.</param>

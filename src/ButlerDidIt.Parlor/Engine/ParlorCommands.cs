@@ -21,6 +21,15 @@ public sealed record UseDeck(DateTimeOffset Now, PersonalDeck? Deck) : ParlorCom
 /// <summary>The host ends the evening. The scores stay on the screens.</summary>
 public sealed record EndEvening(DateTimeOffset Now) : ParlorCommand(Now);
 
+/// <summary>Which season tonight's scores count for (#167), or none. Any time, also once the evening is over: people often think of it only then.</summary>
+public sealed record UseSeason(DateTimeOffset Now, Guid? SeasonId) : ParlorCommand(Now);
+
+/// <summary>The host puts a drawing or an answer on the recap, or takes it off.</summary>
+public sealed record KeepOnRecap(DateTimeOffset Now, int Id, bool Shown) : ParlorCommand(Now);
+
+/// <summary>Deletes what the recap doesn't show, or everything guests drew and wrote.</summary>
+public sealed record ForgetKeepsakes(DateTimeOffset Now, bool All) : ParlorCommand(Now);
+
 /// <summary>The host calls time early. Phones send what they have, as they do when the clock runs out.</summary>
 public sealed record CallTime(DateTimeOffset Now) : ParlorCommand(Now);
 

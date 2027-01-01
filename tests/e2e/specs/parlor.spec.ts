@@ -1,7 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { SHOTS } from './escape-play'
-import { joinAs, newEvening, phone } from './parlor-play'
+import { draw, face, joinAs, newEvening, phone } from './parlor-play'
 
 // An evening of parlor games (#156), with Doodle Relay: everyone joins once, draws for real on their phone, and passes it
 // on. The TV shows who's done and nothing more until the reveal. Time running out hands in a drawing as it is, a
@@ -9,22 +9,6 @@ import { joinAs, newEvening, phone } from './parlor-play'
 
 mkdirSync(SHOTS, { recursive: true })
 test.use({ actionTimeout: 15_000 })
-
-/** Draws with the pointer: each line is a list of points, as fractions of the page. */
-async function draw(page: Page, lines: [number, number][][]) {
-  const box = (await page.getByTestId('paper').boundingBox())!
-  for (const line of lines) {
-    const at = line.map(([x, y]) => [box.x + x * box.width, box.y + y * box.height] as const)
-    await page.mouse.move(...at[0])
-    await page.mouse.down()
-    for (const p of at.slice(1)) await page.mouse.move(...p, { steps: 4 })
-    await page.mouse.up()
-  }
-}
-
-const circle = (cx: number, cy: number, r: number): [number, number][] =>
-  Array.from({ length: 25 }, (_, i) => [cx + r * Math.cos((i * Math.PI) / 12), cy + r * Math.sin((i * Math.PI) / 12)])
-const face = [circle(0.5, 0.45, 0.3), [[0.4, 0.38]], [[0.6, 0.38]], [[0.36, 0.55], [0.44, 0.63], [0.56, 0.63], [0.64, 0.55]]] as [number, number][][]
 
 test('parlor games: draw it, pass it on, guess it, and see what became of it', async ({ browser }) => {
   test.setTimeout(150_000)

@@ -139,6 +139,9 @@ public static class FlockTogether
 
     internal static void Next(FlockRound r, ParlorState s, DateTimeOffset now)
     {
+        // Only now, and not when the flocks were counted: the host may have hidden it since.
+        if (OddOneOut(r) is { } odd && r.Answers.First(a => a.SeatId == odd) is { Hidden: false } answer)
+            r.Odd.Add(new(r.Questions[r.Index], r.Seats.First(x => x.SeatId == odd).Name, answer.Text));
         if (r.Index < r.Questions.Count - 1)
         {
             r.Index++;

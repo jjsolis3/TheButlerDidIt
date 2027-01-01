@@ -23,7 +23,18 @@ public sealed record ParlorStageView(
     ButlerView? Butler,
     BlackjackView? Blackjack,
     PokerView? Poker,
+    /// <summary>The standings of the host's season, tonight included. Only between rounds and at the end; null without a season.</summary>
+    SeasonView? Season,
+    /// <summary>There's something for the recap to tell.</summary>
+    bool HasRecap,
     DateTimeOffset ServerNow);
+
+/// <summary>A season's standings (#167), best first.</summary>
+public sealed record SeasonView(Guid Id, string Title, int Number, IReadOnlyList<SeasonPlayerView> Players);
+
+/// <param name="Points">Over every evening of the season, tonight included.</param>
+/// <param name="Tonight">How many of those are tonight's; null for someone who isn't here.</param>
+public sealed record SeasonPlayerView(string Name, int Points, int? Tonight);
 
 /// <param name="InRound">Playing this round. Someone who came late is in from the next one.</param>
 public sealed record ParlorPlayerView(Guid SeatId, string Name, string? PhotoUrl, int Score, bool InRound);
@@ -237,3 +248,17 @@ public sealed record PokerPotView(int Chips, IReadOnlyList<Guid> Winners, string
 /// <param name="CanShow">The hand is over, and nobody has seen their cards.</param>
 public sealed record PokerCardsView(int Round, int Hand, int Turn, IReadOnlyList<string> Cards, string? Makes, bool IsUp, int ToCall, int? RaiseFrom, int? RaiseTo,
     bool CanShow, bool CanGoOn);
+
+/// <summary>The evening's recap (#167). No seats, no codes: nothing that leads back to the party.</summary>
+/// <param name="Players">Best first.</param>
+/// <param name="Keepsakes">What the host left on the page. Their own preview has the rest too, marked as not shown.</param>
+public sealed record ParlorRecapView(ContentRating Rating, IReadOnlyList<ParlorRecapPlayer> Players, IReadOnlyList<ParlorRecapRound> Rounds, IReadOnlyList<KeepsakeView> Keepsakes);
+
+/// <param name="Place">From 1. Equal scores share one.</param>
+/// <param name="RoundsWon">Shared wins included.</param>
+public sealed record ParlorRecapPlayer(string Name, string? PhotoUrl, int Score, int Place, int RoundsWon);
+
+public sealed record ParlorRecapRound(int Number, string Game, string Icon, IReadOnlyList<string> Winners, IReadOnlyList<Moment> Moments);
+
+/// <summary>A drawing, or something someone said, with what it was about.</summary>
+public sealed record KeepsakeView(int Id, int Round, string Game, string Icon, string By, string Title, Drawing? Drawing, string? Text, string? Foot, bool Shown);
