@@ -22,6 +22,23 @@ export const count = (chips: number) => chips.toLocaleString()
 /** "Ana", "Ana and Ben", "Ana, Ben and Cy". */
 export const listNames = (names: string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
 
+/** "Hand 3 of 10", or just "Hand 3" while there's no end in sight. */
+export const handTitle = ({ hand, hands, last }: BlackjackView | PokerView) => (last ? 'The last hand' : hands === null ? `Hand ${hand}` : `Hand ${hand} of ${hands}`)
+
+/** What the host can pick for a card game (#173). Null is "until I say so". */
+export interface CardTable {
+  hands: number | null
+  decks: number
+  /** Phones can say what to do next (#175) */
+  hints: boolean
+}
+
+export const HANDS = [3, 6, 10, 15, 20, 30]
+export const DECKS = [4, 6, 8]
+
+/** The card games, and how each is played when nobody picks anything else. */
+export const USUAL_TABLES = { blackjack: { hands: 6, decks: 6, hints: true }, poker: { hands: 10, decks: 6, hints: true } }
+
 // ---- Blackjack
 
 export const BLACKJACK_MOVES: Record<BlackjackMove, string> = { hit: 'Hit', stand: 'Stand', double: 'Double', split: 'Split' }

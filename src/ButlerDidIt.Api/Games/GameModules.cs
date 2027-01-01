@@ -45,6 +45,12 @@ public abstract class GameSession
     public abstract string? PhotoUrl(Guid seatId);
 
     /// <summary>
+    /// How many moments the engine has noted for an AI narrator to say something about. It only goes up, and a change that
+    /// raises it wakes the narrator (ButlerDidIt.Api.Narration). Zero for a game, or a party, without one.
+    /// </summary>
+    public virtual int Moments => 0;
+
+    /// <summary>
     /// Called just before a change is saved, in the same transaction: a game can add rows that must
     /// commit together with its new state (an escape room records its result when it ends).
     /// </summary>
@@ -55,6 +61,12 @@ public abstract class GameSession
     public abstract GameSession RemovePlayer(DateTimeOffset now, Guid seatId);
     public abstract GameSession SetPlayerPhoto(DateTimeOffset now, Guid seatId, string? url);
     public abstract GameSession Tick(DateTimeOffset now);
+
+    /// <summary>
+    /// The clean-up job's turn, some weeks after the party: lets go of what guests made, the way their selfies go. What the
+    /// host put on a recap they share can stay, since that's what the page is for. Most games keep nothing of the kind.
+    /// </summary>
+    public virtual GameSession Forget(DateTimeOffset now, bool recapShared) => this;
 }
 
 /// <param name="ContentId">The id to show. A mystery shows guests the shared story's id, never the version's, which would hint at the killer.</param>

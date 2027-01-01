@@ -1,4 +1,4 @@
-import { expect, type Browser } from '@playwright/test'
+import { expect, type Browser, type Page } from '@playwright/test'
 
 // What every evening of parlor games starts with: a host at the TV, and guests joining on their phones.
 
@@ -31,3 +31,20 @@ export async function joinAs(browser: Browser, code: string, name: string) {
   await expect(page.getByText(`You're in, ${name}.`)).toBeVisible()
   return page
 }
+
+/** Draws with the pointer: each line is a list of points, as fractions of the page. */
+export async function draw(page: Page, lines: [number, number][][]) {
+  const box = (await page.getByTestId('paper').boundingBox())!
+  for (const line of lines) {
+    const at = line.map(([x, y]) => [box.x + x * box.width, box.y + y * box.height] as const)
+    await page.mouse.move(...at[0])
+    await page.mouse.down()
+    for (const p of at.slice(1)) await page.mouse.move(...p, { steps: 4 })
+    await page.mouse.up()
+  }
+}
+
+const circle = (cx: number, cy: number, r: number): [number, number][] =>
+  Array.from({ length: 25 }, (_, i) => [cx + r * Math.cos((i * Math.PI) / 12), cy + r * Math.sin((i * Math.PI) / 12)])
+/** Four lines that look like somebody. */
+export const face = [circle(0.5, 0.45, 0.3), [[0.4, 0.38]], [[0.6, 0.38]], [[0.36, 0.55], [0.44, 0.63], [0.56, 0.63], [0.64, 0.55]]] as [number, number][][]

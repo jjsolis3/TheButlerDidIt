@@ -4,7 +4,8 @@ using ButlerDidIt.Game.Engine;
 namespace ButlerDidIt.Parlor.Engine;
 
 /// <summary>
-/// Poker (#165): no-limit Texas hold'em, a set number of hands, for bragging rights.
+/// Poker (#165): no-limit Texas hold'em, as many hands as the host likes, for bragging rights. One pack of cards, shuffled
+/// for every hand, so no card is ever in two places.
 ///
 /// - Everyone gets two cards, seen on their own phone only. Five more come to the TV: three, then one, then one, with a
 ///   round of betting before, between and after. The best five of the seven win.
@@ -22,8 +23,8 @@ public static class Poker
 {
     public const int StartWith = 1_000;
 
-    /// <summary>Hands in a game: at least these, or one each at a bigger table, so that everyone is dealer once.</summary>
-    public const int MinHands = 10;
+    /// <summary>Hands in a game when the host hasn't picked.</summary>
+    public const int UsualHands = 10;
 
     /// <summary>The small blind: each amount for two hands. The big blind is twice that.</summary>
     private static readonly int[] SmallBlinds = [10, 20, 30, 50, 100, 150];
@@ -49,14 +50,15 @@ public static class Poker
         _ => TimeSpan.FromSeconds(15),
     };
 
-    internal static PokerRound Deal(ParlorState s, SeededRandom rng, DateTimeOffset now)
+    internal static PokerRound Deal(ParlorState s, CardTable? choice, SeededRandom rng, DateTimeOffset now)
     {
         var table = rng.Pick(s.Players, s.Players.Count); // where people sit is luck too
         var r = new PokerRound
         {
             Seats = table.Select(p => new RoundSeat(p.SeatId, p.Name)).ToList(),
             Players = table.Select(p => new PokerPlayer { SeatId = p.SeatId, Chips = StartWith }).ToList(),
-            Hands = Math.Max(MinHands, table.Count),
+            Hands = choice is null ? UsualHands : choice.Hands,
+            Hints = choice?.Hints ?? true,
             Button = table[^1].SeatId, // so the first hand's is the first seat's
         };
         DealHand(r, s, now);
@@ -284,7 +286,7 @@ public static class Poker
 
     internal static void Next(PokerRound r, ParlorState s, DateTimeOffset now)
     {
-        if (r.Hand < r.Hands && r.Players.Count(p => p.Chips > 0) > 1) { DealHand(r, s, now); return; }
+        if (!r.IsLastHand) { DealHand(r, s, now); return; }
         (r.Stage, r.Deadline) = (PokerStage.Scores, null);
         // By chips; then, among those who are out, whoever lasted longest, and had more when they went.
         Chips.Award(s, r.Points, r.Players.Where(p => !p.Gone).Select(p => (p.SeatId, (p.Chips, p.OutIn ?? int.MaxValue, p.Began))));

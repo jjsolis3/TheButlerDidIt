@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using ButlerDidIt.Ai.Generation;
+using ButlerDidIt.Ai.Prompts;
 using ButlerDidIt.Escape.Rooms;
 using ButlerDidIt.Game.Scenarios;
+using ButlerDidIt.Parlor.Engine;
 using Microsoft.Extensions.AI;
 using Xunit.Abstractions;
 
@@ -66,6 +68,26 @@ public static class ChatChecks
         Assert.True(text.Split(' ').Length > 100);
     }
 
+    /// <summary>The butler's line about a result (#168): short enough to be said whole, about the right person, and fit for children.</summary>
+    public static async Task HostsAParlorEvening(ITestOutputHelper output, string name, AiProviderSettings provider, string model)
+    {
+        var ai = new LiveAi(provider, model);
+        var evening = ParlorEngine.NewEvening(1, ContentRating.Family);
+        var cue = new HostCue
+        {
+            Id = 1, Kind = HostCueKind.Result,
+            Facts = ["Round 2 is over. The game was Flock Together.", "Most points in this round: Ada.", "Ada has now won 2 rounds in a row.", "Ben went home with the Odd Duck.", "In front for the evening: Ada with 7 points."],
+        };
+        var watch = Stopwatch.StartNew();
+        var text = await ai.Gateway().CompleteAsync(AiRole.Actor, ParlorPrompts.HostLine(cue, ParlorProjector.Stage(evening, DateTimeOffset.UtcNow), []),
+            [new ChatMessage(ChatRole.User, "Say your line.")], LiveAi.Context, 150);
+        var line = EveningHost.Tidy(text);
+        Report.Add(output, name, "hosts a parlor evening", model, $"\"{Short(line)}\"", ai, watch.ElapsedMilliseconds);
+        Assert.Contains("Ada", line);
+        Assert.True(EveningHost.Suits(line, ContentRating.Family), line);
+        Assert.InRange(text.Length, 10, EveningHost.MaxLine); // it was asked for this much, so nothing has to be cut
+    }
+
     /// <summary>A whole escape room, in the format taught in #86: every kind of puzzle, validated at every seed.</summary>
     public static async Task WritesAnEscapeRoom(ITestOutputHelper output, string name, AiProviderSettings provider, string model)
     {
@@ -88,7 +110,7 @@ public static class ChatChecks
         var (deck, warnings) = await new ParlorDeckWriter(ai.Gateway()).WriteAsync(
             new ParlorDeckRequest("Our family trip to the beach. Dad lost the car keys twice.", ContentRating.Family), LiveAi.Context, null, CancellationToken.None);
         Report.Add(output, name, "writes a parlor deck", model,
-            $"\"{deck.Title}\": {deck.DoodleRelay.Count} to draw, {deck.FlockTogether.Count} questions, {deck.BlendIn.Count} boards, {deck.SlipUp.Count} to describe, {ai.Usage.Count} calls", ai, watch.ElapsedMilliseconds);
+            $"\"{deck.Title}\": {deck.DoodleRelay.Count} to draw, {deck.FlockTogether.Count} questions, {deck.BlendIn.Count} boards, {deck.SlipUp.Count} to describe, {deck.MindTheButler.Count} door words, {ai.Usage.Count} calls", ai, watch.ElapsedMilliseconds);
         Assert.Empty(deck.Problems());
         Assert.Empty(warnings);
     }
@@ -124,6 +146,7 @@ public class AnthropicLiveTests(ITestOutputHelper output)
     [LiveFact(Live.AnthropicKey)] public Task Returns_json() => ChatChecks.ReturnsJson(output, Name, P, Live.AnthropicModel);
     [LiveFact(Live.AnthropicKey)] public Task Streams_a_long_answer() => ChatChecks.StreamsALongAnswer(output, Name, P, Live.AnthropicModel);
     [LiveFact(Live.AnthropicKey)] public Task Writes_a_parlor_deck() => ChatChecks.WritesAParlorDeck(output, Name, P, Live.AnthropicModel);
+    [LiveFact(Live.AnthropicKey)] public Task Hosts_a_parlor_evening() => ChatChecks.HostsAParlorEvening(output, Name, P, Live.AnthropicModel);
     [LiveFact(Live.AnthropicKey, Live.Full)] public Task Writes_an_escape_room() => ChatChecks.WritesAnEscapeRoom(output, Name, P, Live.AnthropicModel);
     [LiveFact(Live.AnthropicKey, Live.Full)] public Task Writes_a_mystery() => ChatChecks.WritesAMystery(output, Name, P, Live.AnthropicModel);
 
@@ -166,6 +189,7 @@ public class OpenAiLiveTests(ITestOutputHelper output)
     [LiveFact(Live.OpenAiKey)] public Task Returns_json() => ChatChecks.ReturnsJson(output, Name, P, Live.OpenAiModel);
     [LiveFact(Live.OpenAiKey)] public Task Streams_a_long_answer() => ChatChecks.StreamsALongAnswer(output, Name, P, Live.OpenAiModel);
     [LiveFact(Live.OpenAiKey)] public Task Writes_a_parlor_deck() => ChatChecks.WritesAParlorDeck(output, Name, P, Live.OpenAiModel);
+    [LiveFact(Live.OpenAiKey)] public Task Hosts_a_parlor_evening() => ChatChecks.HostsAParlorEvening(output, Name, P, Live.OpenAiModel);
     [LiveFact(Live.OpenAiKey, Live.Full)] public Task Writes_an_escape_room() => ChatChecks.WritesAnEscapeRoom(output, Name, P, Live.OpenAiModel);
     [LiveFact(Live.OpenAiKey, Live.Full)] public Task Writes_a_mystery() => ChatChecks.WritesAMystery(output, Name, P, Live.OpenAiModel);
 }
@@ -180,6 +204,7 @@ public class GeminiLiveTests(ITestOutputHelper output)
     [LiveFact(Live.GeminiKey)] public Task Returns_json() => ChatChecks.ReturnsJson(output, Name, P, Live.GeminiModel);
     [LiveFact(Live.GeminiKey)] public Task Streams_a_long_answer() => ChatChecks.StreamsALongAnswer(output, Name, P, Live.GeminiModel);
     [LiveFact(Live.GeminiKey)] public Task Writes_a_parlor_deck() => ChatChecks.WritesAParlorDeck(output, Name, P, Live.GeminiModel);
+    [LiveFact(Live.GeminiKey)] public Task Hosts_a_parlor_evening() => ChatChecks.HostsAParlorEvening(output, Name, P, Live.GeminiModel);
     [LiveFact(Live.GeminiKey, Live.Full)] public Task Writes_an_escape_room() => ChatChecks.WritesAnEscapeRoom(output, Name, P, Live.GeminiModel);
     [LiveFact(Live.GeminiKey, Live.Full)] public Task Writes_a_mystery() => ChatChecks.WritesAMystery(output, Name, P, Live.GeminiModel);
 }
@@ -194,6 +219,7 @@ public class OllamaLiveTests(ITestOutputHelper output)
     [LiveFact(Live.OllamaUrl)] public Task Returns_json() => ChatChecks.ReturnsJson(output, Name, P, Live.OllamaModel);
     [LiveFact(Live.OllamaUrl)] public Task Streams_a_long_answer() => ChatChecks.StreamsALongAnswer(output, Name, P, Live.OllamaModel);
     [LiveFact(Live.OllamaUrl)] public Task Writes_a_parlor_deck() => ChatChecks.WritesAParlorDeck(output, Name, P, Live.OllamaModel);
+    [LiveFact(Live.OllamaUrl)] public Task Hosts_a_parlor_evening() => ChatChecks.HostsAParlorEvening(output, Name, P, Live.OllamaModel);
     [LiveFact(Live.OllamaUrl, Live.Full)] public Task Writes_an_escape_room() => ChatChecks.WritesAnEscapeRoom(output, Name, P, Live.OllamaModel);
     [LiveFact(Live.OllamaUrl, Live.Full)] public Task Writes_a_mystery() => ChatChecks.WritesAMystery(output, Name, P, Live.OllamaModel);
 }

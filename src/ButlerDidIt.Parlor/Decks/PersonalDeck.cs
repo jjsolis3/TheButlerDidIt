@@ -27,13 +27,16 @@ public sealed record PersonalDeck
     /// <summary>Phrases to describe. The rules are always ours: they're about how people talk, not what about.</summary>
     public IReadOnlyList<string> SlipUp { get; init; } = [];
 
+    /// <summary>Words for the doors. Half a board comes from here, and the rest from ours.</summary>
+    public IReadOnlyList<string> MindTheButler { get; init; } = [];
+
     public const int MaxTitle = 60;
 
     /// <summary>The most of anything in one deck. The whole deck travels with its party, so it can't grow without end.</summary>
     public const int MaxCards = 200;
     public const int MaxBoards = 30;
 
-    public int Count => DoodleRelay.Count + FlockTogether.Count + BlendIn.Count + SlipUp.Count;
+    public int Count => DoodleRelay.Count + FlockTogether.Count + BlendIn.Count + SlipUp.Count + MindTheButler.Count;
 
     /// <summary>
     /// What's wrong with it, in words its host can act on. There's no check for Family words here: the host knows their
@@ -46,6 +49,9 @@ public sealed record PersonalDeck
         foreach (var p in Problems(ParlorGames.DoodleRelay, DoodleRelay, PromptDeck.MaxLength)) yield return p;
         foreach (var p in Problems(ParlorGames.FlockTogether, FlockTogether, PromptDeck.MaxLength)) yield return p;
         foreach (var p in Problems(ParlorGames.SlipUp, SlipUp, SlipDeck.MaxPhrase)) yield return p;
+        foreach (var p in Problems(ParlorGames.MindTheButler, MindTheButler, WordDeck.MaxLength)) yield return p;
+        // (Its own check, and only where the one for exact repeats has nothing to say, so that nothing's reported twice.)
+        foreach (var p in DeckChecks.SameWords(ParlorGames.MindTheButler.Title, MindTheButler.DistinctBy(w => w.ToLowerInvariant()).ToList())) yield return p;
         if (BlendIn.Count > MaxBoards) yield return $"{ParlorGames.BlendIn.Title}: at most {MaxBoards} boards";
         foreach (var p in DeckChecks.Twice(ParlorGames.BlendIn.Title, BlendIn.Select(b => b.Topic)).Concat(BlendIn.SelectMany(b => b.Problems()))) yield return p;
     }
@@ -63,14 +69,14 @@ public sealed record PersonalDeck
     /// </summary>
     public PersonalDeck Tidied()
     {
-        List<string> Cards(IEnumerable<string?>? cards, int max)
+        List<string> Cards(IEnumerable<string?>? cards, int max, Func<string, string, bool>? same = null)
         {
             var kept = new List<string>();
             foreach (var card in (cards ?? []).Select(Clean))
             {
                 if (card.Length is 0 || card.Length > max || kept.Count == MaxCards || !Suits(card)) continue;
                 // "A cat on a bike" and "a cat on a bike." are the same card.
-                if (!kept.Any(k => LooseText.Normalize(k) == LooseText.Normalize(card))) kept.Add(card);
+                if (!kept.Any(k => same?.Invoke(k, card) ?? LooseText.Normalize(k) == LooseText.Normalize(card))) kept.Add(card);
             }
             return kept;
         }
@@ -91,7 +97,7 @@ public sealed record PersonalDeck
         {
             Title = title.Length > MaxTitle ? title[..MaxTitle].TrimEnd() : title,
             DoodleRelay = Cards(DoodleRelay, PromptDeck.MaxLength), FlockTogether = Cards(FlockTogether, PromptDeck.MaxLength),
-            BlendIn = boards, SlipUp = Cards(SlipUp, SlipDeck.MaxPhrase),
+            BlendIn = boards, SlipUp = Cards(SlipUp, SlipDeck.MaxPhrase), MindTheButler = Cards(MindTheButler, WordDeck.MaxLength, LooseText.SameThing),
         };
 
         bool Suits(string text) => Rating != ContentRating.Family || !DeckChecks.ForFamilies([text]).Any();
@@ -114,7 +120,7 @@ public sealed record PersonalDeck
         static List<string> Lines(IEnumerable<string?>? lines) => (lines ?? []).Select(x => x?.Trim() ?? "").Where(x => x.Length > 0).ToList();
         return this with
         {
-            Title = Title?.Trim() ?? "", DoodleRelay = Lines(DoodleRelay), FlockTogether = Lines(FlockTogether), SlipUp = Lines(SlipUp),
+            Title = Title?.Trim() ?? "", DoodleRelay = Lines(DoodleRelay), FlockTogether = Lines(FlockTogether), SlipUp = Lines(SlipUp), MindTheButler = Lines(MindTheButler),
             BlendIn = (BlendIn ?? []).Select(b => new WordGrid(b?.Topic?.Trim() ?? "", Lines(b?.Words))).Where(b => b.Topic.Length > 0 || b.Words.Count > 0).ToList(),
         };
     }

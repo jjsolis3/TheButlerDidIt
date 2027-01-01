@@ -18,7 +18,7 @@ public static class ParlorGames
     public const int MaxPlayers = 12;
 
     public static readonly ParlorGame DoodleRelay = new("doodle-relay", "Doodle Relay", "✏️",
-        "Draw a secret phrase, then pass it on. The next player guesses what it is, the next draws the guess, and by the end it's something else entirely.",
+        "Draw a secret phrase, then pass it on. The next player guesses what it is, the next draws the guess, and by the end it's something else entirely. Every right guess is a star, for the artist too.",
         MinPlayers: 3, MaxPlayers: MaxPlayers);
 
     public static readonly ParlorGame FlockTogether = new("flock-together", "Flock Together", "🐦",
@@ -33,16 +33,20 @@ public static class ParlorGames
         "Describe phrases for your team against the clock, without an “um” and without breaking the rule on the TV. Everyone else has a buzzer.",
         MinPlayers: 3, MaxPlayers: MaxPlayers);
 
+    public static readonly ParlorGame MindTheButler = new("mind-the-butler", "Mind the Butler", "🛎️",
+        "Twenty doors, a word on each, and two teams looking for theirs. Give one clue that fits several doors at once, and keep your team away from the butler's. Two or three of you play together.",
+        MinPlayers: 2, MaxPlayers: MaxPlayers);
+
     // The card games (#165) are only for grown-ups: they play like gambling, even though the chips are only a score.
     public static readonly ParlorGame Blackjack = new("blackjack", "Blackjack", "🃏",
-        "Everyone against the house. Bet your chips, then draw as close to 21 as you dare. All at once, each on your own phone, six hands a game.",
+        "Everyone against the house. Bet your chips, then draw as close to 21 as you dare. All at once, each on your own phone.",
         MinPlayers: 2, MaxPlayers: MaxPlayers, AdultsOnly: true);
 
     public static readonly ParlorGame Poker = new("poker", "Poker", "♦️",
         "Texas hold'em. Your two cards are on your phone, the rest come to the TV. Bet, bluff and call until the last hand, for bragging rights only.",
         MinPlayers: 2, MaxPlayers: MaxPlayers, AdultsOnly: true);
 
-    public static readonly IReadOnlyList<ParlorGame> All = [DoodleRelay, FlockTogether, BlendIn, SlipUp, Blackjack, Poker];
+    public static readonly IReadOnlyList<ParlorGame> All = [DoodleRelay, FlockTogether, BlendIn, SlipUp, MindTheButler, Blackjack, Poker];
 
     public static ParlorGame? Find(string id) => All.FirstOrDefault(g => g.Id == id);
 }

@@ -19,6 +19,13 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(party.Id, now => new StartRound(now, gameId, pace));
     }
 
+    /// <summary>The host starts a card game (#173): how many hands, or null to keep playing, how many decks, and whether phones give hints.</summary>
+    public async Task ParlorStartCards(string code, string gameId, Pace pace, int? hands, int decks, bool hints)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new StartRound(now, gameId, pace, new CardTable(hands, decks, hints)));
+    }
+
     /// <summary>Between rounds, the host deals from another of their own decks (#164), or from ours alone (null).</summary>
     public async Task ParlorUseDeck(string code, Guid? deckId)
     {
@@ -26,6 +33,20 @@ public sealed partial class PartyHub
         PersonalDeck? deck = null;
         if (deckId is { } id) deck = await ParlorDecksOfHosts.FindAsync(db, party.HostUserId, id, Context.ConnectionAborted) ?? throw new HubException("Pick one of your own decks.");
         await parlor.ExecuteAsync(party.Id, now => new UseDeck(now, deck));
+    }
+
+    /// <summary>The host counts the evening for one of their groups' seasons (#167), or for none. Also once it's over.</summary>
+    public async Task ParlorUseSeason(string code, Guid? seasonId)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.UseSeasonAsync(party.Id, seasonId, Context.ConnectionAborted);
+    }
+
+    /// <summary>The butler, the AI host (#168), hosts from now on, or stops.</summary>
+    public async Task ParlorUseButler(string code, bool on)
+    {
+        var party = await RequireHostParty(code);
+        await butler.UseAsync(party.Id, on, Context.ConnectionAborted);
     }
 
     /// <summary>The host ends the evening. The scores stay on the screens.</summary>
@@ -75,6 +96,20 @@ public sealed partial class PartyHub
     {
         var (seatId, partyId) = RequireSeat();
         await parlor.ExecuteAsync(partyId, now => new TurnPage(now, seatId, pad, shown));
+    }
+
+    /// <summary>A player's vote on a pad's guesses: the ones that were right, or none (#174).</summary>
+    public async Task ParlorJudge(int round, int pad, int[] right)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new JudgeGuesses(now, seatId, round, pad, right));
+    }
+
+    /// <summary>The host counts the votes that are in, without waiting for the rest.</summary>
+    public async Task ParlorCountGuesses(string code, int round, int pad)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new CountGuesses(now, round, pad));
     }
 
     public async Task ParlorPickFavorite(int pad, int page)
@@ -154,6 +189,56 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(party.Id, now => new HideClue(now, round, turn, hidden));
     }
 
+    // ------------------------------------------------------------------ Mind the Butler (#166)
+
+    /// <summary>Whoever was asked says yes, and sees the floor plan.</summary>
+    public async Task ButlerTakePlan(int round)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new TakeFloorPlan(now, seatId, round));
+    }
+
+    /// <summary>They'd rather guess.</summary>
+    public async Task ButlerPassPlan(int round)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new PassFloorPlan(now, seatId, round));
+    }
+
+    /// <summary>The host asks the next one, when the one who was asked isn't looking at their phone.</summary>
+    public async Task ButlerHostPassPlan(string code, int round, Guid seatId)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new PassFloorPlan(now, seatId, round));
+    }
+
+    public async Task ButlerClue(int round, int turn, string? text, int count)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new GiveDoorClue(now, seatId, round, turn, text, count));
+    }
+
+    /// <summary>A player points at a door, or at stopping here (-1).</summary>
+    public async Task ButlerPoint(int round, int turn, int opened, int door)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new PointAtDoor(now, seatId, round, turn, opened, door));
+    }
+
+    /// <summary>A player opens the door enough of them are pointing at, or stops here (-1).</summary>
+    public async Task ButlerOpen(int round, int turn, int opened, int door)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new OpenDoor(now, seatId, round, turn, opened, door));
+    }
+
+    /// <summary>The host hides a clue from every screen, or shows it again.</summary>
+    public async Task ButlerHide(string code, int round, int turn, bool hidden)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new HideDoorClue(now, round, turn, hidden));
+    }
+
     // ------------------------------------------------------------------ Blackjack and Poker (#165)
 
     public async Task BlackjackBet(int round, int hand, int chips)
@@ -182,11 +267,21 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(partyId, now => new ShowCards(now, seatId, round, hand));
     }
 
+    /// <summary>
+    /// What a player could do now, and why (#175); null when it isn't their turn. It only answers whoever asks: nothing is
+    /// saved, and nobody else gets to know that they did.
+    /// </summary>
+    public Task<CardHint?> CardsHint()
+    {
+        var (seatId, partyId) = RequireSeat();
+        return parlor.HintAsync(partyId, seatId, Context.ConnectionAborted);
+    }
+
     /// <summary>The host makes this hand the last one.</summary>
-    public async Task PokerLastHand(string code, int round)
+    public async Task HostLastHand(string code, int round)
     {
         var party = await RequireHostParty(code);
-        await parlor.ExecuteAsync(party.Id, now => new LastPokerHand(now, round));
+        await parlor.ExecuteAsync(party.Id, now => new LastHand(now, round));
     }
 
     /// <summary>Anyone at the table is ready for the next hand.</summary>

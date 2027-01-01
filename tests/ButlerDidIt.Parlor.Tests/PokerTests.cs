@@ -15,11 +15,11 @@ public class PokerTests
     private static Guid Seat(int n) => Guid.Parse($"00000000-0000-0000-0000-{n:D12}");
     private static ParlorState Do(ParlorState s, ParlorCommand c) => ParlorEngine.Apply(s, Decks, c);
 
-    private static ParlorState Started(int players, Pace pace = Pace.Normal, long seed = 7)
+    private static ParlorState Started(int players, Pace pace = Pace.Normal, long seed = 7, CardTable? table = null)
     {
         var s = ParlorEngine.NewEvening(seed, ContentRating.Mature);
         for (var i = 1; i <= players; i++) s = Do(s, new AddParlorPlayer(T0, Seat(i), $"Player {i}", IsHost: i == 1, IsLocal: false));
-        return Do(s, new StartRound(T0, ParlorGames.Poker.Id, pace));
+        return Do(s, new StartRound(T0, ParlorGames.Poker.Id, pace, table));
     }
 
     /// <summary>Whoever is up does this.</summary>
@@ -108,6 +108,40 @@ public class PokerTests
         Assert.Equal(t[2].SeatId, s.Poker.Up);
         Assert.Equal(4 * 2 + 5, t.SelectMany(p => p.Cards).Concat(s.Poker.Board).Distinct().Count());
         Assert.Equal(T0.AddSeconds(30), s.Poker.Deadline);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(6)]
+    [InlineData(12)]
+    public void It_is_one_deck_so_no_card_is_ever_in_two_places(int players)
+    {
+        var dealt = new List<string>();
+        for (var seed = 1; seed <= 5; seed++)
+        {
+            var s = Started(players, seed: seed);
+            for (; s.Poker!.Stage != PokerStage.Scores; s = Next(s))
+            {
+                var cards = s.Poker.Players.SelectMany(p => p.Cards).Concat(s.Poker.Board).ToList();
+                Assert.Equal(players * 2 + 5, cards.Count);
+                Assert.Equal(cards.Count, cards.Distinct().Count());
+                Assert.All(cards, c => Assert.Contains(c, Cards.Pack));
+                dealt.Add(string.Join(' ', cards));
+                while (s.Poker!.Stage == PokerStage.Betting) s = Move(s, PokerMove.Fold);
+            }
+        }
+        Assert.Equal(dealt.Count, dealt.Distinct().Count()); // and every hand is shuffled anew
+    }
+
+    [Fact]
+    public void A_game_saved_before_there_was_a_choice_goes_on_in_the_middle_of_a_hand()
+    {
+        var old = System.Text.Json.Nodes.JsonNode.Parse(GameJson.Serialize(Move(Started(3), PokerMove.Call)))!;
+        foreach (var added in new[] { "lastCalled", "hints" }) Assert.True(old["poker"]!.AsObject().Remove(added), added);
+        var s = GameJson.Deserialize<ParlorState>(old.ToJsonString());
+        Assert.Equal((10, false, true), (s.Poker!.Hands, s.Poker.IsLastHand, s.Poker.Hints));
+        for (var i = 0; i < 300 && !s.BetweenRounds; i++) s = TimeUp(s);
+        Assert.Equal((true, 10), (s.BetweenRounds, s.Poker!.Hand));
     }
 
     [Fact]
@@ -221,7 +255,7 @@ public class PokerTests
         var show = new ShowCards(T0, raiser, s.Round, 1);
         Assert.True(Phone(s, raiser).CanShow);
         s = Do(s, show);
-        Assert.Equal(Poker.Find(s.Poker, raiser)!.Cards, ParlorProjector.Stage(s, T0).Poker!.Players.Single(p => p.SeatId == raiser).Cards);
+        Assert.Equal(Poker.Find(s.Poker!, raiser)!.Cards, ParlorProjector.Stage(s, T0).Poker!.Players.Single(p => p.SeatId == raiser).Cards);
         Assert.Same(s, Do(s, show));
         Assert.False(Phone(s, raiser).CanShow);
     }
@@ -316,19 +350,42 @@ public class PokerTests
             s = Next(Moves(s, PokerMove.Fold, PokerMove.Fold));
         }
         Assert.Equal([20, 20, 40, 40, 60, 60, 100, 100, 200, 200], blinds);
-        Assert.Equal(dealers.Take(3).Distinct().Count(), 3);
+        Assert.Equal(3, dealers.Take(3).Distinct().Count());
         Assert.Equal(dealers.Take(7), dealers.Skip(3));
     }
 
     [Fact]
     public void The_host_can_make_this_hand_the_last()
     {
-        var s = Do(Started(3), new LastPokerHand(T0, 1));
-        Assert.Equal(1, ParlorProjector.Stage(s, T0).Poker!.Hands);
+        var s = Do(Started(3), new LastHand(T0, 1));
+        var view = ParlorProjector.Stage(s, T0).Poker!;
+        Assert.Equal((1, 10, true), (view.Hand, view.Hands, view.Last));
         s = Next(Moves(s, PokerMove.Fold, PokerMove.Fold));
         Assert.Equal(PokerStage.Scores, s.Poker!.Stage);
         // 1,010, then 1,000, then 990.
         Assert.Equal([3, 2, 0], new[] { 1, 2, 0 }.Select(i => s.FindPlayer(Table(s)[i].SeatId)!.Score));
+    }
+
+    [Fact]
+    public void The_host_picks_how_many_hands_it_is_or_plays_until_one_player_has_every_chip()
+    {
+        var s = Started(3, table: new CardTable(Hands: 2));
+        s = Next(Moves(s, PokerMove.Fold, PokerMove.Fold));
+        Assert.True(ParlorProjector.Stage(s, T0).Poker!.Last);
+        Assert.Equal(PokerStage.Scores, Next(Moves(s, PokerMove.Fold, PokerMove.Fold)).Poker!.Stage);
+
+        // Without a number: far past the usual ten, while two still have chips.
+        s = Started(3, table: new CardTable(Hands: null));
+        for (var i = 1; i <= 30; i++)
+        {
+            Assert.Equal((i, null, false), (ParlorProjector.Stage(s, T0).Poker!.Hand, ParlorProjector.Stage(s, T0).Poker!.Hands, ParlorProjector.Stage(s, T0).Poker!.Last));
+            foreach (var p in s.Poker!.Players) (p.Chips, p.InPot, p.Street) = (1_000, 0, 0); // the blinds would have eaten them up
+            s = Next(Moves(s, PokerMove.Fold, PokerMove.Fold));
+        }
+        foreach (var p in s.Poker!.Players.Skip(1)) (p.Chips, p.InPot, p.Street) = (0, 0, 0);
+        s.Poker.Stage = PokerStage.HandOver;
+        Assert.True(ParlorProjector.Stage(s, T0).Poker!.Last);
+        Assert.Equal(PokerStage.Scores, Next(s).Poker!.Stage);
     }
 
     [Fact]

@@ -257,6 +257,7 @@ public sealed class EscapeSession(EscapeState state, EscapeRoom room, IReadOnlyD
     };
 
     public override DateTimeOffset? NextDueAt => EscapeEngine.NextDueAt(State);
+    public override int Moments => State.Ai.GameMaster ? State.NextCueId : 0;
     public override string ContentId => Room.Id;
     public override string Serialize() => GameJson.Serialize(State);
     public override object StageView(DateTimeOffset now) => EscapeProjector.Stage(State, Room, now, Art);

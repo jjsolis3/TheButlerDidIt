@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { narrator } from '../lib/speech'
 import type { EscapeGameMasterView, EscapeNarrationView } from '../lib/types'
+import { useSpokenLines } from '../lib/useSpokenLines'
 
 /**
  * The AI game master on the TV: its latest line as a caption, spoken out loud. With a Voice provider the server
@@ -9,7 +10,7 @@ import type { EscapeGameMasterView, EscapeNarrationView } from '../lib/types'
  */
 export function GameMasterPanel({ gameMaster, narration }: { gameMaster: EscapeGameMasterView | null; narration: EscapeNarrationView[] }) {
   const [muted, setMuted] = useState(false)
-  useSpeakNewLines(narration, gameMaster, muted)
+  useSpokenLines(narration, gameMaster?.voice ?? null, muted || !gameMaster?.narrates)
   if (!gameMaster?.narrates) return null
   const latest = narration.at(-1)
 
@@ -36,24 +37,4 @@ export function GameMasterPanel({ gameMaster, narration }: { gameMaster: EscapeG
       )}
     </section>
   )
-}
-
-function useSpeakNewLines(narration: EscapeNarrationView[], gameMaster: EscapeGameMasterView | null, muted: boolean) {
-  const spoken = useRef<Set<number> | null>(null)
-
-  useEffect(() => {
-    // Lines already there when the page opened were heard before (or missed): don't replay them.
-    if (spoken.current === null) {
-      spoken.current = new Set(narration.map((n) => n.id))
-      return
-    }
-    const heard = spoken.current
-    for (const n of narration) {
-      if (heard.has(n.id)) continue
-      heard.add(n.id)
-      if (muted || !gameMaster?.narrates) continue
-      if (n.audioUrl) void new Audio(n.audioUrl).play().catch(() => narrator.speak(n.text, gameMaster.voice))
-      else void narrator.speak(n.text, gameMaster.voice)
-    }
-  }, [narration, gameMaster, muted])
 }

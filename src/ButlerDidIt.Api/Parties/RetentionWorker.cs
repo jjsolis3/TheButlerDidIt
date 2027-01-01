@@ -25,8 +25,9 @@ public sealed class RetentionOptions
 /// <list type="bullet">
 /// <item>Abandoned lobbies and games are deleted, which also frees their join codes.</item>
 /// <item>Finished parties lose their seats (so old seat tokens stop working), private
-/// notes and costume selfies. The party row stays so its recap page keeps working.</item>
-/// <item>Selfies that no longer belong to any party are deleted.</item>
+/// notes, costume selfies and the recordings of what an AI narrator said to them, and what guests drew and wrote that isn't on a shared recap. The party row stays so its
+/// recap page keeps working.</item>
+/// <item>Selfies and recordings that no longer belong to any party are deleted.</item>
 /// </list>
 /// </summary>
 public sealed class RetentionWorker(IServiceScopeFactory scopes, IOptions<RetentionOptions> options, ClusterLock cluster, TimeProvider clock, ILogger<RetentionWorker> log)
@@ -67,7 +68,7 @@ public sealed class RetentionWorker(IServiceScopeFactory scopes, IOptions<Retent
         var o = options.Value;
         var deleted = o.IdlePartyDays > 0 ? await DeleteIdlePartiesAsync(at.AddDays(-o.IdlePartyDays), ct) : 0;
         var pruned = o.FinishedPartyDays > 0 ? await PruneFinishedPartiesAsync(at.AddDays(-o.FinishedPartyDays), ct) : 0;
-        var photos = await DeleteOrphanPhotosAsync(ct);
+        var photos = await DeleteOrphanMediaAsync(ct);
         // Handled payment webhooks (#101) are kept to spot repeats, which Stripe stops sending after three days.
         // Ninety days leaves the admin plenty to look back on.
         using (var scope = scopes.CreateScope())
@@ -102,7 +103,7 @@ public sealed class RetentionWorker(IServiceScopeFactory scopes, IOptions<Retent
     }
 
     /// <summary>
-    /// Deletes a party and everything that belongs to it: seats, watchers, notes and selfies. Used by this
+    /// Deletes a party and everything that belongs to it: seats, watchers, notes, selfies and recordings. Used by this
     /// job for abandoned parties and by the host's "Remove" button for unfinished ones.
     /// </summary>
     public static async Task DeletePartyAsync(IServiceProvider sp, Guid id, CancellationToken ct)
@@ -115,7 +116,7 @@ public sealed class RetentionWorker(IServiceScopeFactory scopes, IOptions<Retent
             var watcherIds = await db.Spectators.Where(s => s.PartyId == id).Select(s => s.Id).ToListAsync(ct);
             await db.PlayerNotes.Where(n => seatIds.Contains(n.SeatId)).ExecuteDeleteAsync(ct);
             await db.Parties.Where(p => p.Id == id).ExecuteDeleteAsync(ct); // seats and watchers go with it (cascade)
-            await DeletePartyPhotosAsync(sp, id, ct);
+            await DeletePartyMediaAsync(sp, id, ct);
             await NotifyRemovedAsync(sp, seatIds);
             await sp.GetRequiredService<Audience>().RemovedAsync(watcherIds);
         }
@@ -139,9 +140,11 @@ public sealed class RetentionWorker(IServiceScopeFactory scopes, IOptions<Retent
 
             // Clear the photo URLs through the engine, like any other change to the game,
             // so the saved state never points at deleted files.
-            var (_, session) = await runtime.LoadAsync(id, ct);
+            var (party, session) = await runtime.LoadAsync(id, ct);
             foreach (var seatId in session.SeatIds.Where(seat => session.PhotoUrl(seat) is not null))
                 await runtime.ExecuteAsync(id, (s, t) => s.SetPlayerPhoto(t, seatId, null), ct: ct);
+            // And the drawings and answers a parlor evening kept for its recap (#167).
+            await runtime.ExecuteAsync(id, (s, t) => s.Forget(t, party.RecapSlug is not null), ct: ct);
 
             await using (await sp.GetRequiredService<PartyLocks>().AcquireAsync(id, ct))
             {
@@ -149,7 +152,7 @@ public sealed class RetentionWorker(IServiceScopeFactory scopes, IOptions<Retent
                 await db.PlayerNotes.Where(n => seatIds.Contains(n.SeatId)).ExecuteDeleteAsync(ct);
                 await db.Seats.Where(s => s.PartyId == id).ExecuteDeleteAsync(ct);
                 await db.Parties.Where(p => p.Id == id).ExecuteUpdateAsync(u => u.SetProperty(p => p.PrunedAt, clock.GetUtcNow()), ct);
-                await DeletePartyPhotosAsync(sp, id, ct);
+                await DeletePartyMediaAsync(sp, id, ct);
                 await NotifyRemovedAsync(sp, seatIds);
                 // Watchers' tokens stop working with the seats' (#112).
                 await sp.GetRequiredService<Audience>().RemoveAsync(db, id, null, ct);
@@ -158,25 +161,27 @@ public sealed class RetentionWorker(IServiceScopeFactory scopes, IOptions<Retent
         return ids.Count;
     }
 
-    /// <summary>Selfies whose party no longer exists (deleted, or uploaded before selfies were linked to parties).</summary>
-    private async Task<int> DeleteOrphanPhotosAsync(CancellationToken ct)
+    /// <summary>
+    /// Selfies and recordings whose party no longer exists (deleted, or a selfie uploaded before they were linked to parties).
+    /// </summary>
+    private async Task<int> DeleteOrphanMediaAsync(CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         // Give brand-new uploads an hour: the row is saved a moment before the game state points at it.
         var settled = clock.GetUtcNow().AddHours(-1);
         var orphans = await db.MediaAssets.AsNoTracking()
-            .Where(a => a.Kind == MediaKind.Photo && a.CreatedAt < settled && (a.PartyId == null || !db.Parties.Any(p => p.Id == a.PartyId)))
+            .Where(a => a.CreatedAt < settled && (a.PartyId == null ? a.Kind == MediaKind.Photo : !db.Parties.Any(p => p.Id == a.PartyId)))
             .Select(a => a.Id).ToListAsync(ct);
         await scope.ServiceProvider.GetRequiredService<MediaService>().DeleteUploadsAsync(orphans, ct);
         return orphans.Count;
     }
 
-    private static async Task DeletePartyPhotosAsync(IServiceProvider sp, Guid partyId, CancellationToken ct)
+    private static async Task DeletePartyMediaAsync(IServiceProvider sp, Guid partyId, CancellationToken ct)
     {
         var db = sp.GetRequiredService<AppDbContext>();
-        var photos = await db.MediaAssets.AsNoTracking().Where(a => a.PartyId == partyId && a.Kind == MediaKind.Photo).Select(a => a.Id).ToListAsync(ct);
-        await sp.GetRequiredService<MediaService>().DeleteUploadsAsync(photos, ct);
+        var files = await db.MediaAssets.AsNoTracking().Where(a => a.PartyId == partyId).Select(a => a.Id).ToListAsync(ct);
+        await sp.GetRequiredService<MediaService>().DeleteUploadsAsync(files, ct);
     }
 
     /// <summary>Phones still on the page are told their seat is gone, instead of silently failing.</summary>

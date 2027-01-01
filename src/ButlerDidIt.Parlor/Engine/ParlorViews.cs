@@ -20,9 +20,29 @@ public sealed record ParlorStageView(
     FlockView? Flock,
     BlendView? Blend,
     SlipView? Slip,
+    ButlerView? Butler,
     BlackjackView? Blackjack,
     PokerView? Poker,
+    /// <summary>The standings of the host's season, tonight included. Only between rounds and at the end; null without a season.</summary>
+    SeasonView? Season,
+    /// <summary>There's something for the recap to tell.</summary>
+    bool HasRecap,
+    /// <summary>The butler, when it hosts the evening (#168).</summary>
+    AiHostView? AiHost,
     DateTimeOffset ServerNow);
+
+/// <param name="Voice">How the TV's browser reads its lines when they have no recording.</param>
+/// <param name="Line">What it has just said, while that's still about what's on the TV.</param>
+public sealed record AiHostView(VoiceProfile Voice, HostLineView? Line);
+
+public sealed record HostLineView(int Id, string Text, string? AudioUrl);
+
+/// <summary>A season's standings (#167), best first.</summary>
+public sealed record SeasonView(Guid Id, string Title, int Number, IReadOnlyList<SeasonPlayerView> Players);
+
+/// <param name="Points">Over every evening of the season, tonight included.</param>
+/// <param name="Tonight">How many of those are tonight's; null for someone who isn't here.</param>
+public sealed record SeasonPlayerView(string Name, int Points, int? Tonight);
 
 /// <param name="InRound">Playing this round. Someone who came late is in from the next one.</param>
 public sealed record ParlorPlayerView(Guid SeatId, string Name, string? PhotoUrl, int Score, bool InRound);
@@ -36,7 +56,14 @@ public sealed record RelayView(
     IReadOnlyList<RelaySeatView> Seats,
     /// <summary>In the reveal: the pad on the TV, as far as its pages have been turned.</summary>
     RelayPadView? Pad,
-    int PadCount);
+    int PadCount,
+    /// <summary>At the end: everyone's stars and what they're worth, best first. Empty before.</summary>
+    IReadOnlyList<RelayResultView> Results);
+
+/// <param name="Guessed">Stars for right guesses.</param>
+/// <param name="Drawn">Stars for drawings somebody guessed right.</param>
+/// <param name="Favorites">Stars for pages that were a pad's favorite.</param>
+public sealed record RelayResultView(Guid SeatId, string Name, int Guessed, int Drawn, int Favorites, int Points);
 
 public sealed record RelaySeatView(Guid SeatId, string Name, bool Done);
 
@@ -45,11 +72,19 @@ public sealed record RelaySeatView(Guid SeatId, string Name, bool Done);
 /// <param name="PageCount">How many it has in all.</param>
 /// <param name="Favorite">Its owner's favorite page, once picked.</param>
 /// <param name="CanPick">The pages its owner can choose between, once every page is turned. Empty once they have.</param>
+/// <param name="Voting">While the others decide which guesses were right (#174): who hasn't voted yet. Never what anyone voted.</param>
 public sealed record RelayPadView(int Number, Guid OwnerSeatId, string OwnerName, string Phrase, IReadOnlyList<RelayPageView> Pages, int PageCount, int? Favorite,
-    IReadOnlyList<int> CanPick);
+    IReadOnlyList<int> CanPick, IReadOnlyList<RoundSeat> Voting);
 
 /// <summary>A page that has been turned. A hidden one comes without what's on it.</summary>
-public sealed record RelayPageView(Guid SeatId, string Name, PageKind Kind, Drawing? Drawing, string? Text, bool Hidden);
+/// <param name="Right">A guess: whether it was right, once that's settled.</param>
+public sealed record RelayPageView(Guid SeatId, string Name, PageKind Kind, Drawing? Drawing, string? Text, bool Hidden, bool? Right);
+
+/// <summary>A guess on the open pad for this player to vote on. The pages themselves are in the TV's view.</summary>
+/// <param name="Page">The guess.</param>
+/// <param name="Drawing">The page with the drawing it's about.</param>
+/// <param name="Words">What the drawing was supposed to be.</param>
+public sealed record RelayGuessView(int Page, int Drawing, string Words);
 
 /// <summary>One player's phone: the TV's view, and what only they may see.</summary>
 /// <param name="Task">Doodle Relay: what to do with the pad in front of them; null when there's nothing to do.</param>
@@ -57,10 +92,14 @@ public sealed record RelayPageView(Guid SeatId, string Name, PageKind Kind, Draw
 /// <param name="Card">Blend In: what this player was told, and what they can do now; null when they aren't in the round.</param>
 /// <param name="Part">Slip-Up: this player's part in the turn, and what they can do now; null when they aren't in the round.</param>
 public sealed record ParlorPlayerScreen(int Version, ParlorStageView Stage, Guid SeatId, RelayTaskView? Task, FlockAnswerView? Answer, BlendCardView? Card, SlipPartView? Part,
+    /// <summary>Mind the Butler: this player's part in the turn, and the doors they know about; null when they aren't in the round.</summary>
+    ButlerPartView? Butler,
     /// <summary>Blackjack: what this player can do now; null when they aren't in the game.</summary>
     BlackjackTurnView? Turn,
     /// <summary>Poker: this player's own two cards, and what they can do now; null when they aren't in the game.</summary>
-    PokerCardsView? Cards);
+    PokerCardsView? Cards,
+    /// <summary>Doodle Relay: the guesses on the open pad that this player still has to vote on. Empty when there's nothing to vote on.</summary>
+    IReadOnlyList<RelayGuessView> ToJudge);
 
 /// <summary>The one page a player works from: nothing else about the pad, not even whose it is.</summary>
 /// <param name="Phrase">The words to draw.</param>
@@ -147,10 +186,51 @@ public sealed record SlipCardView(string Phrase, SlipCardResult Result);
 /// <param name="Phrase">For whoever describes it, and for the buzzers, who have to know which words are out. Never for a guesser.</param>
 public sealed record SlipPartView(int Round, SlipRole Role, string? Phrase, int SkipsLeft);
 
+/// <summary>
+/// A round of Mind the Butler on the TV, which everyone who's guessing is looking at: a door says what's behind it once
+/// it's open, or once the round is over.
+/// </summary>
+/// <param name="Turn">Which turn it is, from 0: sent back with every tap.</param>
+/// <param name="TurnsLeft">Playing together: this one and the ones to come.</param>
+/// <param name="Up">The side whose turn it is, by its place in <paramref name="Sides"/>.</param>
+/// <param name="Clues">This turn's is the last one while doors are being opened.</param>
+/// <param name="Opened">Doors opened this turn: sent back with every tap.</param>
+/// <param name="Needed">How many have to point at a door before it can be opened.</param>
+/// <param name="Winner">The team that won, once it's over. Playing together there isn't one.</param>
+public sealed record ButlerView(ButlerStage Stage, bool Together, int Turn, int? TurnsLeft, int Up, DateTimeOffset? Deadline,
+    IReadOnlyList<ButlerSideView> Sides, IReadOnlyList<DoorView> Doors, IReadOnlyList<ButlerClueView> Clues,
+    int Opened, int Needed, ButlerOutcome? Outcome, int? Winner);
+
+/// <param name="Ready">Who gives the clues has said yes.</param>
+/// <param name="Left">Doors it still has to find.</param>
+public sealed record ButlerSideView(string Name, Guid ClueGiver, bool Ready, int Left, IReadOnlyList<ButlerSeatView> Seats);
+
+/// <param name="Pointing">The number of the door they're pointing at, or -1 for stopping here.</param>
+/// <param name="Points">Once the round is over: what it gave them.</param>
+public sealed record ButlerSeatView(Guid SeatId, string Name, int? Pointing, int? Points);
+
+/// <param name="Kind">What's behind it, or null while nobody may know.</param>
+/// <param name="Side">Whose it is, under the same condition.</param>
+public sealed record DoorView(string Word, bool Open, DoorKind? Kind, int? Side);
+
+public sealed record ButlerClueView(int Turn, int Side, string? Text, int Count, int Found, bool Hidden);
+
+/// <param name="Asked">They're asked to give the clues, and the floor plan is theirs when they say yes.</param>
+/// <param name="Plan">The doors they know about: all of them for who gives a team's clues, and none for the others. Playing together, their own.</param>
+/// <param name="CanOpen">Enough people are pointing at what they're pointing at.</param>
+public sealed record ButlerPartView(int Round, ButlerRole Role, bool Asked, IReadOnlyList<KnownDoorView> Plan, bool CanOpen);
+
+/// <param name="Door">Its number on the board, from 0.</param>
+public sealed record KnownDoorView(int Door, DoorKind Kind, int? Side);
+
 /// <summary>A game of Blackjack. Everyone's cards are face up, except the house's second until the hand is settled.</summary>
+/// <param name="Hands">How many the host picked, or null to keep playing until they say so.</param>
+/// <param name="Last">The scores come after this hand.</param>
+/// <param name="Hints">Players can ask for help with their next move.</param>
+/// <param name="CardsLeft">Still in the shoe. Never which.</param>
 /// <param name="House">The house's cards: only the first while people are playing.</param>
 /// <param name="HouseTotal">What they come to, once they're all there to see.</param>
-public sealed record BlackjackView(BlackjackStage Stage, int Hand, int Hands, DateTimeOffset? Deadline,
+public sealed record BlackjackView(BlackjackStage Stage, int Hand, int? Hands, bool Last, bool Hints, int Decks, int CardsLeft, DateTimeOffset? Deadline,
     IReadOnlyList<string> House, int? HouseTotal, IReadOnlyList<BlackjackSeatView> Players);
 
 /// <param name="Chips">In front of them: what they've bet has left it.</param>
@@ -169,12 +249,15 @@ public sealed record BlackjackHandView(IReadOnlyList<string> Cards, int Total, b
 public sealed record BlackjackTurnView(int Round, int Hand, int Step, bool CanBet, int LeastBet, int? Active, IReadOnlyList<BlackjackMove> Moves, bool CanGoOn);
 
 /// <summary>A game of Poker. Nobody's own two cards are in it until they're on the table, nor any that are still to come.</summary>
+/// <param name="Hands">How many the host picked, or null to keep playing until they say so.</param>
+/// <param name="Last">The scores come after this hand.</param>
+/// <param name="Hints">Players can ask for help with their next move.</param>
 /// <param name="Board">The cards turned so far.</param>
 /// <param name="Pot">Everything put in during this hand.</param>
 /// <param name="Up">Whose turn it is.</param>
 /// <param name="Players">In the order they sit.</param>
 /// <param name="Pots">Who won what, once the hand is over.</param>
-public sealed record PokerView(PokerStage Stage, int Hand, int Hands, DateTimeOffset? Deadline, int SmallBlind, int BigBlind,
+public sealed record PokerView(PokerStage Stage, int Hand, int? Hands, bool Last, bool Hints, DateTimeOffset? Deadline, int SmallBlind, int BigBlind,
     IReadOnlyList<string> Board, int Pot, Guid? Up, IReadOnlyList<PokerSeatView> Players, IReadOnlyList<PokerPotView> Pots);
 
 /// <param name="Bet">Put in during this betting round.</param>
@@ -197,3 +280,17 @@ public sealed record PokerPotView(int Chips, IReadOnlyList<Guid> Winners, string
 /// <param name="CanShow">The hand is over, and nobody has seen their cards.</param>
 public sealed record PokerCardsView(int Round, int Hand, int Turn, IReadOnlyList<string> Cards, string? Makes, bool IsUp, int ToCall, int? RaiseFrom, int? RaiseTo,
     bool CanShow, bool CanGoOn);
+
+/// <summary>The evening's recap (#167). No seats, no codes: nothing that leads back to the party.</summary>
+/// <param name="Players">Best first.</param>
+/// <param name="Keepsakes">What the host left on the page. Their own preview has the rest too, marked as not shown.</param>
+public sealed record ParlorRecapView(ContentRating Rating, IReadOnlyList<ParlorRecapPlayer> Players, IReadOnlyList<ParlorRecapRound> Rounds, IReadOnlyList<KeepsakeView> Keepsakes);
+
+/// <param name="Place">From 1. Equal scores share one.</param>
+/// <param name="RoundsWon">Shared wins included.</param>
+public sealed record ParlorRecapPlayer(string Name, string? PhotoUrl, int Score, int Place, int RoundsWon);
+
+public sealed record ParlorRecapRound(int Number, string Game, string Icon, IReadOnlyList<string> Winners, IReadOnlyList<Moment> Moments);
+
+/// <summary>A drawing, or something someone said, with what it was about.</summary>
+public sealed record KeepsakeView(int Id, int Round, string Game, string Icon, string By, string Title, Drawing? Drawing, string? Text, string? Foot, bool Shown);

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '../components/ui'
 import type { BlackjackView, PokerView } from '../lib/types'
 import { count, listNames } from './cardText'
+import type { Act } from './RemovePlayer'
 
 /** A number of chips, with a chip. */
 export const ChipCount = ({ n, className = '' }: { n: number; className?: string }) => (
@@ -25,6 +26,15 @@ export function NextHandButton({ last, onPress }: { last: boolean; onPress: () =
   return (
     <Button className="w-full text-base" variant="ghost" disabled={!ready} onClick={onPress}>
       {last ? 'See the scores' : 'Next hand'}
+    </Button>
+  )
+}
+
+/** The host has had enough: the hand that's being played is the last. */
+export function LastHandButton({ round, act }: { round: number; act: NonNullable<Act> }) {
+  return (
+    <Button variant="ghost" onClick={() => confirm('Make this the last hand? The scores come after it.') && act('HostLastHand', round)}>
+      Make this the last hand
     </Button>
   )
 }

@@ -26,8 +26,10 @@ import Settings from './pages/Settings'
 import Insights from './pages/Insights'
 import MyMysteries from './pages/MyMysteries'
 import MysteryLanding from './pages/MysteryLanding'
+import MySeasons from './pages/MySeasons'
 import Play from './pages/Play'
 import ScenarioEditor from './pages/ScenarioEditor'
+import ParlorRecap from './pages/ParlorRecap'
 import Recap from './pages/Recap'
 import Remote from './pages/Remote'
 import Stage from './pages/Stage'
@@ -64,8 +66,10 @@ export default function App() {
       <Route path="/escape/recap/:slug" element={<EscapeRecap />} />
       <Route path="/escape/rooms" element={<MyEscapeRooms />} />
       <Route path="/escape/rooms/:id" element={<EscapeRoomEditor />} />
+      <Route path="/parlor/recap/:slug" element={<ParlorRecap />} />
       <Route path="/parlor/decks" element={<MyDecks />} />
       <Route path="/parlor/decks/:id" element={<DeckEditor />} />
+      <Route path="/parlor/seasons" element={<MySeasons />} />
       <Route path="/mysteries" element={<MyMysteries />} />
       <Route path="/how-to-play" element={<HowToPlay />} />
       <Route path="/how-to-play/escape" element={<EscapeHowToPlay />} />

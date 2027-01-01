@@ -3,19 +3,23 @@ import { Link } from 'react-router'
 import { Button, ErrorText, StatusPill, inputClass } from '../components/ui'
 import { useParty } from '../lib/hub'
 import { PARLOR_PALETTE, usePalette } from '../lib/theme'
-import type { ParlorPlayerScreen, ParlorStageView, RelayPadView, RelayTaskView, Stroke } from '../lib/types'
+import type { ParlorPlayerScreen, ParlorStageView, RelayGuessView, RelayPadView, RelayTaskView, Stroke } from '../lib/types'
 import { savedDraft, saveDraft } from './drafts'
 import { BlackjackPhone } from './BlackjackPhone'
 import { BlendResult } from './BlendPages'
 import { BlendPhone } from './BlendPhone'
+import { ButlerResult } from './ButlerPages'
+import { ButlerPhone } from './ButlerPhone'
 import { CardGameResult } from './CardPages'
 import { DrawingPad } from './DrawingPad'
 import { FlockPhone } from './FlockPhone'
 import { ParlorClock } from './ParlorClock'
 import { FlockResult } from './FlockPages'
 import { PokerPhone } from './PokerPhone'
-import { PageShown, Scoreboard } from './RelayPages'
+import { PadStars, PageShown, RelayResult, Scoreboard } from './RelayPages'
+import { RelayVote } from './RelayVote'
 import { Sketch } from './Sketch'
+import { SeasonTable } from './SeasonTable'
 import { SlipResult } from './SlipPages'
 import { SlipPhone } from './SlipPhone'
 import { useHandInOnTime, useStepSeconds } from './useStepSeconds'
@@ -26,7 +30,7 @@ type Invoke = <T = void>(method: string, ...args: unknown[]) => Promise<T>
  * A player's phone at an evening of parlor games (#156). In Doodle Relay it's the pad in front of them: something to draw
  * or a drawing to guess, and nothing else until the reveal. Then whoever's pad is on the TV turns its pages and picks a
  * favorite from here. The other games have a screen of their own:
- * {@link FlockPhone}, {@link BlendPhone}, {@link SlipPhone}, {@link BlackjackPhone}, {@link PokerPhone}.
+ * {@link FlockPhone}, {@link BlendPhone}, {@link SlipPhone}, {@link ButlerPhone}, {@link BlackjackPhone}, {@link PokerPhone}.
  */
 export function ParlorPhone({ code, token, onLeave }: { code: string; token: string; onLeave: () => void }) {
   usePalette(PARLOR_PALETTE)
@@ -60,13 +64,16 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
         ) : (
           me.inRound && <Waiting stage={stage} />
         ))}
-      {relay?.stage === 'reveal' && relay.pad && <Reveal pad={relay.pad} mine={relay.pad.ownerSeatId === player.seatId} padCount={relay.padCount} invoke={invoke} />}
+      {relay?.stage === 'reveal' && relay.pad && (
+        <Reveal key={`${stage.round}-${relay.pad.number}`} round={stage.round} pad={relay.pad} toJudge={player.toJudge} mine={relay.pad.ownerSeatId === player.seatId} padCount={relay.padCount} invoke={invoke} />
+      )}
       {stage.flock && stage.flock.stage !== 'scores' && player.answer && (
         <FlockPhone key={`${player.answer.round}-${player.answer.question}`} code={code} stage={stage} flock={stage.flock} mine={player.answer} me={player.seatId} invoke={invoke} />
       )}
       {/* Keyed on the round, so a new card always starts face down. */}
       {stage.blend && player.card && <BlendPhone key={player.card.round} code={code} stage={stage} blend={stage.blend} card={player.card} me={player.seatId} invoke={invoke} />}
       {stage.slip && player.part && <SlipPhone stage={stage} slip={stage.slip} part={player.part} me={player.seatId} invoke={invoke} />}
+      {stage.butler && player.butler && <ButlerPhone key={player.butler.round} code={code} stage={stage} game={stage.butler} part={player.butler} me={player.seatId} invoke={invoke} />}
       {stage.blackjack && player.turn && <BlackjackPhone stage={stage} game={stage.blackjack} turn={player.turn} me={player.seatId} invoke={invoke} />}
       {stage.poker && player.cards && <PokerPhone stage={stage} game={stage.poker} cards={player.cards} me={player.seatId} invoke={invoke} />}
       {stage.phase === 'playing' && !stage.betweenRounds && !me.inRound && relay?.stage !== 'reveal' && (
@@ -74,12 +81,15 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
       )}
       {((stage.phase === 'playing' && stage.betweenRounds) || stage.phase === 'finished') && (
         <section className="space-y-4">
+          {relay && <RelayResult results={relay.results} me={player.seatId} />}
           {stage.flock && <FlockResult flock={stage.flock} me={player.seatId} />}
           {stage.blend && <BlendResult blend={stage.blend} me={player.seatId} />}
           {stage.slip && <SlipResult slip={stage.slip} me={player.seatId} />}
+          {stage.butler && <ButlerResult game={stage.butler} me={player.seatId} />}
           {cardGame && <CardGameResult game={cardGame} me={player.seatId} />}
           <h1 className="font-display text-3xl">{stage.phase === 'finished' ? 'Thanks for playing!' : 'Scores so far'}</h1>
           <Scoreboard players={stage.players} me={player.seatId} />
+          {stage.phase === 'finished' && stage.season && <SeasonTable season={stage.season} me={me.name} />}
           {stage.phase === 'finished' ? (
             <Link to="/" className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 text-sm hover:border-accent">
               Back to home
@@ -204,8 +214,8 @@ function Waiting({ stage }: { stage: ParlorStageView }) {
   )
 }
 
-/** The reveal, on each phone: the page that's on the TV, and for whoever's pad it is, the controls. */
-function Reveal({ pad, mine, padCount, invoke }: { pad: RelayPadView; mine: boolean; padCount: number; invoke: Invoke }) {
+/** The reveal, on each phone: the page that's on the TV, then the vote on who guessed right, and for whoever's pad it is, the controls. */
+function Reveal({ round, pad, toJudge, mine, padCount, invoke }: { round: number; pad: RelayPadView; toJudge: RelayGuessView[]; mine: boolean; padCount: number; invoke: Invoke }) {
   const [error, setError] = useState<string | null>(null)
   const run = (method: string, ...args: unknown[]) => {
     setError(null)
@@ -214,7 +224,10 @@ function Reveal({ pad, mine, padCount, invoke }: { pad: RelayPadView; mine: bool
   const turn = () => run('ParlorTurn', pad.number, pad.pages.length)
   const last = pad.pages.at(-1)
   const more = pad.pages.length < pad.pageCount
-  const pick = mine && pad.canPick.length > 0
+  // One thing at a time: the vote first, since the others are waiting for it.
+  const vote = toJudge.length > 0
+  const pick = !vote && mine && pad.canPick.length > 0
+  const waiting = !more && !vote && pad.voting.length > 0
 
   return (
     <section className="space-y-4" data-testid="phone-reveal">
@@ -223,10 +236,12 @@ function Reveal({ pad, mine, padCount, invoke }: { pad: RelayPadView; mine: bool
         <h1 className="font-display text-2xl">It started as “{pad.phrase}”</h1>
       </div>
       {mine && pad.pages.length === 0 && <p className="text-sm text-muted">Read it out, then turn the pages one by one and see what became of it.</p>}
-      {pick ? (
+      {vote ? (
+        <RelayVote pad={pad} guesses={toJudge} send={(right) => run('ParlorJudge', round, pad.number, right)} />
+      ) : pick ? (
         <>
           <h2 className="font-display text-xl">Which page did you like best?</h2>
-          <p className="text-sm text-muted">Whoever made it gets a point.</p>
+          <p className="text-sm text-muted">Whoever made it gets a star.</p>
           <ul className="space-y-3">
             {pad.canPick.map((i) => (
               <li key={i}>
@@ -244,8 +259,9 @@ function Reveal({ pad, mine, padCount, invoke }: { pad: RelayPadView; mine: bool
       ) : (
         last && <PageShown key={pad.pages.length} page={last} favorite={pad.favorite === pad.pages.length - 1} />
       )}
-      {mine && pad.favorite !== null && !more && <p className="text-sm text-accent">⭐ A point for {pad.pages[pad.favorite].name}!</p>}
-      {mine && !pick && (
+      {!more && !vote && <PadStars pad={pad} className="text-sm" />}
+      {waiting && <p className="text-sm text-muted">Who guessed right? {pad.voting.map((v) => v.name).join(', ')} {pad.voting.length === 1 ? 'decides' : 'decide'}…</p>}
+      {mine && !pick && !vote && !waiting && (
         <Button className="w-full text-base" onClick={turn}>
           {more ? 'Turn the page' : pad.number + 1 < padCount ? 'Next pad' : 'See the scores'}
         </Button>

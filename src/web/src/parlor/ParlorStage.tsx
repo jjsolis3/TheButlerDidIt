@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { CheerBar, CheerOverlay } from '../components/Cheers'
+import { RecapShare } from '../components/RecapShare'
 import { QrCode } from '../components/Scene'
 import { Button, ErrorText, inputClass, StatusPill } from '../components/ui'
 import { WatchersPanel } from '../components/WatchersPanel'
@@ -13,17 +14,26 @@ import type { Pace, ParlorDeckSummary, ParlorGame, ParlorPlayerScreen, ParlorSta
 import { BlackjackTv } from './BlackjackTv'
 import { BlendResult } from './BlendPages'
 import { BlendTv } from './BlendTv'
+import { ButlerLine } from './ButlerLine'
+import { ButlerResult } from './ButlerPages'
+import { ButlerTv } from './ButlerTv'
 import { CardGameResult } from './CardPages'
+import { USUAL_TABLES, type CardTable } from './cardText'
 import { FlockResult } from './FlockPages'
 import { FlockTv } from './FlockTv'
+import { Keepsakes } from './Keepsakes'
 import { ParlorClock } from './ParlorClock'
 import { PokerTv } from './PokerTv'
-import { PageShown, Scoreboard } from './RelayPages'
+import { PadStars, PageShown, RelayResult, Scoreboard } from './RelayPages'
 import { RemovePlayer, type Act } from './RemovePlayer'
+import { SeasonChoice } from './SeasonChoice'
+import { SeasonTable } from './SeasonTable'
 import { SlipResult } from './SlipPages'
 import { SlipTv } from './SlipTv'
+import { TableChoice } from './TableChoice'
 import { useBuzzerSound } from './useBuzzerSound'
 import { useStepSeconds } from './useStepSeconds'
+import { whoWon } from './whoWon'
 
 /** How long a drawing takes to draw itself again when its page is turned. */
 const REPLAY_SECONDS = 2.5
@@ -31,6 +41,11 @@ const REPLAY_SECONDS = 2.5
 /** The deck menu's two choices that aren't one of the host's saved decks. */
 const OURS = 'ours'
 const KEPT = 'kept'
+
+const RECAP_BLURB = {
+  mature: "A page with the scores, each round's best moments, and the drawings and answers below. Switch off what shouldn't be on it.",
+  family: "A page with the scores and each round's best moments. The drawings and answers below are off until you switch them on.",
+}
 
 /**
  * An evening of parlor games on the TV (#156): who's here, the round being played, and the scores. While the pads are
@@ -41,6 +56,8 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
   const cheers = useCheers()
   const [audience, setAudience] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  // Somebody watching on their phone is often in the same room as the TV: one voice is enough until they ask for it.
+  const [muted, setMuted] = useState(!!watcher)
   const { stage, status, fatal, invoke } = useParty<ParlorStageView, ParlorPlayerScreen>({
     code: info.code,
     token,
@@ -75,50 +92,71 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
             {stage.rating === 'family' && ' · Family'}
             {stage.deck && ` · 🎴 ${stage.deck}`}
           </p>
-          {!joining && stage.phase !== 'finished' && (
-            <p className="text-sm text-muted">
-              Late? Join at {window.location.host}/join with <span className="font-mono text-ink">{info.code}</span>
-            </p>
-          )}
+          <div className="flex items-center gap-4">
+            {!joining && stage.phase !== 'finished' && (
+              <p className="text-sm text-muted">
+                Late? Join at {window.location.host}/join with <span className="font-mono text-ink">{info.code}</span>
+              </p>
+            )}
+            {stage.aiHost && (
+              <button className="min-h-11 text-xl text-muted hover:text-ink" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Unmute the butler' : 'Mute the butler'}>
+                🎩{muted ? '🔇' : '🔊'}
+              </button>
+            )}
+          </div>
         </header>
         <ErrorText>{error}</ErrorText>
+        {stage.aiHost && <ButlerLine host={stage.aiHost} inPlay={stage.phase === 'playing' && !stage.betweenRounds} muted={muted} raised={!!watcher} />}
         {joining && <Lobby stage={stage} info={info} act={act} />}
         {relay?.stage === 'passing' && <Passing stage={stage} relay={relay} act={act} />}
-        {relay?.stage === 'reveal' && <Reveal relay={relay} act={act} />}
+        {relay?.stage === 'reveal' && <Reveal round={stage.round} relay={relay} act={act} />}
         {stage.flock && stage.flock.stage !== 'scores' && <FlockTv stage={stage} flock={stage.flock} act={act} />}
         {stage.blend && stage.blend.stage !== 'scores' && <BlendTv stage={stage} blend={stage.blend} act={act} />}
         {stage.slip && stage.slip.stage !== 'scores' && <SlipTv stage={stage} slip={stage.slip} act={act} />}
+        {stage.butler && stage.butler.stage !== 'scores' && <ButlerTv stage={stage} game={stage.butler} act={act} />}
         {stage.blackjack && stage.blackjack.stage !== 'scores' && <BlackjackTv stage={stage} game={stage.blackjack} act={act} />}
         {stage.poker && stage.poker.stage !== 'scores' && <PokerTv stage={stage} game={stage.poker} act={act} />}
         {stage.phase === 'playing' && stage.betweenRounds && (
           <div className="grid gap-8 lg:grid-cols-2">
             <section>
+              {relay && <RelayResult results={relay.results} />}
               {stage.flock && <FlockResult flock={stage.flock} />}
               {stage.blend && <BlendResult blend={stage.blend} />}
               {stage.slip && <SlipResult slip={stage.slip} />}
+              {stage.butler && <ButlerResult game={stage.butler} />}
               {cardGame && <CardGameResult game={cardGame} />}
               <h1 className="font-display mb-5 text-5xl">Scores so far</h1>
               <Scoreboard players={stage.players} large />
             </section>
             {act && (
-              <section className="space-y-6">
-                <StartRound stage={stage} act={act} again />
-                <Button variant="ghost" onClick={() => confirm('End the evening? The scores stay up, and nobody can start another round.') && act('ParlorEnd')}>
-                  End the evening
-                </Button>
+              <section>
+                <StartRound stage={stage} act={act} again>
+                  <Button variant="ghost" onClick={() => confirm('End the evening? The scores stay up, and nobody can start another round.') && act('ParlorEnd')}>
+                    End the evening
+                  </Button>
+                </StartRound>
               </section>
             )}
           </div>
         )}
         {stage.phase === 'finished' && (
-          <section className="mx-auto max-w-2xl text-center">
+          <section className={`mx-auto text-center ${stage.season ? 'max-w-5xl' : 'max-w-2xl'}`}>
             <p className="text-7xl" aria-hidden>
               🏆
             </p>
-            <h1 className="font-display mt-4 mb-8 text-5xl">{winners(stage)}</h1>
-            <div className="text-left">
+            <h1 className="font-display mt-4 mb-8 text-5xl">{whoWon(stage.players)}</h1>
+            <div className={`grid items-start gap-8 text-left ${stage.season ? 'lg:grid-cols-2' : ''}`}>
               <Scoreboard players={stage.players} large />
+              {stage.season && <SeasonTable season={stage.season} large />}
             </div>
+            {act && (
+              <div className="mx-auto mt-8 max-w-2xl text-left">
+                <SeasonChoice stage={stage} act={act} />
+              </div>
+            )}
+            {act && stage.hasRecap && (
+              <RecapShare code={info.code} load={api.parlorRecap} blurb={RECAP_BLURB[stage.rating]} extra={(loaded) => <Keepsakes code={info.code} all={loaded.page.recap.keepsakes} />} />
+            )}
           </section>
         )}
         {info.isHost && (
@@ -135,13 +173,6 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
 
 function Centered({ children }: { children: ReactNode }) {
   return <div className="grid min-h-dvh place-items-center p-6 text-center text-muted">{children}</div>
-}
-
-function winners(stage: ParlorStageView) {
-  const best = Math.max(0, ...stage.players.map((p) => p.score))
-  const names = stage.players.filter((p) => p.score === best).map((p) => p.name)
-  if (best === 0 || names.length === 0) return 'What an evening!'
-  return names.length === 1 ? `${names[0]} wins!` : `${names.slice(0, -1).join(', ')} and ${names.at(-1)} win!`
 }
 
 function Lobby({ stage, info, act }: { stage: ParlorStageView; info: PartyInfo; act: Act }) {
@@ -170,19 +201,31 @@ function Lobby({ stage, info, act }: { stage: ParlorStageView; info: PartyInfo; 
         )}
       </div>
       <div className="text-center">
-        <QrCode url={`${window.location.origin}/join/${info.code}`} size={220} />
+        <div className="flex justify-center">
+          <QrCode url={`${window.location.origin}/join/${info.code}`} size={220} />
+        </div>
         <p className="mt-3 text-sm text-muted">Join at {window.location.host}/join</p>
         <p className="font-display text-4xl tracking-widest">{info.code}</p>
+        {stage.season && (
+          <div className="mt-8 w-72 text-left">
+            <SeasonTable season={stage.season} />
+          </div>
+        )}
       </div>
     </div>
   )
 }
 
-/** Pick a game and how long everyone gets. The next round starts from the last one's choices. */
-function StartRound({ stage, act, again = false }: { stage: ParlorStageView; act: NonNullable<Act>; again?: boolean }) {
+/** Pick a game and how long everyone gets. The next round starts from the last one's choices. `children` go beside the start button. */
+function StartRound({ stage, act, again = false, children }: { stage: ParlorStageView; act: NonNullable<Act>; again?: boolean; children?: ReactNode }) {
   const [games, setGames] = useState<ParlorGame[]>([])
   const [picked, setPicked] = useState<string | null>(stage.game?.id ?? null)
   const [pace, setPace] = useState<Pace>(stage.round > 0 ? stage.pace : 'normal')
+  // The card games have a table to choose (#173). Another game of the same starts from the last one's.
+  const [tables, setTables] = useState<Record<string, CardTable>>(() => ({
+    blackjack: stage.blackjack ? { hands: stage.blackjack.hands, decks: stage.blackjack.decks, hints: stage.blackjack.hints } : USUAL_TABLES.blackjack,
+    poker: stage.poker ? { ...USUAL_TABLES.poker, hands: stage.poker.hands, hints: stage.poker.hints } : USUAL_TABLES.poker,
+  }))
   useEffect(() => {
     // The card games are for grown-ups (#165): a Family party doesn't get to see them.
     api.parlorGames().then((all) => setGames(all.filter((g) => !g.adultsOnly || stage.rating === 'mature')), () => {})
@@ -190,10 +233,13 @@ function StartRound({ stage, act, again = false }: { stage: ParlorStageView; act
   const game = games.find((g) => g.id === picked) ?? games[0]
   if (!game) return null
   const missing = game.minPlayers - stage.players.length
+  const table: CardTable | undefined = tables[game.id]
+  const start = () => (table ? act('ParlorStartCards', game.id, pace, table.hands, table.decks, table.hints) : act('ParlorStart', game.id, pace))
 
   return (
-    <div className="max-w-2xl space-y-5">
-      <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Game">
+    <div className="max-w-5xl space-y-5">
+      {/* As many beside each other as fit, so that the start button is still on the TV without scrolling. */}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-3" role="radiogroup" aria-label="Game">
         {games.map((g) => (
           <label key={g.id} className={`cursor-pointer rounded-xl border p-4 ${g.id === game.id ? 'border-accent bg-accent/10' : 'border-line bg-surface'}`}>
             <input type="radio" name="parlor-game" className="sr-only" checked={g.id === game.id} onChange={() => setPicked(g.id)} />
@@ -213,10 +259,16 @@ function StartRound({ stage, act, again = false }: { stage: ParlorStageView; act
           </label>
         ))}
       </div>
+      {table && <TableChoice game={game.id} table={table} onChange={(t) => setTables({ ...tables, [game.id]: t })} />}
       <DeckChoice stage={stage} act={act} />
-      <Button className="px-8 py-3 text-lg" disabled={missing > 0} onClick={() => act('ParlorStart', game.id, pace)}>
-        {again && game.id === stage.game?.id ? 'Play another round' : `Start ${game.title}`}
-      </Button>
+      <SeasonChoice stage={stage} act={act} />
+      <ButlerChoice stage={stage} act={act} />
+      <div className="flex flex-wrap items-center gap-4">
+        <Button className="px-8 py-3 text-lg" disabled={missing > 0} onClick={start}>
+          {again && game.id === stage.game?.id ? 'Play another round' : `Start ${game.title}`}
+        </Button>
+        {children}
+      </div>
       {missing > 0 && (
         <p className="text-sm text-muted">
           {game.title} needs at least {game.minPlayers} players: {missing} more to go.
@@ -252,6 +304,23 @@ function DeckChoice({ stage, act }: { stage: ParlorStageView; act: NonNullable<A
   )
 }
 
+/** The AI host (#168), on or off at any time between rounds. Only where there's an AI for it to speak with. */
+function ButlerChoice({ stage, act }: { stage: ParlorStageView; act: NonNullable<Act> }) {
+  const [canHost, setCanHost] = useState(false)
+  useEffect(() => {
+    api.aiStatus().then((ai) => setCanHost(ai.actor), () => {})
+  }, [])
+  if (!canHost && !stage.aiHost) return null
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-3">
+      <input type="checkbox" className="accent-[var(--theme-accent)]" checked={stage.aiHost !== null} onChange={(e) => act('ParlorUseButler', e.target.checked)} />
+      <span className="text-sm">
+        <span className="font-semibold">🎩 The butler hosts</span> <span className="text-muted">and reads out the results</span>
+      </span>
+    </label>
+  )
+}
+
 /** While the pads travel: how far they've got, who's done, and the clock. What's on them is nobody's business yet. */
 function Passing({ stage, relay, act }: { stage: ParlorStageView; relay: RelayView; act: Act }) {
   const seconds = useStepSeconds(stage)
@@ -264,6 +333,7 @@ function Passing({ stage, relay, act }: { stage: ParlorStageView; relay: RelayVi
       </p>
       <h1 className="font-display mt-2 text-5xl">{relay.step === 1 ? 'Draw your secret phrase!' : relay.step % 2 === 0 ? 'What on earth is that?' : 'Draw what it says!'}</h1>
       <p className="mt-3 text-lg text-muted">Eyes on your own phone. No peeking!</p>
+      <p className="mt-1 text-lg text-muted">⭐ for every right guess, for whoever guessed it and whoever drew it. ⭐ for each pad's favorite page.</p>
       <div className="mt-8 min-h-20">
         <ParlorClock seconds={seconds} large />
       </div>
@@ -288,11 +358,12 @@ function Passing({ stage, relay, act }: { stage: ParlorStageView; relay: RelayVi
 }
 
 /** The reveal: one pad at a time, the newest page large and the ones before it in a strip, so the whole story stays in sight. */
-function Reveal({ relay, act }: { relay: RelayView; act: Act }) {
+function Reveal({ round, relay, act }: { round: number; relay: RelayView; act: Act }) {
   const pad = relay.pad!
   const shown = pad.pages.length
   const last = pad.pages.at(-1)
   const more = shown < pad.pageCount
+  const voting = pad.voting.length > 0
   const turn = () => act?.('ParlorHostTurn', pad.number, shown)
   return (
     <section data-testid="reveal">
@@ -303,8 +374,9 @@ function Reveal({ relay, act }: { relay: RelayView; act: Act }) {
           </p>
           <h1 className="font-display text-4xl sm:text-5xl">It started as “{pad.phrase}”</h1>
         </div>
+        {/* Out of sight while they vote, but it keeps its place so nothing jumps. Counting has its own button, somewhere else, so a double tap can't skip the result. */}
         {act && (
-          <Button className="px-6 py-3 text-lg" onClick={turn}>
+          <Button className={`px-6 py-3 text-lg ${voting ? 'invisible' : ''}`} onClick={turn}>
             {more ? 'Turn the page' : pad.number + 1 < relay.padCount ? 'Next pad' : 'See the scores'}
           </Button>
         )}
@@ -326,23 +398,33 @@ function Reveal({ relay, act }: { relay: RelayView; act: Act }) {
             <p className="text-2xl text-muted">What became of it? {pad.ownerName}, turn the page…</p>
           )}
         </div>
-        <ol className="grid content-start gap-4 sm:grid-cols-2" aria-label="The story so far">
-          {pad.pages.slice(0, -1).map((p, i) => (
-            <li key={i}>
-              <PageShown page={p} size="small" favorite={pad.favorite === i} />
-            </li>
-          ))}
-        </ol>
+        <div className="space-y-6">
+          {!more && (
+            <div className="space-y-3 rounded-xl border border-accent/50 bg-accent/10 p-5 text-lg" role="status">
+              {voting && (
+                <>
+                  <p className="font-display text-3xl">Who guessed right?</p>
+                  <p>Vote on your phones. Still to go: {pad.voting.map((v) => v.name).join(', ')}.</p>
+                  {act && (
+                    <Button variant="ghost" onClick={() => act('ParlorCountGuesses', round, pad.number)}>
+                      Count the votes now
+                    </Button>
+                  )}
+                </>
+              )}
+              <PadStars pad={pad} />
+              {pad.favorite === null && pad.canPick.length > 0 && <p className="text-muted">{pad.ownerName} is picking a favorite page…</p>}
+            </div>
+          )}
+          <ol className="grid content-start gap-4 sm:grid-cols-2" aria-label="The story so far">
+            {pad.pages.slice(0, -1).map((p, i) => (
+              <li key={i}>
+                <PageShown page={p} size="small" favorite={pad.favorite === i} />
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
-      {!more && (
-        <p className="mt-4 text-center text-xl" role="status">
-          {pad.favorite !== null
-            ? `⭐ ${pad.ownerName}'s favorite: a point for ${pad.pages[pad.favorite].name}!`
-            : pad.canPick.length > 0
-              ? `${pad.ownerName} is picking a favorite page…`
-              : ''}
-        </p>
-      )}
     </section>
   )
 }

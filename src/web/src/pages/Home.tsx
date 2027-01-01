@@ -48,7 +48,7 @@ function GameDoor({ to, palette, icon, eyebrow, title, body, facts }: { to: stri
 
 /** What "Remove" does depends on the party, so the confirmation says exactly that. */
 function removeWarning(p: PartyInfo) {
-  if (p.status === 'finished' && p.kind === 'parlor') return `Remove “${p.title}” (${p.code}) from your list?`
+  if (p.status === 'finished' && p.kind === 'parlor') return `Remove “${p.title}” (${p.code}) from your list? If you shared its recap, that link keeps working.`
   if (p.status === 'finished')
     return `Remove “${p.title}” (${p.code}) from your list? The recap link keeps working, and “Surprise me” still remembers you've played this version.`
   const guests = p.playerCount > 0 ? ` The ${p.playerCount} guest${p.playerCount === 1 ? '' : 's'} who joined will be told the party is over.` : ''

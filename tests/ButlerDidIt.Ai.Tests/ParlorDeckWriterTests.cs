@@ -65,6 +65,7 @@ public class ParlorDeckWriterTests
         {
             d["rating"] = "mature"; // the host chose Family, whatever the model says
             d["doodleRelay"]!.AsArray().Add("Uncle Bob's beer fountain");
+            d["mindTheButler"]!.AsArray().Add("Beaches"); // "Beach" is there already
             d["slipUp"]!.AsArray().Add("A phrase that goes on for much longer than thirty characters");
             d["blendIn"]!.AsArray().Add(JsonNode.Parse("""{"topic":"Too few","words":["Taco"]}"""));
         }));
@@ -109,7 +110,7 @@ public class ParlorDeckWriterTests
         Assert.Equal(1 + ParlorDeckWriter.MaxRepairs, client.Calls.Count);
         Assert.Equal(("Our trip to Mexico. Dad lost the keys.", 2), (deck.Title, deck.Count)); // no name came back, so the host's words are its name
         Assert.Empty(deck.Problems());
-        Assert.Equal(4, warnings.Count);
+        Assert.Equal(5, warnings.Count);
         Assert.Contains(warnings, w => w.Contains($"{ParlorGames.BlendIn.Title} got no cards"));
         Assert.Contains(warnings, w => w.Contains($"{ParlorGames.SlipUp.Title} got only 1"));
     }
@@ -133,7 +134,7 @@ public class ParlorDeckWriterTests
         var client = new OutOfMoney(ai, """{"title":"Half a deck","slipUp":["Lost keys"]}""");
         ai.Client = client;
         var (deck, warnings) = await Write(ai);
-        Assert.Equal(("Half a deck", 1, 4), (deck.Title, deck.Count, warnings.Count));
+        Assert.Equal(("Half a deck", 1, 5), (deck.Title, deck.Count, warnings.Count));
     }
 
     /// <summary>Answers once, and that answer uses up the month's budget.</summary>

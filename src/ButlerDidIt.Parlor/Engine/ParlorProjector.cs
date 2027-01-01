@@ -10,31 +10,47 @@ namespace ButlerDidIt.Parlor.Engine;
 /// </summary>
 public static partial class ParlorProjector
 {
-    public static ParlorStageView Stage(ParlorState s, DateTimeOffset now) => new(
+    /// <param name="season">The standings before tonight, when the evening counts for a season.</param>
+    public static ParlorStageView Stage(ParlorState s, DateTimeOffset now, SeasonSoFar? season = null) => new(
         s.Version, s.Phase, s.Rating, s.Deck?.Title,
         s.Players.Select(p => new ParlorPlayerView(p.SeatId, p.Name, p.PhotoUrl, p.Score,
             InRound: s.Current?.Seats.Any(x => x.SeatId == p.SeatId) ?? false)).ToList(),
         s.Round, s.GameId is null ? null : ParlorGames.Find(s.GameId), s.Pace, s.BetweenRounds,
         s.Relay is null ? null : Relay(s, s.Relay), s.Flock is null ? null : Flock(s.Flock), s.Blend is null ? null : Blend(s.Blend),
-        s.Slip is null ? null : Slip(s.Slip), s.Blackjack is null ? null : Blackjack(s.Blackjack), s.Poker is null ? null : Poker(s.Poker), now);
+        s.Slip is null ? null : Slip(s.Slip), s.Butler is null ? null : Butler(s.Butler),
+        s.Blackjack is null ? null : Blackjack(s.Blackjack), s.Poker is null ? null : Poker(s.Poker),
+        season is not null && (s.BetweenRounds || s.Phase == ParlorPhase.Finished) ? Season.With(season, s) : null, s.Notes.Count > 0, AiHost(s), now);
+
+    /// <summary>The line only while it fits: after a reload in the next round, nobody needs to read about the last one.</summary>
+    private static AiHostView? AiHost(ParlorState s) => !s.AiHost.On ? null : new(EveningHost.Voice,
+        s.Cues.FindLast(c => c.Text is not null) is { } cue && EveningHost.Fits(s, cue) ? new(cue.Id, cue.Text!, cue.AudioUrl) : null);
 
     private static RelayView Relay(ParlorState s, RelayRound r) => new(
         r.Stage, r.Step, r.Steps, r.Deadline,
         // In the order people joined. The passing order would say whose drawing everyone is guessing.
         r.Seats.OrderBy(x => s.Players.FindIndex(p => p.SeatId == x.SeatId) is >= 0 and var i ? i : int.MaxValue).ThenBy(x => x.Name).Select(x => new RelaySeatView(x.SeatId, x.Name, r.Stage != RelayStage.Passing || DoodleRelay.HasHandedIn(r, x.SeatId))).ToList(),
-        r.Stage == RelayStage.Reveal ? Pad(r, r.OpenPad) : null,
-        r.Pads.Count);
+        r.Stage == RelayStage.Reveal ? Pad(s, r, r.OpenPad) : null,
+        r.Pads.Count,
+        !r.IsOver ? [] : r.Seats.Select(x => (Seat: x, Stars: DoodleRelay.StarsOf(r, x.SeatId))).OrderByDescending(x => x.Stars.Total).ThenBy(x => x.Seat.Name)
+            .Select(x => new RelayResultView(x.Seat.SeatId, x.Seat.Name, x.Stars.Guessed, x.Stars.Drawn, x.Stars.Favorites, r.Points.GetValueOrDefault(x.Seat.SeatId))).ToList());
 
-    private static RelayPadView Pad(RelayRound r, int number)
+    private static RelayPadView Pad(ParlorState s, RelayRound r, int number)
     {
         var pad = r.Pads[number];
         var allShown = r.Shown >= pad.Pages.Count;
+        // The same words are right without a vote, so there's no need to wait for it.
+        var right = allShown ? DoodleRelay.Guesses(pad).Where(g => DoodleRelay.IsTheSame(pad, g)).Select(g => g.Page).ToHashSet() : [];
         return new(number, r.Seats[number].SeatId, r.Seats[number].Name, pad.Phrase,
-            pad.Pages.Take(r.Shown).Select(p => new RelayPageView(p.SeatId, r.Seats.First(x => x.SeatId == p.SeatId).Name, p.Kind,
-                p.Hidden ? null : p.Drawing, p.Hidden ? null : p.Text, p.Hidden)).ToList(),
+            pad.Pages.Take(r.Shown).Select((p, i) => new RelayPageView(p.SeatId, r.Seats.First(x => x.SeatId == p.SeatId).Name, p.Kind,
+                p.Hidden ? null : p.Drawing, p.Hidden ? null : p.Text, p.Hidden, p.Hidden ? null : p.Right ?? (right.Contains(i) ? true : null))).ToList(),
             pad.Pages.Count, pad.Favorite,
-            allShown && pad.Favorite is null ? DoodleRelay.CanBePicked(r, pad).ToList() : []);
+            allShown && pad.Favorite is null ? DoodleRelay.CanBePicked(r, pad).ToList() : [],
+            DoodleRelay.StillToVote(r, s));
     }
+
+    private static List<RelayGuessView> ToJudge(ParlorState s, Guid seatId) =>
+        s.Relay is { } r && DoodleRelay.StillToVote(r, s).Any(x => x.SeatId == seatId)
+            ? DoodleRelay.ToJudge(r.Pads[r.OpenPad], seatId).Select(g => new RelayGuessView(g.Page, g.Drawing, g.Words)).ToList() : [];
 
     private static FlockView Flock(FlockRound r)
     {
@@ -59,11 +75,11 @@ public static partial class ParlorProjector
         return new(s.Round, r.Index, mine?.Text, CanAnswer: r.IsOpen && mine is null);
     }
 
-    public static ParlorPlayerScreen Player(ParlorState s, Guid seatId, DateTimeOffset now)
+    public static ParlorPlayerScreen Player(ParlorState s, Guid seatId, DateTimeOffset now, SeasonSoFar? season = null)
     {
         if (s.FindPlayer(seatId) is null) throw new GameRuleException("You're not at this party.");
-        return new(s.Version, Stage(s, now), seatId, Task(s, seatId), Answer(s, seatId), Card(s, seatId), Part(s, seatId),
-            BlackjackTurn(s, seatId), PokerCards(s, seatId));
+        return new(s.Version, Stage(s, now, season), seatId, Task(s, seatId), Answer(s, seatId), Card(s, seatId), Part(s, seatId),
+            ButlerPart(s, seatId), BlackjackTurn(s, seatId), PokerCards(s, seatId), ToJudge(s, seatId));
     }
 
     private static RelayTaskView? Task(ParlorState s, Guid seatId)

@@ -79,18 +79,42 @@ public sealed class ParlorState
     /// <summary>Slip-Up's round.</summary>
     public SlipRound? Slip { get; set; }
 
+    /// <summary>Mind the Butler's round.</summary>
+    public ButlerRound? Butler { get; set; }
+
+    /// <summary>Everyone who has given the clues in it tonight, once for each time, so that it gets round.</summary>
+    public List<Guid> GaveClues { get; set; } = [];
+
     /// <summary>Blackjack's game.</summary>
     public BlackjackRound? Blackjack { get; set; }
 
     /// <summary>Poker's game.</summary>
     public PokerRound? Poker { get; set; }
 
+    /// <summary>The rounds played so far, for the recap (#167).</summary>
+    public List<RoundNote> Notes { get; set; } = [];
+
+    /// <summary>Drawings and answers worth keeping, for the recap. The oldest first.</summary>
+    public List<Keepsake> Keepsakes { get; set; } = [];
+    public int KeepsakesMade { get; set; }
+
+    /// <summary>
+    /// Which of the host's seasons tonight's scores count for, or null. The standings themselves aren't the engine's: they
+    /// go on from one evening to the next, and this is only one evening.
+    /// </summary>
+    public Guid? SeasonId { get; set; }
+
+    /// <summary>The butler (#168), the moments it was given, and what it said.</summary>
+    public AiHost AiHost { get; set; } = new();
+    public List<HostCue> Cues { get; set; } = [];
+    public int CuesMade { get; set; }
+
     /// <summary>The round being played or just finished, whichever game it is.</summary>
     [JsonIgnore]
-    public IParlorRound? Current => new IParlorRound?[] { Relay, Flock, Blend, Slip, Blackjack, Poker }.FirstOrDefault(r => r is not null);
+    public IParlorRound? Current => new IParlorRound?[] { Relay, Flock, Blend, Slip, Butler, Blackjack, Poker }.FirstOrDefault(r => r is not null);
 
     /// <summary>Puts the last round away. What people drew, wrote and voted has done its job, and nothing shows it any more.</summary>
-    public void ClearRound() => (Relay, Flock, Blend, Slip, Blackjack, Poker) = (null, null, null, null, null, null);
+    public void ClearRound() => (Relay, Flock, Blend, Slip, Butler, Blackjack, Poker) = (null, null, null, null, null, null, null);
 
     public ParlorPlayer? FindPlayer(Guid seatId) => Players.FirstOrDefault(p => p.SeatId == seatId);
 
@@ -108,6 +132,9 @@ public sealed class ParlorPlayer
 
     /// <summary>Points so far this evening.</summary>
     public int Score { get; set; }
+
+    /// <summary>What they had when this round began, so the round's winners can be told.</summary>
+    public int ScoreBefore { get; set; }
 }
 
 /// <summary>Someone playing a round. The name is kept, so what they did still has it if they leave.</summary>
@@ -128,6 +155,24 @@ public interface IParlorRound
 
     /// <summary>How long after the deadline it still waits: by default, long enough for phones to hand in what they have.</summary>
     TimeSpan Grace => ParlorEngine.Grace;
+}
+
+/// <summary>What Blackjack and Poker share: they're played in hands, and somebody decides when it's been enough (#173).</summary>
+public interface ICardGame : IParlorRound
+{
+    int Hand { get; }
+
+    /// <summary>How many hands the host picked, or null to keep playing until they say so.</summary>
+    int? Hands { get; }
+
+    /// <summary>The host has said that this hand is the last.</summary>
+    bool LastCalled { get; set; }
+
+    /// <summary>The scores come after this one.</summary>
+    bool IsLastHand { get; }
+
+    /// <summary>Players can ask for help with their next move (#175).</summary>
+    bool Hints { get; }
 }
 
 // ---------------------------------------------------------------- Doodle Relay
@@ -170,6 +215,9 @@ public sealed class RelayRound : IParlorRound
     public int OpenPad { get; set; }
     public int Shown { get; set; }
 
+    /// <summary>What everyone's stars were worth to the evening, once it's over.</summary>
+    public Dictionary<Guid, int> Points { get; set; } = [];
+
     [JsonIgnore]
     public bool IsOpen => Stage == RelayStage.Passing;
 
@@ -186,6 +234,12 @@ public sealed class RelayPad
 
     /// <summary>The page its first player liked best, once they've picked.</summary>
     public int? Favorite { get; set; }
+
+    /// <summary>Who has voted on the guesses (#174), and which ones they let count. Nobody's vote is shown to anyone else.</summary>
+    public Dictionary<Guid, List<int>> Votes { get; set; } = [];
+
+    /// <summary>The votes are in, and each guess says whether it was right.</summary>
+    public bool Counted { get; set; }
 }
 
 public enum PageKind
@@ -203,6 +257,9 @@ public sealed class RelayPage
     public PageKind Kind { get; set; }
     public Drawing? Drawing { get; set; }
     public string? Text { get; set; }
+
+    /// <summary>A guess: whether it was right, once the votes are counted.</summary>
+    public bool? Right { get; set; }
 
     /// <summary>The host hid it from the screens: a picture that isn't right for this party.</summary>
     public bool Hidden { get; set; }
@@ -248,12 +305,17 @@ public sealed class FlockRound : IParlorRound
     /// <summary>Once it's over: the points each seat took from the round to the evening.</summary>
     public Dictionary<Guid, int> Points { get; set; } = [];
 
+    /// <summary>The answers that earned the Odd Duck, for the recap. Each was on the TV, with its name.</summary>
+    public List<OddAnswer> Odd { get; set; } = [];
+
     [JsonIgnore]
     public bool IsOpen => Stage == FlockStage.Answering;
 
     [JsonIgnore]
     public bool IsOver => Stage == FlockStage.Scores;
 }
+
+public sealed record OddAnswer(string Question, string By, string Text);
 
 public sealed class FlockAnswer
 {

@@ -95,6 +95,23 @@ body {
   .draw-line { animation: none; stroke-dasharray: none; }
 }
 
+/* What the butler says during a parlor game (#168): up long enough to read, then out of the way by itself. */
+@keyframes caption-line {
+  0% { opacity: 0; transform: translateY(8px); }
+  4%, 94% { opacity: 1; transform: none; }
+  100% { opacity: 0; visibility: hidden; }
+}
+@keyframes caption-line-still {
+  0%, 94% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+.caption-line {
+  animation: caption-line 16s linear both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .caption-line { animation-name: caption-line-still; }
+}
+
 /* Cheers from people watching (#112): each rises up the TV and fades. With reduced motion they only fade. */
 @keyframes cheer-float {
   0% { transform: translateY(0) scale(0.6); opacity: 0; }

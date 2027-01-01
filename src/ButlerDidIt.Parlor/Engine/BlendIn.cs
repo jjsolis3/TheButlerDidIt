@@ -19,7 +19,7 @@ namespace ButlerDidIt.Parlor.Engine;
 /// </summary>
 public static class BlendIn
 {
-    public const int MaxClue = 24;
+    public const int MaxClue = WordClue.MaxLength;
     public const int TwiceRoundUpTo = 5;
 
     /// <summary>How long each part lasts, or null without a clock.</summary>
@@ -55,23 +55,11 @@ public static class BlendIn
 
     internal static void Give(BlendRound r, ParlorState s, GiveClue c)
     {
-        var text = c.Text?.Trim() ?? "";
-        if (LooseText.Normalize(text).Length == 0)
-        {
-            if (r.Deadline <= c.Now) return; // the time ran out on an empty phone: the tick moves on
-            throw new GameRuleException("Write a word first.");
-        }
-        // None of these may depend on the secret or on who's asking, or trying words would give something away.
-        if (text.Any(char.IsWhiteSpace)) throw new GameRuleException("Just one word!");
-        if (text.Length > MaxClue) throw new GameRuleException($"Keep it under {MaxClue} characters.");
-        if (r.Words.Any(w => IsOn(w, text))) throw new GameRuleException("That's on the board. Say something about it instead.");
+        if (WordClue.IsEmpty(c.Text) && r.Deadline <= c.Now) return; // the time ran out on an empty phone: the tick moves on
+        var text = WordClue.Checked(c.Text, r.Words);
         if (r.Clues.Any(x => x.Text is { } said && LooseText.SameThing(said, text))) throw new GameRuleException("Someone already said that.");
         NextClue(r, s, text, c.Now);
     }
-
-    /// <summary>"Ice cream" is on the board, and so are "ice" and "cream".</summary>
-    private static bool IsOn(string word, string clue) =>
-        LooseText.SameThing(word, clue) || word.Split(' ', '-').Any(part => part.Length > 2 && LooseText.SameThing(part, clue));
 
     private static void NextClue(BlendRound r, ParlorState s, string? text, DateTimeOffset now)
     {

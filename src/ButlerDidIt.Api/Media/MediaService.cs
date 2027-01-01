@@ -22,11 +22,15 @@ namespace ButlerDidIt.Api.Media;
 /// </summary>
 public sealed class MediaService(AppDbContext db, MediaGateway media, IMediaStore store, TimeProvider clock)
 {
-    public async Task<Guid> SpeechAsync(string text, string voice, AiCallContext context, CancellationToken ct)
+    /// <param name="partyId">
+    /// For a line said to one party, which may have its guests' names in it: the recording is theirs alone, and is deleted
+    /// with what else they left (see RetentionWorker). Null for a story's own words, which every party shares.
+    /// </param>
+    public async Task<Guid> SpeechAsync(string text, string voice, AiCallContext context, CancellationToken ct, Guid? partyId = null)
     {
         var model = await media.DescribeAsync(AiRole.Voice, ct) ?? throw new AiUnavailableException("No voice provider is set up.");
-        return await GetOrCreateAsync(MediaKind.Audio, $"speech|{model}|{voice}|{text}", model, text,
-            () => media.SpeakAsync(text, voice, context, ct), ct);
+        return await GetOrCreateAsync(MediaKind.Audio, $"speech|{model}|{voice}|{(partyId is null ? "" : $"{partyId}|")}{text}", model, text,
+            () => media.SpeakAsync(text, voice, context, ct), ct, partyId);
     }
 
     public async Task<Guid> ImageAsync(string prompt, ImageShape shape, AiCallContext context, CancellationToken ct)
@@ -54,7 +58,7 @@ public sealed class MediaService(AppDbContext db, MediaGateway media, IMediaStor
         }, ct);
     }
 
-    private async Task<Guid> GetOrCreateAsync(MediaKind kind, string cacheKey, string provider, string prompt, Func<Task<MediaFile>> create, CancellationToken ct)
+    private async Task<Guid> GetOrCreateAsync(MediaKind kind, string cacheKey, string provider, string prompt, Func<Task<MediaFile>> create, CancellationToken ct, Guid? partyId = null)
     {
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(cacheKey)));
         var existing = await db.MediaAssets.AsNoTracking().Where(a => a.ContentHash == hash).Select(a => (Guid?)a.Id).FirstOrDefaultAsync(ct);
@@ -65,7 +69,7 @@ public sealed class MediaService(AppDbContext db, MediaGateway media, IMediaStor
         {
             Id = Guid.NewGuid(), Kind = kind, Path = await store.SaveAsync(file.Bytes, file.Extension, file.ContentType, ct), ContentHash = hash,
             Provider = provider[..Math.Min(provider.Length, 60)], Prompt = prompt, ContentType = file.ContentType,
-            SizeBytes = file.Bytes.Length, CreatedAt = clock.GetUtcNow(),
+            SizeBytes = file.Bytes.Length, CreatedAt = clock.GetUtcNow(), PartyId = partyId,
         };
         db.MediaAssets.Add(asset);
         try
@@ -117,12 +121,15 @@ public sealed class MediaService(AppDbContext db, MediaGateway media, IMediaStor
         await DeleteUploadsAsync(ids.Except(used), ct);
     }
 
-    /// <summary>Deletes uploaded files (row and bytes). Generated media is shared between parties, so it is never deleted here.</summary>
+    /// <summary>
+    /// Deletes uploaded files, and recordings made for one party (row and bytes). Other generated media is shared between
+    /// parties, so it is never deleted here.
+    /// </summary>
     public async Task DeleteUploadsAsync(IEnumerable<Guid> assetIds, CancellationToken ct)
     {
         var ids = assetIds.ToList();
         if (ids.Count == 0) return;
-        var assets = await db.MediaAssets.Where(a => ids.Contains(a.Id) && a.Provider == Upload).ToListAsync(ct);
+        var assets = await db.MediaAssets.Where(a => ids.Contains(a.Id) && (a.Provider == Upload || a.PartyId != null)).ToListAsync(ct);
         db.MediaAssets.RemoveRange(assets);
         await db.SaveChangesAsync(ct);
         // Delete the files only after the rows are gone: a crash in between leaves an

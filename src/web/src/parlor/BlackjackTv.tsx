@@ -1,7 +1,7 @@
 import { Button } from '../components/ui'
 import type { BlackjackSeatView, BlackjackView, ParlorStageView } from '../lib/types'
-import { ChipCount } from './CardPages'
-import { BLACKJACK_RESULTS, handTotal, houseTitle, isBlackjack, signed } from './cardText'
+import { ChipCount, LastHandButton } from './CardPages'
+import { BLACKJACK_RESULTS, count, handTitle, handTotal, houseTitle, isBlackjack, signed } from './cardText'
 import { ParlorClock } from './ParlorClock'
 import { PlayingCard } from './PlayingCard'
 import { RemovePlayer, type Act } from './RemovePlayer'
@@ -16,7 +16,6 @@ export function BlackjackTv({ stage, game, act }: { stage: ParlorStageView; game
   const late = stage.players.filter((p) => !p.inRound)
   const settled = game.stage === 'settled'
   const betting = game.stage === 'betting'
-  const last = game.hand === game.hands
   const few = game.players.length <= 6 // room for larger cards
   const waitingFor = game.players.filter((p) => !p.done).length
   return (
@@ -24,7 +23,7 @@ export function BlackjackTv({ stage, game, act }: { stage: ParlorStageView; game
       <div className="flex flex-wrap items-start justify-between gap-6">
         <div>
           <p className="text-lg text-muted">
-            Hand {game.hand} of {game.hands}
+            {handTitle(game)} · {game.decks} decks{game.cardsLeft > 0 && `, ${count(game.cardsLeft)} cards left in the shoe`}
           </p>
           <div role="status">
             <h1 className="font-display text-5xl leading-tight lining-nums">{betting ? 'Place your bets!' : settled ? houseTitle(game) : 'Hit or stand?'}</h1>
@@ -34,7 +33,7 @@ export function BlackjackTv({ stage, game, act }: { stage: ParlorStageView; game
               ? 'On your phone, all at once. You play against the house, not each other.'
               : settled
                 ? seconds !== null
-                  ? `${last ? 'The scores' : 'The next hand'} in ${seconds}`
+                  ? `${game.last ? 'The scores' : 'The next hand'} in ${seconds}`
                   : ''
                 : 'As close to 21 as you dare, and not over. The house draws until it has 17.'}
           </p>
@@ -65,13 +64,14 @@ export function BlackjackTv({ stage, game, act }: { stage: ParlorStageView; game
         <div className="mt-6 flex flex-wrap gap-4">
           {settled ? (
             <Button className="px-6 py-3 text-lg" onClick={() => act('HostNextHand', stage.round, game.hand)}>
-              {last ? 'See the scores' : 'Next hand'}
+              {game.last ? 'See the scores' : 'Next hand'}
             </Button>
           ) : (
             <Button variant="ghost" onClick={() => act('ParlorCallTime')} disabled={seconds === 0}>
               {seconds === 0 ? 'Time’s up…' : betting ? `Deal now (${waitingFor} still to bet)` : `Call time (${waitingFor} still playing)`}
             </Button>
           )}
+          {!game.last && <LastHandButton round={stage.round} act={act} />}
         </div>
       )}
       {late.length > 0 && <p className="mt-4 text-sm text-muted">In from the next round: {late.map((p) => p.name).join(', ')}</p>}

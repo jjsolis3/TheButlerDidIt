@@ -49,7 +49,7 @@ We may change, add or remove features. We work to keep the site running, but we 
 
 ## Your content
 
-- **What's yours stays yours.** Mysteries and rooms you write or edit, the pictures, sounds and videos you upload, and your guests' selfies belong to you or to them. You let us store, copy and show them only to run the site for you and your guests: on your TV, on your guests' phones, and on a recap page if you choose to share one.
+- **What's yours stays yours.** Mysteries and rooms you write or edit, the pictures, sounds and videos you upload, and your guests' selfies, drawings and answers belong to you or to them. You let us store, copy and show them only to run the site for you and your guests: on your TV, on your guests' phones, and on a recap page if you choose to share one.
 - **Only upload what you may.** You must have the right to everything you upload, and permission from anyone shown in a photo. Nothing illegal, hateful or sexually explicit, and nothing that harasses or exposes someone.
 - **AI-written content** is made by a computer and can be wrong, strange or unsuitable. Read it before your party; you decide what to play. You may use what the AI writes for you at your own parties.
 - **Our content.** The built-in mysteries and rooms, their art and sounds, and the site itself belong to us or the people we license them from. You may play them, print their kits for your own parties, and copy them into your library to edit. Please don't sell them or publish them elsewhere.

@@ -1564,6 +1564,7 @@ export interface PersonalDeck {
   flockTogether: string[]
   blendIn: WordGrid[]
   slipUp: string[]
+  mindTheButler: string[]
 }
 
 export interface ParlorDeckSummary {
@@ -1617,9 +1618,87 @@ export interface ParlorStageView {
   flock: FlockView | null
   blend: BlendView | null
   slip: SlipView | null
+  butler: ButlerView | null
   blackjack: BlackjackView | null
   poker: PokerView | null
+  /** The standings of the host's season, tonight included (#167). Only between rounds and at the end; null without a season */
+  season: SeasonView | null
+  /** There's something for the recap to tell */
+  hasRecap: boolean
+  /** The butler, when it hosts the evening (#168) */
+  aiHost: AiHostView | null
   serverNow: string
+}
+
+/** `line` is what it has just said, while that's still about what's on the TV. */
+export interface AiHostView {
+  voice: VoiceProfile
+  line: SpokenLine | null
+}
+
+/** Something an AI narrator says out loud on the TV. Without a recording, the browser's own voice reads it. */
+export interface SpokenLine {
+  id: number
+  text: string
+  audioUrl: string | null
+}
+
+/** A season's standings (#167), best first. */
+export interface SeasonView {
+  id: string
+  title: string
+  number: number
+  /** `points` are over the whole season; `tonight` is how many of them are tonight's, null for someone who isn't here */
+  players: { name: string; points: number; tonight: number | null }[]
+}
+
+/** The evening's recap (#167): C# ParlorRecapView. */
+export interface ParlorRecapView {
+  rating: ContentRating
+  /** Best first */
+  players: { name: string; photoUrl: string | null; score: number; place: number; roundsWon: number }[]
+  rounds: { number: number; game: string; icon: string; winners: string[]; moments: { icon: string; text: string }[] }[]
+  /** What the host left on the page. Their own preview has the rest too, with `shown: false` */
+  keepsakes: KeepsakeView[]
+}
+
+/** A drawing, or something someone said, with what it was about. */
+export interface KeepsakeView {
+  id: number
+  round: number
+  game: string
+  icon: string
+  by: string
+  title: string
+  drawing: Drawing | null
+  text: string | null
+  foot: string | null
+  shown: boolean
+}
+
+export interface ParlorRecapPage {
+  recap: ParlorRecapView
+  hostName: string
+  playedAt: string
+  /** How the evening's players stood in their season after it; null without one */
+  season: { title: string; number: number; players: { name: string; points: number; place: number }[] } | null
+}
+
+export interface ParlorRecapSharing {
+  shared: boolean
+  url: string | null
+  page: ParlorRecapPage
+}
+
+/** A group that meets again, on its host's page (#167; C# ParlorSeason). */
+export interface ParlorSeason {
+  id: string
+  title: string
+  number: number
+  evenings: number
+  players: { name: string; points: number; evenings: number; wins: number }[]
+  /** The seasons before, the latest first */
+  past: { number: number; evenings: number; winners: string[]; points: number }[]
 }
 
 export interface ParlorPlayerView {
@@ -1641,6 +1720,20 @@ export interface RelayView {
   /** In the reveal: the pad on the TV, as far as its pages have been turned */
   pad: RelayPadView | null
   padCount: number
+  /** At the end: everyone's stars and what they're worth, best first. Empty before */
+  results: RelayResultView[]
+}
+
+export interface RelayResultView {
+  seatId: string
+  name: string
+  /** Stars for right guesses */
+  guessed: number
+  /** Stars for drawings somebody guessed right */
+  drawn: number
+  /** Stars for pages that were a pad's favorite */
+  favorites: number
+  points: number
 }
 
 export interface RelayPadView {
@@ -1657,6 +1750,16 @@ export interface RelayPadView {
   favorite: number | null
   /** The pages its owner can choose between, once every page is turned */
   canPick: number[]
+  /** While the others decide which guesses were right: who hasn't voted yet. Never what anyone voted */
+  voting: { seatId: string; name: string }[]
+}
+
+/** A guess on the open pad for this player to vote on. `page` and `drawing` are numbers of the pad's pages. */
+export interface RelayGuessView {
+  page: number
+  drawing: number
+  /** What the drawing was supposed to be */
+  words: string
 }
 
 /** A page that has been turned. A hidden one comes without what's on it. */
@@ -1667,6 +1770,8 @@ export interface RelayPageView {
   drawing: Drawing | null
   text: string | null
   hidden: boolean
+  /** A guess: whether it was right, once that's settled */
+  right: boolean | null
 }
 
 /** One player's phone: the TV's view, and what only they may see. */
@@ -1682,10 +1787,14 @@ export interface ParlorPlayerScreen {
   card: BlendCardView | null
   /** Slip-Up: this player's part in the turn, and what they can do now; null when they aren't in the round */
   part: SlipPartView | null
+  /** Mind the Butler: this player's part in the turn, and the doors they know about; null when they aren't in the round */
+  butler: ButlerPartView | null
   /** Blackjack: what this player can do now; null when they aren't in the game */
   turn: BlackjackTurnView | null
   /** Poker: this player's own two cards, and what they can do now; null when they aren't in the game */
   cards: PokerCardsView | null
+  /** Doodle Relay: the guesses on the open pad that this player still has to vote on */
+  toJudge: RelayGuessView[]
 }
 
 /** A playing card: its rank, then its suit. "QS" is the queen of spades, and "TH" the ten of hearts. */
@@ -1699,13 +1808,28 @@ export type BlackjackResultName = 'lost' | 'bust' | 'push' | 'won' | 'blackjack'
 export interface BlackjackView {
   stage: BlackjackStageName
   hand: number
-  hands: number
+  /** How many the host picked, or null to keep playing until they say so (#173) */
+  hands: number | null
+  /** The scores come after this hand */
+  last: boolean
+  /** Players can ask for help with their next move (#175) */
+  hints: boolean
+  decks: number
+  /** Still in the shoe */
+  cardsLeft: number
   deadline: string | null
   /** Only the first while people are playing */
   house: CardCode[]
   /** What they come to, once they're all there to see */
   houseTotal: number | null
   players: BlackjackSeatView[]
+}
+
+/** What a player could do now, and why: the answer to "CardsHint", for the one who asked. */
+export interface CardHint {
+  title: string
+  why: string
+  winsIn100: number
 }
 
 export interface BlackjackSeatView {
@@ -1756,7 +1880,12 @@ export type PokerMove = 'fold' | 'check' | 'call' | 'raise'
 export interface PokerView {
   stage: PokerStageName
   hand: number
-  hands: number
+  /** How many the host picked, or null to keep playing until they say so (#173) */
+  hands: number | null
+  /** The scores come after this hand */
+  last: boolean
+  /** Players can ask for help with their next move (#175) */
+  hints: boolean
   deadline: string | null
   smallBlind: number
   bigBlind: number
@@ -1934,6 +2063,76 @@ export interface BlendCardView {
   canGuess: boolean
   /** Who this player voted for, for their own phone only */
   vote: string | null
+}
+
+export type ButlerStageName = 'choosing' | 'clue' | 'opening' | 'scores'
+export type DoorKind = 'empty' | 'find' | 'butler'
+/** Gives this turn's clue, opens doors for it, or it's the other team's turn */
+export type ButlerRole = 'hints' | 'opens' | 'waits'
+export type ButlerOutcome = 'allFound' | 'caught' | 'outOfClues' | 'calledOff'
+
+/** A round of Mind the Butler on the TV: a door says what's behind it once it's open, or once the round is over. */
+export interface ButlerView {
+  stage: ButlerStageName
+  /** Two or three players, all on one side: everyone is a side of their own, and the others open their doors */
+  together: boolean
+  /** Which turn it is, from 0: sent back with every tap */
+  turn: number
+  /** Playing together: this one and the ones to come */
+  turnsLeft: number | null
+  /** The side whose turn it is, by its place in sides */
+  up: number
+  deadline: string | null
+  sides: ButlerSideView[]
+  doors: DoorView[]
+  /** This turn's is the last one while doors are being opened */
+  clues: ButlerClueView[]
+  /** Doors opened this turn: sent back with every tap */
+  opened: number
+  /** How many have to point at a door before it can be opened */
+  needed: number
+  outcome: ButlerOutcome | null
+  /** The team that won, once it's over. Playing together there isn't one */
+  winner: number | null
+}
+
+export interface ButlerSideView {
+  name: string
+  clueGiver: string
+  /** Who gives the clues has said yes */
+  ready: boolean
+  /** Doors it still has to find */
+  left: number
+  /** pointing: a door's number, or -1 for stopping here. points: once the round is over, what it gave them */
+  seats: { seatId: string; name: string; pointing: number | null; points: number | null }[]
+}
+
+export interface DoorView {
+  word: string
+  open: boolean
+  /** What's behind it and whose it is, or null while nobody may know */
+  kind: DoorKind | null
+  side: number | null
+}
+
+export interface ButlerClueView {
+  turn: number
+  side: number
+  text: string | null
+  count: number
+  found: number
+  hidden: boolean
+}
+
+export interface ButlerPartView {
+  round: number
+  role: ButlerRole
+  /** Asked to give the clues: the floor plan is theirs when they say yes */
+  asked: boolean
+  /** The doors they know about, by number. All of them for who gives a team's clues, and none for the others. Playing together, their own */
+  plan: { door: number; kind: DoorKind; side: number | null }[]
+  /** Enough people are pointing at what they're pointing at */
+  canOpen: boolean
 }
 
 export type SlipStageName = 'ready' | 'talking' | 'buzzed' | 'scores'

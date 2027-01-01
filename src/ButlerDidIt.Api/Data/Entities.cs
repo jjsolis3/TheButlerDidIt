@@ -537,8 +537,8 @@ public sealed class MediaAsset
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>
-    /// For guest uploads (selfies): the party they belong to, so they can be deleted
-    /// with it. Deliberately not a foreign key: deleting a row must also delete the
+    /// For guest uploads (selfies), and for what a game's AI narrator said out loud to one
+    /// party: the party they belong to, so they can be deleted with it. Deliberately not a foreign key: deleting a row must also delete the
     /// file on disk, which only the retention job can do.
     /// </summary>
     public Guid? PartyId { get; set; }
@@ -789,4 +789,48 @@ public sealed class SeenCardEntity
 
     [MaxLength(ButlerDidIt.Parlor.Decks.PromptDeck.MaxLength)]
     public required string Text { get; set; }
+}
+
+/// <summary>
+/// A group that plays parlor games together again and again (#167), and the season it's in. Its evenings' scores are in
+/// <see cref="SeasonResultEntity"/>. Only its host can see it or play for it.
+/// </summary>
+public sealed class ParlorSeasonEntity
+{
+    public Guid Id { get; set; }
+
+    [MaxLength(450)]
+    public required string HostUserId { get; set; }
+
+    /// <summary>What the host calls the group: "Friday crew".</summary>
+    [MaxLength(ButlerDidIt.Api.Parlor.ParlorSeasons.MaxTitle)]
+    public required string Title { get; set; }
+
+    /// <summary>The season that's going on, from 1. "Start a new season" only adds one: the results before it keep their own number.</summary>
+    public int Number { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>What one player took from one evening to the season. Written once, when the evening ends, in the same save.</summary>
+public sealed class SeasonResultEntity
+{
+    public long Id { get; set; }
+    public Guid SeasonId { get; set; }
+    public int Number { get; set; }
+    public Guid PartyId { get; set; }
+
+    [MaxLength(40)]
+    public required string Name { get; set; }
+
+    /// <summary>The name without what doesn't matter (ButlerDidIt.Parlor.Engine.Season.Key): the same key is the same person.</summary>
+    [MaxLength(40)]
+    public required string Key { get; set; }
+
+    public int Points { get; set; }
+
+    /// <summary>They had the most points of the evening, alone or with others.</summary>
+    public bool Won { get; set; }
+
+    public DateTimeOffset At { get; set; }
 }

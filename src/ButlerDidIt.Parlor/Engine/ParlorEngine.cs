@@ -46,13 +46,22 @@ public static class ParlorEngine
             case SetParlorPlayerPhoto c: (s.FindPlayer(c.SeatId) ?? throw new GameRuleException("You're not at this party.")).PhotoUrl = c.PhotoUrl; break;
             case StartRound c: Start(s, decks, c); break;
             case UseDeck c: Use(s, c.Deck); break;
-            case EndEvening: End(s); break;
+            case EndEvening c: End(s, c.Now); break;
+            case UseSeason c: s.SeasonId = c.SeasonId; break;
+            case KeepOnRecap c: Find(s, c.Id).Shown = c.Shown; break;
+            case UseAiHost c: Use(s, c); break;
+            case SayLine c: EveningHost.Say(s, c); break;
+            case SkipCues c: foreach (var cue in s.Cues.Where(x => x.Id < c.BeforeCueId && x.Text is null)) cue.Skipped = true; break;
+            // What the butler said goes as well: its recordings are deleted at the same time.
+            case ForgetKeepsakes c: s.Keepsakes.RemoveAll(k => c.All || !k.Shown); s.Cues.Clear(); break;
             case ParlorTick c: TimeIsUp(s, c.Now); break;
             case CallTime c: s.Current!.Deadline = c.Now; break;
             case HandInPage c: DoodleRelay.HandIn(Relay(s), s, c); break;
-            case TurnPage c: DoodleRelay.Turn(Relay(s), c); break;
-            case PickFavorite c: DoodleRelay.Pick(Relay(s), s, c); break;
-            case HidePage c: DoodleRelay.Hide(Relay(s), c); break;
+            case TurnPage c: DoodleRelay.Turn(Relay(s), s, c); break;
+            case PickFavorite c: DoodleRelay.Pick(Relay(s), c); break;
+            case JudgeGuesses c: DoodleRelay.Judge(Relay(s), s, c); break;
+            case CountGuesses: DoodleRelay.Count(Relay(s)); break;
+            case HidePage c: DoodleRelay.Hide(Relay(s), s, c); break;
             case HandInAnswer c: FlockTogether.HandIn(Flock(s), c); break;
             case MergeFlocks c: FlockTogether.Merge(Flock(s), c); break;
             case SplitFlock c: FlockTogether.Split(Flock(s), c); break;
@@ -67,14 +76,21 @@ public static class ParlorEngine
             case PhraseDone c: SlipUp.Done(Slip(s), s, decks, c); break;
             case Buzz c: SlipUp.Press(Slip(s), c); break;
             case SettleBuzz c: SlipUp.Settle(Slip(s), s, decks, c); break;
+            case TakeFloorPlan c: MindTheButler.Take(Butler(s), s, c); break;
+            case PassFloorPlan c: MindTheButler.Pass(Butler(s), c); break;
+            case GiveDoorClue c: MindTheButler.Give(Butler(s), s, c); break;
+            case PointAtDoor c: MindTheButler.Point(Butler(s), c); break;
+            case OpenDoor c: MindTheButler.Open(Butler(s), s, c); break;
+            case HideDoorClue c: MindTheButler.Hide(Butler(s), c); break;
             case PlaceBet c: Blackjack.Bet(Table(s), s, c); break;
             case PlayHand c: Blackjack.Play(Table(s), s, c); break;
             case MakePokerMove c: Poker.Move(PokerTable(s), s, c); break;
             case ShowCards c: Poker.Show(PokerTable(s), c); break;
-            case LastPokerHand: PokerTable(s).Hands = PokerTable(s).Hand; break;
+            case LastHand: CardGame(s)!.LastCalled = true; break;
             case NextHand c: OnToTheNextHand(s, c); break;
             default: throw new GameRuleException($"Unknown command {command.GetType().Name}.");
         }
+        if (state.Current is not { IsOver: true } && s.Current is { IsOver: true } over && Diary.Write(s, over) is { } note) EveningHost.TellsTheResult(s, note, command.Now);
         s.Version++;
         return s;
     }
@@ -87,9 +103,17 @@ public static class ParlorEngine
     {
         ParlorTick c => NextDueAt(s) is not { } due || c.Now < due,
         HandInPage c => s.Relay is not { Stage: RelayStage.Passing } r || c.Round != s.Round || c.Step != r.Step || DoodleRelay.HasHandedIn(r, c.SeatId),
+        UseSeason c => c.SeasonId == s.SeasonId,
+        UseAiHost c => c.On == s.AiHost.On && (c.On && c.Voice) == s.AiHost.Voice,
+        SayLine c => EveningHost.Waiting(s, c.CueId) is null,
+        SkipCues c => !s.Cues.Any(x => x.Id < c.BeforeCueId && x is { Text: null, Skipped: false }),
+        KeepOnRecap c => s.Keepsakes.Any(k => k.Id == c.Id && k.Shown == c.Shown),
+        ForgetKeepsakes c => s.Cues.Count == 0 && !s.Keepsakes.Any(k => c.All || !k.Shown),
         CallTime c => s.Current is not { IsOpen: true } r || r.Deadline <= c.Now,
         TurnPage c => s.Relay is not { Stage: RelayStage.Reveal } r || c.Pad != r.OpenPad || c.Shown != r.Shown,
         PickFavorite c => s.Relay is not { Stage: RelayStage.Reveal } r || c.Pad != r.OpenPad || r.Pads[c.Pad].Favorite is not null,
+        JudgeGuesses c => s.Relay is not { Stage: RelayStage.Reveal } r || c.Round != s.Round || c.Pad != r.OpenPad || r.Pads[c.Pad].Counted || r.Pads[c.Pad].Votes.ContainsKey(c.SeatId),
+        CountGuesses c => s.Relay is not { Stage: RelayStage.Reveal } r || c.Round != s.Round || c.Pad != r.OpenPad || !DoodleRelay.IsVoting(r, s),
         HandInAnswer c => s.Flock is not { Stage: FlockStage.Answering } r || c.Round != s.Round || c.Question != r.Index || FlockTogether.HasAnswered(r, c.SeatId),
         MergeFlocks c => s.Flock is not { Stage: FlockStage.Sorting } r || c.Question != r.Index,
         SplitFlock c => s.Flock is not { Stage: FlockStage.Sorting } r || c.Question != r.Index,
@@ -104,11 +128,17 @@ public static class ParlorEngine
         PhraseDone c => s.Slip is not { Stage: SlipStage.Talking } || !SlipUp.IsAbout(s, c.Round, c.Turn, c.Card) || IsLate(s, c.Now),
         Buzz c => s.Slip is not { Stage: SlipStage.Talking } || !SlipUp.IsAbout(s, c.Round, c.Turn, c.Card) || IsLate(s, c.Now),
         SettleBuzz c => s.Slip is not { Stage: SlipStage.Buzzed } || !SlipUp.IsAbout(s, c.Round, c.Turn, c.Card),
+        TakeFloorPlan c => s.Butler is not { } r || c.Round != s.Round || !MindTheButler.IsAsked(r, c.SeatId),
+        PassFloorPlan c => s.Butler is not { } r || c.Round != s.Round || !MindTheButler.IsAsked(r, c.SeatId),
+        GiveDoorClue c => s.Butler is not { Stage: ButlerStage.Clue } r || c.Round != s.Round || c.Turn != r.Turn,
+        PointAtDoor c => !MindTheButler.IsAbout(s, c.Round, c.Turn, c.Opened) || IsLate(s, c.Now),
+        OpenDoor c => !MindTheButler.IsAbout(s, c.Round, c.Turn, c.Opened) || IsLate(s, c.Now),
+        HideDoorClue c => s.Butler is null || c.Round != s.Round,
         PlaceBet c => s.Blackjack is not { Stage: BlackjackStage.Betting } r || c.Round != s.Round || c.Hand != r.Hand || Blackjack.Find(r, c.SeatId)?.Bet is not null,
         PlayHand c => s.Blackjack is not { Stage: BlackjackStage.Playing } r || c.Round != s.Round || c.Hand != r.Hand || Blackjack.Find(r, c.SeatId) is { } p && p.Step != c.Step,
         MakePokerMove c => s.Poker is not { Stage: PokerStage.Betting } r || c.Round != s.Round || c.Turn != r.Turn || c.SeatId != r.Up,
         ShowCards c => s.Poker is not { Stage: PokerStage.HandOver } r || c.Round != s.Round || c.Hand != r.Hand || Poker.Find(r, c.SeatId) is { Shows: true },
-        LastPokerHand c => s.Poker is not { IsOver: false } r || c.Round != s.Round || r.Hands == r.Hand,
+        LastHand c => CardGame(s) is not { IsOver: false } r || c.Round != s.Round || r.IsLastHand,
         NextHand c => c.Round != s.Round || c.Hand != (s.Blackjack is { Stage: BlackjackStage.Settled } b ? b.Hand : s.Poker is { Stage: PokerStage.HandOver } p ? p.Hand : -1),
         _ => false,
     };
@@ -117,8 +147,11 @@ public static class ParlorEngine
     private static FlockRound Flock(ParlorState s) => s.Flock ?? throw NoRound();
     private static BlendRound Blend(ParlorState s) => s.Blend ?? throw NoRound();
     private static SlipRound Slip(ParlorState s) => s.Slip ?? throw NoRound();
+    private static ButlerRound Butler(ParlorState s) => s.Butler ?? throw NoRound();
     private static BlackjackRound Table(ParlorState s) => s.Blackjack ?? throw NoRound();
     private static PokerRound PokerTable(ParlorState s) => s.Poker ?? throw NoRound();
+    private static ICardGame? CardGame(ParlorState s) => s.Current as ICardGame;
+    private static Keepsake Find(ParlorState s, int id) => s.Keepsakes.Find(k => k.Id == id) ?? throw new GameRuleException("That isn't kept any more.");
     private static GameRuleException NoRound() => new("There's no round of that game going.");
 
     /// <summary>Time was up, and the tick that says so just hasn't come round yet.</summary>
@@ -132,6 +165,7 @@ public static class ParlorEngine
             case FlockRound r: FlockTogether.Close(r); break;
             case BlendRound r: BlendIn.TimeIsUp(r, s, now); break;
             case SlipRound r: SlipUp.TimeIsUp(r, s); break;
+            case ButlerRound r: MindTheButler.TimeIsUp(r, s, now); break;
             case BlackjackRound r: Blackjack.TimeIsUp(r, s, now); break;
             case PokerRound r: Poker.TimeIsUp(r, s, now); break;
         }
@@ -152,6 +186,9 @@ public static class ParlorEngine
         if (s.Players.Count >= ParlorGames.MaxPlayers) throw new GameRuleException($"Parlor games are for at most {ParlorGames.MaxPlayers} players.");
         var name = c.Name.Trim();
         if (name.Length is 0 or > 40) throw new GameRuleException("Pick a name of 1–40 characters.");
+        // Names say who drew, who's bluffing and whose points these are, so two people can't share one.
+        if (s.Players.Any(p => Season.Key(p.Name) == Season.Key(name)))
+            throw new GameRuleException($"There's already a {name} here. Add an initial, so everyone knows who's who. (If that's you on another phone, ask the host to remove the first one.)");
         s.Players.Add(new ParlorPlayer { SeatId = c.SeatId, Name = name, IsHost = c.IsHost });
     }
 
@@ -161,10 +198,11 @@ public static class ParlorEngine
         // The others shouldn't wait for someone who's gone.
         switch (s.Current)
         {
-            case RelayRound { IsOpen: true } r: DoodleRelay.SkipTheGone(r, s, c.Now); break;
+            case RelayRound r: DoodleRelay.SomeoneLeft(r, s, c.Now); break;
             case FlockRound r: FlockTogether.SomeoneLeft(r, c.SeatId); break;
             case BlendRound r: BlendIn.SomeoneLeft(r, s, c.SeatId, c.Now); break;
             case SlipRound r: SlipUp.SomeoneLeft(r, s, c.SeatId, c.Now); break;
+            case ButlerRound r: MindTheButler.SomeoneLeft(r, s, c.SeatId, c.Now); break;
             case BlackjackRound r: Blackjack.SomeoneLeft(r, s, c.SeatId, c.Now); break;
             case PokerRound r: Poker.SomeoneLeft(r, s, c.SeatId, c.Now); break;
         }
@@ -178,11 +216,14 @@ public static class ParlorEngine
         if (game.AdultsOnly && s.Rating == ContentRating.Family) throw new GameRuleException($"{game.Title} is for grown-ups, and this is a Family party.");
         if (!Enum.IsDefined(c.Pace)) throw new GameRuleException("Pick how long everyone gets.");
         if (s.Players.Count < game.MinPlayers) throw new GameRuleException($"{game.Title} needs at least {game.MinPlayers} players.");
+        if (c.Table is { Hands: < 1 or > CardTable.MaxHands }) throw new GameRuleException($"Play 1 to {CardTable.MaxHands} hands, or as many as you like.");
+        if (c.Table is { } table && !Blackjack.DecksToChoose.Contains(table.Decks)) throw new GameRuleException($"Play with {string.Join(", ", Blackjack.DecksToChoose.SkipLast(1))} or {Blackjack.DecksToChoose[^1]} decks.");
 
         s.Phase = ParlorPhase.Playing;
         s.GameId = game.Id;
         s.Pace = c.Pace;
         s.Round++;
+        foreach (var p in s.Players) p.ScoreBefore = p.Score;
         // Each round deals its own way, and always the same way for the same party: a reloaded game can't change its prompts.
         var rng = new SeededRandom(s.Seed + 7919L * s.Round);
         s.ClearRound();
@@ -190,9 +231,26 @@ public static class ParlorEngine
         else if (game == ParlorGames.FlockTogether) s.Flock = FlockTogether.Deal(s, decks, rng, c.Now);
         else if (game == ParlorGames.BlendIn) s.Blend = BlendIn.Deal(s, decks, rng, c.Now);
         else if (game == ParlorGames.SlipUp) s.Slip = SlipUp.Deal(s, decks, rng);
-        else if (game == ParlorGames.Blackjack) s.Blackjack = Blackjack.Deal(s, c.Now);
-        else if (game == ParlorGames.Poker) s.Poker = Poker.Deal(s, rng, c.Now);
+        else if (game == ParlorGames.MindTheButler) s.Butler = MindTheButler.Deal(s, decks, rng, c.Now);
+        else if (game == ParlorGames.Blackjack) s.Blackjack = Blackjack.Deal(s, c.Table, c.Now);
+        else if (game == ParlorGames.Poker) s.Poker = Poker.Deal(s, c.Table, rng, c.Now);
         else throw new GameRuleException($"{game.Title} isn't ready to play yet.");
+        EveningHost.Opens(s, c.Now);
+    }
+
+    /// <summary>
+    /// What a round collected, feathers or stars, turned into points for the evening: 3 for the most, then 2, then 1. Equal
+    /// numbers share a place, and the next number takes the place after it. Nothing for someone who has left.
+    /// </summary>
+    internal static void AwardPlaces(ParlorState s, Dictionary<Guid, int> points, IEnumerable<KeyValuePair<Guid, int>> collected)
+    {
+        int[] byPlace = [3, 2, 1];
+        foreach (var (place, worth) in collected.Where(x => s.FindPlayer(x.Key) is not null).GroupBy(x => x.Value).OrderByDescending(g => g.Key).Zip(byPlace))
+            foreach (var (seat, _) in place)
+            {
+                points[seat] = worth;
+                s.FindPlayer(seat)!.Score += worth;
+            }
     }
 
     /// <summary>Which deck to deal from first, chosen between rounds: a round that's going keeps the one it was dealt from.</summary>
@@ -232,12 +290,19 @@ public static class ParlorEngine
         return prompts;
     }
 
-    private static void End(ParlorState s)
+    private static void End(ParlorState s, DateTimeOffset now)
     {
         if (s.Phase == ParlorPhase.Finished) throw new GameRuleException("This evening is already over.");
         s.Phase = ParlorPhase.Finished;
         s.ClearRound();
         // Nothing will be dealt any more, and a personal deck has its host's own words in it.
         (s.Deck, s.UsedPrompts, s.Dealt) = (null, [], 0);
+        EveningHost.SaysGoodbye(s, now);
+    }
+
+    private static void Use(ParlorState s, UseAiHost c)
+    {
+        s.AiHost = new() { On = c.On, Voice = c.On && c.Voice };
+        if (!c.On) s.Cues.Clear(); // sent away, so what it was going to say goes too
     }
 }

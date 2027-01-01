@@ -36,6 +36,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     public DbSet<GameStartEntity> GameStarts => Set<GameStartEntity>();
     public DbSet<ParlorDeckEntity> ParlorDecks => Set<ParlorDeckEntity>();
     public DbSet<SeenCardEntity> SeenCards => Set<SeenCardEntity>();
+    public DbSet<ParlorSeasonEntity> ParlorSeasons => Set<ParlorSeasonEntity>();
+    public DbSet<SeasonResultEntity> SeasonResults => Set<SeasonResultEntity>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -63,6 +65,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             e.Property(x => x.Rating).HasConversion<string>().HasMaxLength(20);
         });
         b.Entity<SeenCardEntity>().HasIndex(c => new { c.HostUserId, c.Text });
+
+        // Season standings (#167). A result goes with its season, and with its party (only an account's deletion gets that far).
+        b.Entity<ParlorSeasonEntity>().HasIndex(s => s.HostUserId);
+        b.Entity<SeasonResultEntity>(e =>
+        {
+            e.HasIndex(r => new { r.SeasonId, r.Number });
+            e.HasIndex(r => r.PartyId);
+            e.HasOne<ParlorSeasonEntity>().WithMany().HasForeignKey(r => r.SeasonId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Party>().WithMany().HasForeignKey(r => r.PartyId).OnDelete(DeleteBehavior.Cascade);
+        });
 
         // Documents are stored as jsonb rather than text: Postgres validates the
         // JSON and lets you query inside it, e.g.

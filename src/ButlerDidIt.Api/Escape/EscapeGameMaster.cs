@@ -1,9 +1,8 @@
-using System.Threading.Channels;
 using ButlerDidIt.Ai;
 using ButlerDidIt.Ai.Media;
 using ButlerDidIt.Ai.Prompts;
 using ButlerDidIt.Api.Data;
-using ButlerDidIt.Api.Media;
+using ButlerDidIt.Api.Narration;
 using ButlerDidIt.Api.Parties;
 using ButlerDidIt.Api.Scale;
 using ButlerDidIt.Escape.Engine;
@@ -17,8 +16,10 @@ namespace ButlerDidIt.Api.Escape;
 /// needed first (the hint is paid for at once), the AI is called outside the party's lock so the
 /// room never freezes, and the result comes back as a command the engine checks.
 /// </summary>
-public sealed class EscapeGameMaster(EscapeService escape, AiGateway ai, MediaService media, ClusterLock cluster, ILogger<EscapeGameMaster> log)
+public sealed class EscapeGameMaster(EscapeService escape, AiGateway ai, LineRecorder recorder, ClusterLock cluster, ILogger<EscapeGameMaster> log) : INarrator
 {
+    public GameKind Kind => GameKind.EscapeRoom;
+
     /// <summary>A moment older than this isn't worth narrating any more: the group has moved on.</summary>
     public static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(60);
 
@@ -96,81 +97,9 @@ public sealed class EscapeGameMaster(EscapeService escape, AiGateway ai, MediaSe
             }
             // With a voice, the line waits for its recording, so the TV shows the words as it starts saying them
             // (#132): shown first, the group read it aloud before the voice caught up, seconds later.
-            var audio = session.State.Ai.Voice ? await VoiceAsync(party, session.Room, EscapeEngine.CutLine(text), ct) : null;
+            var voice = VoiceCasting.For($"game-master:{session.Room.Id}", session.Room.Host.Voice);
+            var audio = session.State.Ai.Voice ? await recorder.RecordAsync(party, EscapeEngine.CutLine(text), voice, "escape-voice", ct) : null;
             await escape.ExecuteAsync(partyId, (_, t) => new SetCueNarration(t, cue.Id, text, audio), ct);
-        }
-    }
-
-    /// <summary>How long a line waits for its recording before it's shown without one (and the TV's browser reads it).</summary>
-    public static readonly TimeSpan VoiceWait = TimeSpan.FromSeconds(12);
-
-    /// <summary>The line recorded in the game master's voice, or null if that fails or takes longer than <see cref="VoiceWait"/>.</summary>
-    private async Task<string?> VoiceAsync(Party party, EscapeRoom room, string line, CancellationToken ct)
-    {
-        using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        wait.CancelAfter(VoiceWait);
-        try
-        {
-            var assetId = await media.SpeechAsync(line, VoiceCasting.For($"game-master:{room.Id}", room.Host.Voice),
-                new AiCallContext(party.HostUserId, party.Id, Purpose: "escape-voice"), wait.Token);
-            return MediaStore.Url(assetId);
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            log.LogWarning("The game master's voice for party {PartyId} took over {Seconds} s; showing the line without it", party.Id, VoiceWait.TotalSeconds);
-            return null;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            log.LogWarning(ex, "Could not voice the game master's line for party {PartyId}", party.Id);
-            return null;
-        }
-    }
-}
-
-/// <summary>Parties with a moment waiting for the game master, drained by <see cref="NarrationWorker"/>.</summary>
-public sealed class NarrationQueue
-{
-    private readonly Channel<Guid> _channel = Channel.CreateUnbounded<Guid>();
-    public void Enqueue(Guid partyId) => _channel.Writer.TryWrite(partyId);
-    public IAsyncEnumerable<Guid> ReadAllAsync(CancellationToken ct) => _channel.Reader.ReadAllAsync(ct);
-}
-
-/// <summary>
-/// Notices, after every saved change, when an escape room has a new moment for its game master.
-/// It runs after the commit, so the narrator never reads a change that might still roll back,
-/// and it hears the ticker's changes (five minutes left, time's up) as well as the players'.
-/// </summary>
-public sealed class NarrationTrigger(NarrationQueue queue) : IPartySavedHandler
-{
-    public void OnSaved(Party party, Games.GameSession previous, Games.GameSession next)
-    {
-        if (next is not EscapeSession { State: { Ai.GameMaster: true } state }) return;
-        var before = (previous as EscapeSession)?.State.NextCueId ?? 0;
-        if (state.NextCueId > before) queue.Enqueue(party.Id);
-    }
-}
-
-/// <summary>
-/// Speaks for escape rooms in the background, one party at a time, so a slow AI never holds up
-/// a player's move. The queue lives in memory: after a restart, waiting moments are simply stale.
-/// </summary>
-public sealed class NarrationWorker(NarrationQueue queue, IServiceScopeFactory scopes, ILogger<NarrationWorker> log) : BackgroundService
-{
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        await foreach (var partyId in queue.ReadAllAsync(stoppingToken))
-        {
-            try
-            {
-                using var scope = scopes.CreateScope();
-                await scope.ServiceProvider.GetRequiredService<EscapeGameMaster>().NarrateAsync(partyId, stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // The party may have been deleted meanwhile, or the AI is down: the game carries on without a line.
-                log.LogWarning(ex, "The game master couldn't speak for party {PartyId}", partyId);
-            }
         }
     }
 }
