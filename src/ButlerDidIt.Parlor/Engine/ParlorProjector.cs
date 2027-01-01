@@ -19,7 +19,11 @@ public static partial class ParlorProjector
         s.Relay is null ? null : Relay(s, s.Relay), s.Flock is null ? null : Flock(s.Flock), s.Blend is null ? null : Blend(s.Blend),
         s.Slip is null ? null : Slip(s.Slip), s.Butler is null ? null : Butler(s.Butler),
         s.Blackjack is null ? null : Blackjack(s.Blackjack), s.Poker is null ? null : Poker(s.Poker),
-        season is not null && (s.BetweenRounds || s.Phase == ParlorPhase.Finished) ? Season.With(season, s) : null, s.Notes.Count > 0, now);
+        season is not null && (s.BetweenRounds || s.Phase == ParlorPhase.Finished) ? Season.With(season, s) : null, s.Notes.Count > 0, AiHost(s), now);
+
+    /// <summary>The line only while it fits: after a reload in the next round, nobody needs to read about the last one.</summary>
+    private static AiHostView? AiHost(ParlorState s) => !s.AiHost.On ? null : new(EveningHost.Voice,
+        s.Cues.FindLast(c => c.Text is not null) is { } cue && EveningHost.Fits(s, cue) ? new(cue.Id, cue.Text!, cue.AudioUrl) : null);
 
     private static RelayView Relay(ParlorState s, RelayRound r) => new(
         r.Stage, r.Step, r.Steps, r.Deadline,

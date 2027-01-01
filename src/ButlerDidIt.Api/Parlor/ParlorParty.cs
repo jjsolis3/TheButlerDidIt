@@ -75,6 +75,7 @@ public sealed class ParlorSession(ParlorState state, ParlorDecks decks, SeasonSo
     public override bool OpenToLatecomers => State.Phase != ParlorPhase.Finished;
 
     public override DateTimeOffset? NextDueAt => ParlorEngine.NextDueAt(State);
+    public override int Moments => State.CuesMade;
     public override string ContentId => ParlorModule.ContentId;
     public override string Serialize() => GameJson.Serialize(State);
     public override object StageView(DateTimeOffset now) => ParlorProjector.Stage(State, now, season);

@@ -201,8 +201,9 @@ export const api = {
     printHandouts = false,
   ) => request<PartyInfo>('POST', '/api/parties/escape', { roomId, mode, puzzles, puzzleSet, useAi, minutes, difficulty, answering, printHandouts }),
   parlorGames: () => request<ParlorGame[]>('GET', '/api/parlor-games'),
-  createParlorParty: (rating: ContentRating, mode: PartyMode, deckId: string | null = null) =>
-    request<PartyInfo>('POST', '/api/parties/parlor', { rating, mode, deckId }),
+  /** `useAi`: the butler hosts (#168), if there's an AI for it. */
+  createParlorParty: (rating: ContentRating, mode: PartyMode, deckId: string | null, useAi: boolean) =>
+    request<PartyInfo>('POST', '/api/parties/parlor', { rating, mode, deckId, useAi }),
   /** The host's own decks (#164), and how many of ours their parties have had. */
   parlorDecks: () => request<ParlorShelf>('GET', '/api/parlor-decks'),
   parlorDeck: (id: string) => request<ParlorDeckDetail>('GET', `/api/parlor-decks/${encodeURIComponent(id)}`),

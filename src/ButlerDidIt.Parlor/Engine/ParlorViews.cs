@@ -27,7 +27,15 @@ public sealed record ParlorStageView(
     SeasonView? Season,
     /// <summary>There's something for the recap to tell.</summary>
     bool HasRecap,
+    /// <summary>The butler, when it hosts the evening (#168).</summary>
+    AiHostView? AiHost,
     DateTimeOffset ServerNow);
+
+/// <param name="Voice">How the TV's browser reads its lines when they have no recording.</param>
+/// <param name="Line">What it has just said, while that's still about what's on the TV.</param>
+public sealed record AiHostView(VoiceProfile Voice, HostLineView? Line);
+
+public sealed record HostLineView(int Id, string Text, string? AudioUrl);
 
 /// <summary>A season's standings (#167), best first.</summary>
 public sealed record SeasonView(Guid Id, string Title, int Number, IReadOnlyList<SeasonPlayerView> Players);

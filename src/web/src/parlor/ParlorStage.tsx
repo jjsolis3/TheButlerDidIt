@@ -14,6 +14,7 @@ import type { Pace, ParlorDeckSummary, ParlorGame, ParlorPlayerScreen, ParlorSta
 import { BlackjackTv } from './BlackjackTv'
 import { BlendResult } from './BlendPages'
 import { BlendTv } from './BlendTv'
+import { ButlerLine } from './ButlerLine'
 import { ButlerResult } from './ButlerPages'
 import { ButlerTv } from './ButlerTv'
 import { CardGameResult } from './CardPages'
@@ -53,6 +54,8 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
   const cheers = useCheers()
   const [audience, setAudience] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  // Somebody watching on their phone is often in the same room as the TV: one voice is enough until they ask for it.
+  const [muted, setMuted] = useState(!!watcher)
   const { stage, status, fatal, invoke } = useParty<ParlorStageView, ParlorPlayerScreen>({
     code: info.code,
     token,
@@ -87,13 +90,21 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
             {stage.rating === 'family' && ' · Family'}
             {stage.deck && ` · 🎴 ${stage.deck}`}
           </p>
-          {!joining && stage.phase !== 'finished' && (
-            <p className="text-sm text-muted">
-              Late? Join at {window.location.host}/join with <span className="font-mono text-ink">{info.code}</span>
-            </p>
-          )}
+          <div className="flex items-center gap-4">
+            {!joining && stage.phase !== 'finished' && (
+              <p className="text-sm text-muted">
+                Late? Join at {window.location.host}/join with <span className="font-mono text-ink">{info.code}</span>
+              </p>
+            )}
+            {stage.aiHost && (
+              <button className="min-h-11 text-xl text-muted hover:text-ink" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Unmute the butler' : 'Mute the butler'}>
+                🎩{muted ? '🔇' : '🔊'}
+              </button>
+            )}
+          </div>
         </header>
         <ErrorText>{error}</ErrorText>
+        {stage.aiHost && <ButlerLine host={stage.aiHost} inPlay={stage.phase === 'playing' && !stage.betweenRounds} muted={muted} raised={!!watcher} />}
         {joining && <Lobby stage={stage} info={info} act={act} />}
         {relay?.stage === 'passing' && <Passing stage={stage} relay={relay} act={act} />}
         {relay?.stage === 'reveal' && <Reveal relay={relay} act={act} />}
@@ -115,11 +126,12 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
               <Scoreboard players={stage.players} large />
             </section>
             {act && (
-              <section className="space-y-6">
-                <StartRound stage={stage} act={act} again />
-                <Button variant="ghost" onClick={() => confirm('End the evening? The scores stay up, and nobody can start another round.') && act('ParlorEnd')}>
-                  End the evening
-                </Button>
+              <section>
+                <StartRound stage={stage} act={act} again>
+                  <Button variant="ghost" onClick={() => confirm('End the evening? The scores stay up, and nobody can start another round.') && act('ParlorEnd')}>
+                    End the evening
+                  </Button>
+                </StartRound>
               </section>
             )}
           </div>
@@ -201,8 +213,8 @@ function Lobby({ stage, info, act }: { stage: ParlorStageView; info: PartyInfo; 
   )
 }
 
-/** Pick a game and how long everyone gets. The next round starts from the last one's choices. */
-function StartRound({ stage, act, again = false }: { stage: ParlorStageView; act: NonNullable<Act>; again?: boolean }) {
+/** Pick a game and how long everyone gets. The next round starts from the last one's choices. `children` go beside the start button. */
+function StartRound({ stage, act, again = false, children }: { stage: ParlorStageView; act: NonNullable<Act>; again?: boolean; children?: ReactNode }) {
   const [games, setGames] = useState<ParlorGame[]>([])
   const [picked, setPicked] = useState<string | null>(stage.game?.id ?? null)
   const [pace, setPace] = useState<Pace>(stage.round > 0 ? stage.pace : 'normal')
@@ -238,9 +250,13 @@ function StartRound({ stage, act, again = false }: { stage: ParlorStageView; act
       </div>
       <DeckChoice stage={stage} act={act} />
       <SeasonChoice stage={stage} act={act} />
-      <Button className="px-8 py-3 text-lg" disabled={missing > 0} onClick={() => act('ParlorStart', game.id, pace)}>
-        {again && game.id === stage.game?.id ? 'Play another round' : `Start ${game.title}`}
-      </Button>
+      <ButlerChoice stage={stage} act={act} />
+      <div className="flex flex-wrap items-center gap-4">
+        <Button className="px-8 py-3 text-lg" disabled={missing > 0} onClick={() => act('ParlorStart', game.id, pace)}>
+          {again && game.id === stage.game?.id ? 'Play another round' : `Start ${game.title}`}
+        </Button>
+        {children}
+      </div>
       {missing > 0 && (
         <p className="text-sm text-muted">
           {game.title} needs at least {game.minPlayers} players: {missing} more to go.
@@ -272,6 +288,23 @@ function DeckChoice({ stage, act }: { stage: ParlorStageView; act: NonNullable<A
           </option>
         ))}
       </select>
+    </label>
+  )
+}
+
+/** The AI host (#168), on or off at any time between rounds. Only where there's an AI for it to speak with. */
+function ButlerChoice({ stage, act }: { stage: ParlorStageView; act: NonNullable<Act> }) {
+  const [canHost, setCanHost] = useState(false)
+  useEffect(() => {
+    api.aiStatus().then((ai) => setCanHost(ai.actor), () => {})
+  }, [])
+  if (!canHost && !stage.aiHost) return null
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-3">
+      <input type="checkbox" className="accent-[var(--theme-accent)]" checked={stage.aiHost !== null} onChange={(e) => act('ParlorUseButler', e.target.checked)} />
+      <span className="text-sm">
+        <span className="font-semibold">🎩 The butler hosts</span> <span className="text-muted">and reads out the results</span>
+      </span>
     </label>
   )
 }

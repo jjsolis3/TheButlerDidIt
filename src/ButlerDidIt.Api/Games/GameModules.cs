@@ -45,6 +45,12 @@ public abstract class GameSession
     public abstract string? PhotoUrl(Guid seatId);
 
     /// <summary>
+    /// How many moments the engine has noted for an AI narrator to say something about. It only goes up, and a change that
+    /// raises it wakes the narrator (ButlerDidIt.Api.Narration). Zero for a game, or a party, without one.
+    /// </summary>
+    public virtual int Moments => 0;
+
+    /// <summary>
     /// Called just before a change is saved, in the same transaction: a game can add rows that must
     /// commit together with its new state (an escape room records its result when it ends).
     /// </summary>

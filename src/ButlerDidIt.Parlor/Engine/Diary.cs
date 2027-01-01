@@ -57,7 +57,8 @@ internal static class Diary
     /// <summary>Drawings are the largest thing in a party's state, which is saved after every tap. The oldest make room.</summary>
     public const int MaxKeepsakes = 24;
 
-    public static void Write(ParlorState s, IParlorRound round)
+    /// <returns>What was written, or null for a round that was called off.</returns>
+    public static RoundNote? Write(ParlorState s, IParlorRound round)
     {
         var (moments, keepsakes) = round switch
         {
@@ -70,15 +71,17 @@ internal static class Diary
             _ => ([], []),
         };
         // Called off: there's nothing to tell.
-        if (round is BlendRound { Outcome: BlendOutcome.CalledOff } or ButlerRound { Outcome: ButlerOutcome.CalledOff }) return;
+        if (round is BlendRound { Outcome: BlendOutcome.CalledOff } or ButlerRound { Outcome: ButlerOutcome.CalledOff }) return null;
 
-        s.Notes.Add(new RoundNote { Round = s.Round, GameId = s.GameId!, Winners = Winners(s), Moments = moments });
+        var note = new RoundNote { Round = s.Round, GameId = s.GameId!, Winners = Winners(s), Moments = moments };
+        s.Notes.Add(note);
         foreach (var k in keepsakes)
         {
             (k.Id, k.Round, k.GameId, k.Shown) = (++s.KeepsakesMade, s.Round, s.GameId!, s.Rating != ContentRating.Family);
             s.Keepsakes.Add(k);
         }
         s.Keepsakes.RemoveRange(0, Math.Max(0, s.Keepsakes.Count - MaxKeepsakes));
+        return note;
     }
 
     /// <summary>
@@ -180,5 +183,5 @@ internal static class Diary
 
     private static string NameOf(IParlorRound r, Guid seat) => r.Seats.FirstOrDefault(x => x.SeatId == seat)?.Name ?? "Someone";
 
-    private static string Names(IReadOnlyList<string> names) => names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
+    internal static string Names(IReadOnlyList<string> names) => names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 }

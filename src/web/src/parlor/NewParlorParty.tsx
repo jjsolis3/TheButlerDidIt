@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Button, ErrorText } from '../components/ui'
 import { api } from '../lib/api'
 import { PARLOR_MODES } from '../lib/partyOptions'
-import type { ContentRating, GenerationJob, ParlorGame, ParlorShelf, PartyMode } from '../lib/types'
+import type { AiStatus, ContentRating, GenerationJob, ParlorGame, ParlorShelf, PartyMode } from '../lib/types'
 import { deckContents } from './deckText'
 import { WriteDeck } from './WriteDeck'
 
@@ -35,7 +35,8 @@ export function NewParlorParty({ locked = false }: { locked?: boolean }) {
   const askedDeck = params.get('deck')
   const [shelf, setShelf] = useState<ParlorShelf | null>(null)
   const [deckId, setDeckId] = useState<string>(OURS)
-  const [canWrite, setCanWrite] = useState(false)
+  const [ai, setAi] = useState<AiStatus | null>(null)
+  const [useAi, setUseAi] = useState(true)
   /** Loads the shelf and, if it has this deck, picks it, with Adults for an adult one. */
   const pick = useCallback(async (id: string | null) => {
     const now = await api.parlorDecks()
@@ -49,7 +50,7 @@ export function NewParlorParty({ locked = false }: { locked?: boolean }) {
     // pick() only sets state after awaiting the network; the rule can't see into it.
     // oxlint-disable-next-line react/set-state-in-effect
     pick(askedDeck).catch(() => {}) // signed out: the page is on its way to the sign-in
-    api.aiStatus().then((ai) => setCanWrite(ai.storyteller), () => {})
+    api.aiStatus().then(setAi, () => {})
   }, [pick, askedDeck])
   const onWritten = (job: GenerationJob) => pick(job.scenarioId)
 
@@ -61,7 +62,7 @@ export function NewParlorParty({ locked = false }: { locked?: boolean }) {
     setBusy(true)
     setError(null)
     try {
-      navigate(`/stage/${(await api.createParlorParty(rating, mode, deck === OURS ? null : deck)).code}`)
+      navigate(`/stage/${(await api.createParlorParty(rating, mode, deck === OURS ? null : deck, useAi)).code}`)
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)
@@ -116,7 +117,7 @@ export function NewParlorParty({ locked = false }: { locked?: boolean }) {
           deck,
           setDeckId,
         )}
-        {canWrite && !locked && <WriteDeck startWith={rating} onReady={onWritten} next="It's picked for this evening." />}
+        {ai?.storyteller && !locked && <WriteDeck startWith={rating} onReady={onWritten} next="It's picked for this evening." />}
         <p className="text-sm text-muted">
           <Link to="/parlor/decks" className="text-accent underline">
             My decks
@@ -128,6 +129,19 @@ export function NewParlorParty({ locked = false }: { locked?: boolean }) {
         <h2 className="font-display text-xl">3. How will you play?</h2>
         {choice('parlor-mode', 'How will you play?', PARLOR_MODES, mode, setMode)}
       </section>
+      {ai?.actor && (
+        <section>
+          <label className="flex items-start gap-3 rounded-xl border border-line bg-surface p-4">
+            <input type="checkbox" className="mt-1 accent-[var(--theme-accent)]" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} />
+            <span>
+              <span className="font-semibold">🎩 Let the butler host</span>
+              <span className="block text-xs text-muted">
+                An AI butler opens each round and reads out the results on the TV{ai.voice ? ', in a voice of its own' : ''}, with some kind teasing. It knows the names and the scores, never what your guests write or draw. You can send it away at any time.
+              </span>
+            </span>
+          </label>
+        </section>
+      )}
       <div>
         <Button onClick={create} disabled={busy || locked}>
           {busy ? 'Opening the doors…' : 'Start the evening and get the invite code'}

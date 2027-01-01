@@ -35,6 +35,13 @@ public sealed partial class PartyHub
         await parlor.UseSeasonAsync(party.Id, seasonId, Context.ConnectionAborted);
     }
 
+    /// <summary>The butler, the AI host (#168), hosts from now on, or stops.</summary>
+    public async Task ParlorUseButler(string code, bool on)
+    {
+        var party = await RequireHostParty(code);
+        await butler.UseAsync(party.Id, on, Context.ConnectionAborted);
+    }
+
     /// <summary>The host ends the evening. The scores stay on the screens.</summary>
     public async Task ParlorEnd(string code)
     {

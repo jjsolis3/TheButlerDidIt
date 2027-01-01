@@ -58,6 +58,7 @@ test('an evening ends with a recap to share, and its scores go on at the next on
   // The end: the evening's scores beside the season's, on the TV and on a phone.
   await tv.getByRole('button', { name: 'End the evening' }).click()
   await expect(tv.getByTestId('season').locator('li')).toHaveCount(3)
+  await expect(tv.getByTestId('butler-line')).toContainText('Fake butler line for Farewell') // the AI host (#168) says good night
   await expect(phones[0].getByTestId('season')).toContainText('Ada (you)')
   await phones[0].screenshot({ path: `${SHOTS}/105-season-phone.png`, fullPage: true })
 

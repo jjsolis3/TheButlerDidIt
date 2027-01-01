@@ -104,6 +104,11 @@ public sealed class ParlorState
     /// </summary>
     public Guid? SeasonId { get; set; }
 
+    /// <summary>The butler (#168), the moments it was given, and what it said.</summary>
+    public AiHost AiHost { get; set; } = new();
+    public List<HostCue> Cues { get; set; } = [];
+    public int CuesMade { get; set; }
+
     /// <summary>The round being played or just finished, whichever game it is.</summary>
     [JsonIgnore]
     public IParlorRound? Current => new IParlorRound?[] { Relay, Flock, Blend, Slip, Butler, Blackjack, Poker }.FirstOrDefault(r => r is not null);

@@ -1625,7 +1625,22 @@ export interface ParlorStageView {
   season: SeasonView | null
   /** There's something for the recap to tell */
   hasRecap: boolean
+  /** The butler, when it hosts the evening (#168) */
+  aiHost: AiHostView | null
   serverNow: string
+}
+
+/** `line` is what it has just said, while that's still about what's on the TV. */
+export interface AiHostView {
+  voice: VoiceProfile
+  line: SpokenLine | null
+}
+
+/** Something an AI narrator says out loud on the TV. Without a recording, the browser's own voice reads it. */
+export interface SpokenLine {
+  id: number
+  text: string
+  audioUrl: string | null
 }
 
 /** A season's standings (#167), best first. */

@@ -27,8 +27,17 @@ public sealed record UseSeason(DateTimeOffset Now, Guid? SeasonId) : ParlorComma
 /// <summary>The host puts a drawing or an answer on the recap, or takes it off.</summary>
 public sealed record KeepOnRecap(DateTimeOffset Now, int Id, bool Shown) : ParlorCommand(Now);
 
-/// <summary>Deletes what the recap doesn't show, or everything guests drew and wrote.</summary>
+/// <summary>Deletes what the recap doesn't show, or everything guests drew and wrote. Some weeks after the evening, so what the butler said goes too.</summary>
 public sealed record ForgetKeepsakes(DateTimeOffset Now, bool All) : ParlorCommand(Now);
+
+/// <summary>The butler hosts the evening (#168), or stops. Any time.</summary>
+public sealed record UseAiHost(DateTimeOffset Now, bool On, bool Voice) : ParlorCommand(Now);
+
+/// <summary>What the butler says about a moment, with its recording when it has one. Dropped when the moment has passed.</summary>
+public sealed record SayLine(DateTimeOffset Now, int CueId, string Text, string? AudioUrl = null) : ParlorCommand(Now);
+
+/// <summary>Passes over the moments before this one: nobody wants to hear about the last round in the middle of the next.</summary>
+public sealed record SkipCues(DateTimeOffset Now, int BeforeCueId) : ParlorCommand(Now);
 
 /// <summary>The host calls time early. Phones send what they have, as they do when the clock runs out.</summary>
 public sealed record CallTime(DateTimeOffset Now) : ParlorCommand(Now);

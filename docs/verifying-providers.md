@@ -10,10 +10,10 @@ Set only the ones you want to check, as environment variables. In a Claude Code 
 
 | Variable | Checks |
 |---|---|
-| `LIVE_ANTHROPIC_KEY` | Claude: chat, JSON, streaming, a parlor deck, every effort level, the refusal-fallback path |
-| `LIVE_OPENAI_KEY` | OpenAI: chat, JSON, streaming, a parlor deck, voices (`tts-1`), portrait and landscape pictures |
-| `LIVE_GEMINI_KEY` | Gemini: chat, JSON, streaming, a parlor deck, voices, pictures |
-| `LIVE_OLLAMA_URL` | A local Ollama server, e.g. `http://localhost:11434`: chat, JSON, streaming, a parlor deck (small models may leave it short, which fails the check) |
+| `LIVE_ANTHROPIC_KEY` | Claude: chat, JSON, streaming, a parlor deck, a line from the butler, every effort level, the refusal-fallback path |
+| `LIVE_OPENAI_KEY` | OpenAI: chat, JSON, streaming, a parlor deck, a line from the butler, voices (`tts-1`), portrait and landscape pictures |
+| `LIVE_GEMINI_KEY` | Gemini: chat, JSON, streaming, a parlor deck, a line from the butler, voices, pictures |
+| `LIVE_OLLAMA_URL` | A local Ollama server, e.g. `http://localhost:11434`: chat, JSON, streaming, a line from the butler, a parlor deck (small models may leave it short, which fails the check) |
 | `LIVE_ELEVENLABS_KEY` | ElevenLabs: a voice clip, cast from your account's voices |
 | `LIVE_PIPER_URL` | A local Piper server, e.g. `http://localhost:5000`: a voice clip |
 | `LIVE_SD_URL` | A local Stable Diffusion WebUI started with `--api`, e.g. `http://localhost:7860`: portrait and landscape pictures |
@@ -53,3 +53,4 @@ The suite has no budget cap of its own, so keep `LIVE_FULL` and `LIVE_VIDEO` for
 - **#63:** compare the `effort low` and `effort default` rows' times in the report, to decide whether the Actor role should default to low effort.
 - **#110 (clips):** set a Filmmaker role, start a game of a room with the AI on, and watch a stage open: its picture moves while the game master reads it.
 - **#33:** on Admin → AI, **Test connection** for each new provider, then play a scene with its voices or pictures: with ElevenLabs or a many-speaker Piper voice, the narrator and each character should sound different.
+- **#168 (the butler):** play two rounds of parlor games with the AI on. Its lines should come within a few seconds of a round starting or ending, sound like the same dry butler, get the names and scores right, and never be unkind. If they come too late to be shown, give the Actor role a faster model.

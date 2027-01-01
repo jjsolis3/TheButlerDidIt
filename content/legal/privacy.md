@@ -82,6 +82,7 @@ We don't sell personal information, and we don't share it for advertising.
 - **Parlor-game drawings, guesses, answers, clues, votes, cards and bets** are kept until the next round begins or the host ends the evening at the latest, and then deleted. The scores stay, and so do a few drawings and answers for the evening's recap: each player's favorite page, the odd answers out, and the best clues. {{FinishedPartyDays}} days after the party those are deleted too, except the ones the host left on a recap they still share. They go when the host stops sharing it.
 - **Standings of a group that plays parlor games together** are kept until its host deletes the group or their account. The host can take a player out of them at any time: ask them, or email {{ContactEmail}}.
 - **Leaderboards** keep times and the number of players. The players' names are shown only to the host who ran the game.
+- **What an AI host or game master says out loud** during a game can have players' names in it. Its recordings are deleted with the guests' places at the party, as above.
 - **Ratings and play statistics** are kept without names.
 - **Host accounts** are kept until you delete yours. Deleting your account removes your account, your plan, your parties with their guests' information, and your own mysteries, rooms, decks and files. We keep leaderboard times and the record of AI costs without your name. Stripe keeps its own records of your payments, as tax law requires.
 - **Messages from Stripe** about payments are kept for 90 days.
@@ -89,7 +90,7 @@ We don't sell personal information, and we don't share it for advertising.
 
 ## AI features
 
-When the site's AI features are on, the AI providers listed above receive the text they need to play their part: the story, the characters, the names guests typed and the questions they ask the characters, to write answers, hints and the game master's lines, and the story's words, to make voices and pictures. When a host has the AI write a mystery, a room or a deck, they also receive what the host asks for, including what the host says about their group. They never receive email addresses, payment details, private notes or photos.
+When the site's AI features are on, the AI providers listed above receive the text they need to play their part: the story, the characters, the names guests typed and the questions they ask the characters, to write answers, hints and the game master's lines, and the story's words, to make voices and pictures. In the parlor games, when the host lets the AI butler host the evening, they receive the players' names, the scores and how each round went, never what guests draw or write. When a host has the AI write a mystery, a room or a deck, they also receive what the host asks for, including what the host says about their group. They never receive email addresses, payment details, private notes or photos.
 
 <!-- REVIEW: check each AI provider's terms for whether it keeps what it receives, or trains on it, and say so here. Most providers' paid API terms say they don't train on it. -->
 

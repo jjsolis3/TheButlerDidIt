@@ -537,8 +537,8 @@ public sealed class MediaAsset
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>
-    /// For guest uploads (selfies): the party they belong to, so they can be deleted
-    /// with it. Deliberately not a foreign key: deleting a row must also delete the
+    /// For guest uploads (selfies), and for what a game's AI narrator said out loud to one
+    /// party: the party they belong to, so they can be deleted with it. Deliberately not a foreign key: deleting a row must also delete the
     /// file on disk, which only the retention job can do.
     /// </summary>
     public Guid? PartyId { get; set; }

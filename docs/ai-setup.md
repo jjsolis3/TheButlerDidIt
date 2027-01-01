@@ -6,6 +6,7 @@ AI is optional. Without it the game plays exactly like Phase 1. With it you get:
 |---|---|---|
 | **Generate a mystery**: a brand-new mystery for any theme, player count, content level and twist | Storyteller | *Host a new party → ✨ Write a brand-new mystery with AI* |
 | **Parlor decks**: cards about the host's own evening for every parlor game | Storyteller | *Host a new party → Parlor games → ✨ Write a deck about your group with AI* |
+| **The butler**: an AI host who opens each round of the parlor games and reads out the results | Actor (and Voice, for a voice of its own) | The TV at an evening of parlor games. *Host a new party → Parlor games → Let the butler host*, or the switch on the TV between rounds |
 | **Solvability check**: every generated mystery must be solvable from its clues | Inspector | Automatic |
 | **Question the NPCs**: guests question characters nobody is playing | Actor | Phone: **Question** tab. Stage: *The interrogation room* (answers read aloud) |
 | **Hints**: one private nudge per player per act | Inspector | Phone: **Clues** tab → *Ask the Inspector* |

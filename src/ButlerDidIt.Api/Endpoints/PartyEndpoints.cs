@@ -34,7 +34,8 @@ public sealed record CreateEscapePartyRequest(string RoomId, PartyMode Mode, Dat
     bool PrintHandouts = false);
 /// <summary>Create an evening of parlor games (#156). The host picks each round's game from the TV, so there's only the deck to choose.</summary>
 /// <param name="DeckId">One of the host's own decks (#164), dealt before ours.</param>
-public sealed record CreateParlorPartyRequest(ContentRating Rating, PartyMode Mode, DateTimeOffset? ScheduledFor = null, Guid? DeckId = null);
+/// <param name="UseAi">The butler hosts (#168), if there's an AI for it to speak with. Without one, the evening goes ahead without.</param>
+public sealed record CreateParlorPartyRequest(ContentRating Rating, PartyMode Mode, DateTimeOffset? ScheduledFor = null, Guid? DeckId = null, bool UseAi = false);
 public sealed record JoinRequest(string Name);
 public sealed record AddSeatRequest(string Name, bool IsLocal);
 public sealed record SeatResponse(Guid SeatId, string Token, string Code);
@@ -195,7 +196,7 @@ public static class PartyEndpoints
 
         // ---- Host: start an evening of parlor games.
         group.MapPost("/parlor", async (CreateParlorPartyRequest req, ClaimsPrincipal user, AppDbContext db, GameModules modules, PartyService parties,
-            ButlerDidIt.Api.Parlor.ParlorCatalog catalog, CancellationToken ct) =>
+            ButlerDidIt.Api.Parlor.ParlorCatalog catalog, AiGateway ai, ButlerDidIt.Ai.Media.MediaGateway media, CancellationToken ct) =>
         {
             if (!Enum.IsDefined(req.Rating)) return Results.Problem("Choose Adults or Family.", statusCode: 400);
             // Everyone draws and guesses at once, so one shared device can't play.
@@ -208,6 +209,11 @@ public static class PartyEndpoints
                 if (deck is null) return Results.Problem("Pick one of your own decks.", statusCode: 400);
             }
             var seen = await ButlerDidIt.Api.Parlor.ParlorDecksOfHosts.SeenAsync(db, hostId, catalog.Decks.CardsFor(req.Rating), ct);
+            // All 64 bits of the seed: with fewer, somebody could try every one of them against the cards they've seen
+            // and know everyone else's.
+            var evening = ButlerDidIt.Parlor.Engine.ParlorEngine.NewEvening(
+                BitConverter.ToInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(sizeof(long))), req.Rating, deck, seen);
+            if (req.UseAi) evening.AiHost = await ButlerDidIt.Api.Parlor.ParlorButler.AvailableAsync(ai, media, ct);
             var party = new Party
             {
                 Id = Guid.NewGuid(),
@@ -222,10 +228,7 @@ public static class PartyEndpoints
                 CreatedAt = parties.Now,
                 UpdatedAt = parties.Now,
                 ScheduledFor = req.ScheduledFor,
-                // All 64 bits of the seed: with fewer, somebody could try every one of them against the cards they've seen
-                // and know everyone else's.
-                State = GameJson.Serialize(ButlerDidIt.Parlor.Engine.ParlorEngine.NewEvening(
-                    BitConverter.ToInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(sizeof(long))), req.Rating, deck, seen)),
+                State = GameJson.Serialize(evening),
             };
             db.Parties.Add(party);
             await db.SaveChangesAsync(ct);

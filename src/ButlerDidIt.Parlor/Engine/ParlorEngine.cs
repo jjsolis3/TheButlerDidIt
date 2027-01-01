@@ -46,10 +46,14 @@ public static class ParlorEngine
             case SetParlorPlayerPhoto c: (s.FindPlayer(c.SeatId) ?? throw new GameRuleException("You're not at this party.")).PhotoUrl = c.PhotoUrl; break;
             case StartRound c: Start(s, decks, c); break;
             case UseDeck c: Use(s, c.Deck); break;
-            case EndEvening: End(s); break;
+            case EndEvening c: End(s, c.Now); break;
             case UseSeason c: s.SeasonId = c.SeasonId; break;
             case KeepOnRecap c: Find(s, c.Id).Shown = c.Shown; break;
-            case ForgetKeepsakes c: s.Keepsakes.RemoveAll(k => c.All || !k.Shown); break;
+            case UseAiHost c: Use(s, c); break;
+            case SayLine c: EveningHost.Say(s, c); break;
+            case SkipCues c: foreach (var cue in s.Cues.Where(x => x.Id < c.BeforeCueId && x.Text is null)) cue.Skipped = true; break;
+            // What the butler said goes as well: its recordings are deleted at the same time.
+            case ForgetKeepsakes c: s.Keepsakes.RemoveAll(k => c.All || !k.Shown); s.Cues.Clear(); break;
             case ParlorTick c: TimeIsUp(s, c.Now); break;
             case CallTime c: s.Current!.Deadline = c.Now; break;
             case HandInPage c: DoodleRelay.HandIn(Relay(s), s, c); break;
@@ -84,7 +88,7 @@ public static class ParlorEngine
             case NextHand c: OnToTheNextHand(s, c); break;
             default: throw new GameRuleException($"Unknown command {command.GetType().Name}.");
         }
-        if (state.Current is not { IsOver: true } && s.Current is { IsOver: true } over) Diary.Write(s, over);
+        if (state.Current is not { IsOver: true } && s.Current is { IsOver: true } over && Diary.Write(s, over) is { } note) EveningHost.TellsTheResult(s, note, command.Now);
         s.Version++;
         return s;
     }
@@ -98,8 +102,11 @@ public static class ParlorEngine
         ParlorTick c => NextDueAt(s) is not { } due || c.Now < due,
         HandInPage c => s.Relay is not { Stage: RelayStage.Passing } r || c.Round != s.Round || c.Step != r.Step || DoodleRelay.HasHandedIn(r, c.SeatId),
         UseSeason c => c.SeasonId == s.SeasonId,
+        UseAiHost c => c.On == s.AiHost.On && (c.On && c.Voice) == s.AiHost.Voice,
+        SayLine c => EveningHost.Waiting(s, c.CueId) is null,
+        SkipCues c => !s.Cues.Any(x => x.Id < c.BeforeCueId && x is { Text: null, Skipped: false }),
         KeepOnRecap c => s.Keepsakes.Any(k => k.Id == c.Id && k.Shown == c.Shown),
-        ForgetKeepsakes c => !s.Keepsakes.Any(k => c.All || !k.Shown),
+        ForgetKeepsakes c => s.Cues.Count == 0 && !s.Keepsakes.Any(k => c.All || !k.Shown),
         CallTime c => s.Current is not { IsOpen: true } r || r.Deadline <= c.Now,
         TurnPage c => s.Relay is not { Stage: RelayStage.Reveal } r || c.Pad != r.OpenPad || c.Shown != r.Shown,
         PickFavorite c => s.Relay is not { Stage: RelayStage.Reveal } r || c.Pad != r.OpenPad || r.Pads[c.Pad].Favorite is not null,
@@ -221,6 +228,7 @@ public static class ParlorEngine
         else if (game == ParlorGames.Blackjack) s.Blackjack = Blackjack.Deal(s, c.Now);
         else if (game == ParlorGames.Poker) s.Poker = Poker.Deal(s, rng, c.Now);
         else throw new GameRuleException($"{game.Title} isn't ready to play yet.");
+        EveningHost.Opens(s, c.Now);
     }
 
     /// <summary>Which deck to deal from first, chosen between rounds: a round that's going keeps the one it was dealt from.</summary>
@@ -260,12 +268,19 @@ public static class ParlorEngine
         return prompts;
     }
 
-    private static void End(ParlorState s)
+    private static void End(ParlorState s, DateTimeOffset now)
     {
         if (s.Phase == ParlorPhase.Finished) throw new GameRuleException("This evening is already over.");
         s.Phase = ParlorPhase.Finished;
         s.ClearRound();
         // Nothing will be dealt any more, and a personal deck has its host's own words in it.
         (s.Deck, s.UsedPrompts, s.Dealt) = (null, [], 0);
+        EveningHost.SaysGoodbye(s, now);
+    }
+
+    private static void Use(ParlorState s, UseAiHost c)
+    {
+        s.AiHost = new() { On = c.On, Voice = c.On && c.Voice };
+        if (!c.On) s.Cues.Clear(); // sent away, so what it was going to say goes too
     }
 }

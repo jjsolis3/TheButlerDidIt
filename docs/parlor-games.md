@@ -97,7 +97,7 @@ The mechanics of a game can be reused, but names, card text and artwork belong t
 4. **Hosts' own decks:** a list for it on `PersonalDeck` (and in its `Problems`, `Tidied` and `Trimmed`), a target in `ParlorDeckWriter`, its count in `ParlorDeckShelf`, and a field in `DeckEditor.tsx`. Pass it to `Prompts` before ours.
 5. **The views:** records in `ParlorViews.cs`, copied field by field in `ParlorProjector`, and mirrored in `src/web/src/lib/types.ts`. Anything secret needs a test that looks for it on every screen. If the secret is on show anyway (a word on a board), compare the screens with what they'd be had the secret been another, as `BlendInTests` does.
 6. **The live actions** in `PartyHub.Parlor.cs`: a player's take no party code (the seat token says who), and the host's take it first, so the isolation tests find them.
-7. **The recap:** what's worth telling afterwards, in `Diary.Write`. Moments are for names, scores and our own cards. Anything a guest wrote or drew is a `Keepsake`, and never one the host has hidden.
+7. **The recap:** what's worth telling afterwards, in `Diary.Write`. Moments are for names, scores and our own cards, and they're also what the AI host is told about the round (#168). Anything a guest wrote or drew is a `Keepsake`, and never one the host has hidden.
 8. **The screens:** a part for the TV (like `FlockTv`, shown by `ParlorStage`) and one for the phones (`FlockPhone`, shown by `ParlorPhone`) in `src/web/src/parlor/`, and its times in `PACES`.
 
 Joining, latecomers, the picker, rounds, scores, seasons, watching and cheers come with the evening.

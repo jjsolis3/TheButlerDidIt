@@ -139,12 +139,13 @@ public class EscapeGameMasterTests(FakeAiFactory app) : IClassFixture<FakeAiFact
         // A cover and a picture per stage; the intro and each stage read aloud.
         Assert.Equal(2 * (room.Stages.Count + 1), await db.ScenarioMedia.CountAsync(m => m.ScenarioId == EscapeMedia.JobId("the-workshop")));
 
-        // A second party of the same room reuses the pictures and the readings: nothing new is made.
-        var made = await db.MediaAssets.CountAsync(a => a.Kind == MediaKind.Image || a.Kind == MediaKind.Audio);
+        // A second party of the same room reuses the pictures and the readings: nothing new is made. (What the game master
+        // says live is recorded for its own party, and deleted with it.)
+        var made = await db.MediaAssets.CountAsync(a => a.PartyId == null && (a.Kind == MediaKind.Image || a.Kind == MediaKind.Audio));
         var (secondCookie, second, _) = await StartedPartyAsync(useAi: true); // another host
         await using var tv2 = await app.ConnectAsync(cookie: secondCookie);
         await WaitForAsync(tv2, second.Code, s => s.ArtUrl is not null && s.IntroVoiceUrl is not null, "the second party's cover");
-        Assert.Equal(made, await db.MediaAssets.CountAsync(a => a.Kind == MediaKind.Image || a.Kind == MediaKind.Audio));
+        Assert.Equal(made, await db.MediaAssets.CountAsync(a => a.PartyId == null && (a.Kind == MediaKind.Image || a.Kind == MediaKind.Audio)));
     }
 
     [Fact]
