@@ -83,7 +83,7 @@ export function BlackjackPhone({ stage, game, turn, me, invoke }: { stage: Parlo
               {signed(mine.change)}
             </p>
           )}
-          {turn.active !== null && <Moves key={turn.hand} turn={turn} timeUp={seconds === 0} bet={mine.hands[turn.active].bet} onMove={(move) => run('BlackjackPlay', turn.step, move)} />}
+          {turn.active !== null && <Moves key={`moves-${turn.hand}`} turn={turn} timeUp={seconds === 0} bet={mine.hands[turn.active].bet} onMove={(move) => run('BlackjackPlay', turn.step, move)} />}
           <div className="flex items-center gap-3" role="group" aria-label="The house's cards">
             <span className="text-sm text-muted">The house</span>
             <span className="flex gap-1 text-lg">
@@ -96,7 +96,7 @@ export function BlackjackPhone({ stage, game, turn, me, invoke }: { stage: Parlo
           </div>
         </>
       )}
-      {turn.canGoOn && <NextHandButton key={turn.hand} last={game.hand === game.hands} onPress={() => run('NextHand')} />}
+      {turn.canGoOn && <NextHandButton key={`next-${turn.hand}`} last={game.hand === game.hands} onPress={() => run('NextHand')} />}
       <ErrorText>{error}</ErrorText>
     </section>
   )

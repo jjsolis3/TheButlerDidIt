@@ -51,8 +51,9 @@ export function PokerPhone({ stage, game, cards, me, invoke }: { stage: ParlorSt
       {out ? (
         <p className="rounded-xl border border-line bg-surface px-4 py-3 text-muted">You're out of chips, so you're out of this game. Watch the faces on the others!</p>
       ) : (
-        // Keyed on the hand, so new cards always start face down.
-        <OwnCards key={cards.hand} cards={cards} folded={mine.folded} />
+        // Keyed on the hand, so new cards always start face down. Each key here says what it's for: two neighbours with the
+        // same one, like hand 3 and turn 3, and React leaves old ones on the page (#172).
+        <OwnCards key={`cards-${cards.hand}`} cards={cards} folded={mine.folded} />
       )}
 
       <dl className="grid grid-cols-2 gap-3">
@@ -71,7 +72,7 @@ export function PokerPhone({ stage, game, cards, me, invoke }: { stage: ParlorSt
       </dl>
 
       {/* Keyed on the turn: what someone was about to raise last time isn't what they want now. */}
-      {cards.isUp && <Turn key={cards.turn} game={game} mine={mine} cards={cards} timeUp={seconds === 0} onMove={(move, to) => run('PokerPlay', cards.turn, move, to)} />}
+      {cards.isUp && <Turn key={`turn-${cards.turn}`} game={game} mine={mine} cards={cards} timeUp={seconds === 0} onMove={(move, to) => run('PokerPlay', cards.turn, move, to)} />}
       {!over && mine.folded && !out && <p className="text-sm text-muted">You folded this one. You're back in the next hand.</p>}
       {!over && mine.allIn && <p className="text-sm text-muted">You're all in. Nothing left to do but hope.</p>}
 
@@ -84,7 +85,7 @@ export function PokerPhone({ stage, game, cards, me, invoke }: { stage: ParlorSt
           Show everyone my cards
         </Button>
       )}
-      {cards.canGoOn && <NextHandButton key={cards.hand} last={last} onPress={() => run('NextHand', cards.hand)} />}
+      {cards.canGoOn && <NextHandButton key={`next-${cards.hand}`} last={last} onPress={() => run('NextHand', cards.hand)} />}
       <ErrorText>{error}</ErrorText>
     </section>
   )

@@ -110,6 +110,29 @@ public class PokerTests
         Assert.Equal(T0.AddSeconds(30), s.Poker.Deadline);
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(6)]
+    [InlineData(12)]
+    public void It_is_one_deck_so_no_card_is_ever_in_two_places(int players)
+    {
+        var dealt = new List<string>();
+        for (var seed = 1; seed <= 5; seed++)
+        {
+            var s = Started(players, seed: seed);
+            for (; s.Poker!.Stage != PokerStage.Scores; s = Next(s))
+            {
+                var cards = s.Poker.Players.SelectMany(p => p.Cards).Concat(s.Poker.Board).ToList();
+                Assert.Equal(players * 2 + 5, cards.Count);
+                Assert.Equal(cards.Count, cards.Distinct().Count());
+                Assert.All(cards, c => Assert.Contains(c, Cards.Pack));
+                dealt.Add(string.Join(' ', cards));
+                while (s.Poker!.Stage == PokerStage.Betting) s = Move(s, PokerMove.Fold);
+            }
+        }
+        Assert.Equal(dealt.Count, dealt.Distinct().Count()); // and every hand is shuffled anew
+    }
+
     [Fact]
     public void The_big_blind_has_a_say_and_then_the_cards_come_three_one_one()
     {
