@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { buttonClass } from '../components/buttonClass'
 import { EditorCard, Lines, Select, Text } from '../components/EditorFields'
+import { TriviaEditor } from '../parlor/TriviaEditor'
 import { Button, ErrorText, Eyebrow, Heading, Shell } from '../components/ui'
 import { api } from '../lib/api'
 import { PARLOR_PALETTE, usePalette } from '../lib/theme'
 import type { ContentRating, ParlorGame, PersonalDeck } from '../lib/types'
 import { useMe } from '../lib/useMe'
 
-const EMPTY: PersonalDeck = { title: '', rating: 'family', doodleRelay: [], flockTogether: [], blendIn: [], slipUp: [], mindTheButler: [] }
+const EMPTY: PersonalDeck = { title: '', rating: 'family', doodleRelay: [], flockTogether: [], blendIn: [], slipUp: [], mindTheButler: [], ringForService: [] }
 
 /** The words on a Blend In board (TopicDeck.WordsPerTopic). */
 const WORDS = 16
@@ -126,6 +127,12 @@ export default function DeckEditor() {
             <Button variant="ghost" onClick={() => change({ blendIn: [...deck.blendIn, { topic: '', words: [] }] })}>
               + Add a board
             </Button>
+          </EditorCard>
+          <EditorCard>
+            <h2 className="font-display text-xl">
+              {name('ring-for-service')} <span className="text-sm text-muted">{count(deck.ringForService.length, 'question')}</span>
+            </h2>
+            <TriviaEditor cards={deck.ringForService} onChange={(ringForService) => change({ ringForService })} />
           </EditorCard>
         </div>
       )}

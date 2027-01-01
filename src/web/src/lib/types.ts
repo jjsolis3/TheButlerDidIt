@@ -1565,6 +1565,16 @@ export interface PersonalDeck {
   blendIn: WordGrid[]
   slipUp: string[]
   mindTheButler: string[]
+  ringForService: TriviaCard[]
+}
+
+/** A question for Ring for Service, with its right answer and three wrong ones. */
+export interface TriviaCard {
+  question: string
+  answer: string
+  wrong: string[]
+  /** One more true thing about it, to go with the answer */
+  note?: string | null
 }
 
 export interface ParlorDeckSummary {
@@ -1621,6 +1631,7 @@ export interface ParlorStageView {
   butler: ButlerView | null
   blackjack: BlackjackView | null
   poker: PokerView | null
+  ring: RingView | null
   /** The standings of the host's season, tonight included (#167). Only between rounds and at the end; null without a season */
   season: SeasonView | null
   /** There's something for the recap to tell */
@@ -1795,6 +1806,8 @@ export interface ParlorPlayerScreen {
   cards: PokerCardsView | null
   /** Doodle Relay: the guesses on the open pad that this player still has to vote on */
   toJudge: RelayGuessView[]
+  /** Ring for Service: this player's bell, and the answers once they've rung it; null when they aren't in the round */
+  bell: RingBellView | null
 }
 
 /** A playing card: its rank, then its suit. "QS" is the queen of spades, and "TH" the ten of hearts. */
@@ -2133,6 +2146,51 @@ export interface ButlerPartView {
   plan: { door: number; kind: DoorKind; side: number | null }[]
   /** Enough people are pointing at what they're pointing at */
   canOpen: boolean
+}
+
+export type RingStageName = 'ready' | 'asking' | 'answering' | 'told' | 'scores'
+
+/** A round of Ring for Service on the TV (#176). */
+export interface RingView {
+  stage: RingStageName
+  /** Which question it is, from 0 (-1 before the first): sent back with every tap */
+  number: number
+  count: number
+  /** All of it while it's going up: every screen shows the words in step. Once somebody rings early, only as far as it got */
+  question: string | null
+  /** There's more to come: somebody rang before the end */
+  cut: boolean
+  /** When its first word went up; null when it's all there, or has stopped */
+  askedAt: string | null
+  msPerWord: number
+  deadline: string | null
+  /** Who's answering */
+  rangBy: string | null
+  rangByName: string | null
+  /** What it isn't, and who thought so. `answer` is null when they ran out of time */
+  tries: { name: string; answer: string | null }[]
+  /** The right answer, once it's told, with a line about it */
+  answer: string | null
+  note: string | null
+  gotBy: string | null
+  gotByName: string | null
+  /** out: has had their try at this question, or doesn't know it. points: once the round is over, what it gave them */
+  seats: { seatId: string; name: string; tips: number; out: boolean; points: number | null }[]
+  /** Too few people were left to play on */
+  cutShort: boolean
+}
+
+/** A player's bell. */
+export interface RingBellView {
+  round: number
+  question: number
+  /** How many wrong answers there have been: sent back with the ring */
+  try: number
+  canRing: boolean
+  /** For whoever rang: the answers to pick from. Empty for everyone else */
+  choices: { number: number; text: string }[]
+  /** There's no clock, so anyone can go on to the next question */
+  canGoOn: boolean
 }
 
 export type SlipStageName = 'ready' | 'talking' | 'buzzed' | 'scores'

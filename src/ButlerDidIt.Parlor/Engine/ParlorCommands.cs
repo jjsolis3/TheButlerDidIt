@@ -143,6 +143,20 @@ public sealed record LastHand(DateTimeOffset Now, int Round) : ParlorCommand(Now
 /// <summary>Both: everyone has seen how the hand went, on to the next. By a player (a seat), or by the host from the TV (null).</summary>
 public sealed record NextHand(DateTimeOffset Now, Guid? SeatId, int Round, int Hand) : ParlorCommand(Now);
 
+// ---- Ring for Service. Everything says which question it's about, and a ring how many tries there have been.
+
+/// <summary>A player rings their bell.</summary>
+public sealed record RingBell(DateTimeOffset Now, Guid SeatId, int Round, int Question, int Try) : ParlorCommand(Now);
+
+/// <summary>Whoever rang picks one of the answers.</summary>
+public sealed record AnswerRing(DateTimeOffset Now, Guid SeatId, int Round, int Question, int Choice) : ParlorCommand(Now);
+
+/// <summary>A player doesn't know it. When nobody else can ring either, there's nothing to wait for.</summary>
+public sealed record PassQuestion(DateTimeOffset Now, Guid SeatId, int Round, int Question) : ParlorCommand(Now);
+
+/// <summary>On to the next question: by the host from the TV (null), or without a clock by any player (a seat).</summary>
+public sealed record GoOn(DateTimeOffset Now, Guid? SeatId, int Round, int Question) : ParlorCommand(Now);
+
 // ---- Slip-Up. Taps say which turn and phrase they're about: a buzz that lands after "Got it" isn't about the next one.
 
 /// <summary>The clock starts: by whoever is up (a seat), or by the host from the TV (null).</summary>

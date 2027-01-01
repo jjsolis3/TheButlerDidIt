@@ -26,12 +26,14 @@ import { ParlorClock } from './ParlorClock'
 import { PokerTv } from './PokerTv'
 import { PadStars, PageShown, RelayResult, Scoreboard } from './RelayPages'
 import { RemovePlayer, type Act } from './RemovePlayer'
+import { RingResult } from './RingPages'
+import { RingTv } from './RingTv'
 import { SeasonChoice } from './SeasonChoice'
 import { SeasonTable } from './SeasonTable'
 import { SlipResult } from './SlipPages'
 import { SlipTv } from './SlipTv'
 import { TableChoice } from './TableChoice'
-import { useBuzzerSound } from './useBuzzerSound'
+import { useGameSounds } from './useGameSounds'
 import { useStepSeconds } from './useStepSeconds'
 import { whoWon } from './whoWon'
 
@@ -66,7 +68,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
     onCheer: cheers.add,
     onAudience: info.isHost ? () => setAudience((n) => n + 1) : undefined,
   })
-  useBuzzerSound(stage?.slip ?? null)
+  useGameSounds(stage, muted)
   if (fatal) return <Centered>{fatal}</Centered>
   if (!stage) return <Centered>Sharpening the pencils…</Centered>
 
@@ -98,7 +100,8 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
                 Late? Join at {window.location.host}/join with <span className="font-mono text-ink">{info.code}</span>
               </p>
             )}
-            {stage.aiHost && (
+            {/* It reads the questions in Ring for Service, with or without an AI. */}
+            {(stage.aiHost || (stage.ring && stage.ring.stage !== 'scores')) && (
               <button className="min-h-11 text-xl text-muted hover:text-ink" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Unmute the butler' : 'Mute the butler'}>
                 🎩{muted ? '🔇' : '🔊'}
               </button>
@@ -116,6 +119,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
         {stage.butler && stage.butler.stage !== 'scores' && <ButlerTv stage={stage} game={stage.butler} act={act} />}
         {stage.blackjack && stage.blackjack.stage !== 'scores' && <BlackjackTv stage={stage} game={stage.blackjack} act={act} />}
         {stage.poker && stage.poker.stage !== 'scores' && <PokerTv stage={stage} game={stage.poker} act={act} />}
+        {stage.ring && stage.ring.stage !== 'scores' && <RingTv stage={stage} ring={stage.ring} act={act} />}
         {stage.phase === 'playing' && stage.betweenRounds && (
           <div className="grid gap-8 lg:grid-cols-2">
             <section>
@@ -125,6 +129,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
               {stage.slip && <SlipResult slip={stage.slip} />}
               {stage.butler && <ButlerResult game={stage.butler} />}
               {cardGame && <CardGameResult game={cardGame} />}
+              {stage.ring && <RingResult ring={stage.ring} />}
               <h1 className="font-display mb-5 text-5xl">Scores so far</h1>
               <Scoreboard players={stage.players} large />
             </section>
@@ -238,17 +243,20 @@ function StartRound({ stage, act, again = false, children }: { stage: ParlorStag
 
   return (
     <div className="max-w-5xl space-y-5">
-      {/* As many beside each other as fit, so that the start button is still on the TV without scrolling. */}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-3" role="radiogroup" aria-label="Game">
+      {/* Names only, and how the picked one plays below: with all the games there are, the start button has to stay on the TV. */}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-2" role="radiogroup" aria-label="Game">
         {games.map((g) => (
-          <label key={g.id} className={`cursor-pointer rounded-xl border p-4 ${g.id === game.id ? 'border-accent bg-accent/10' : 'border-line bg-surface'}`}>
+          <label key={g.id} className={`font-display flex cursor-pointer items-center rounded-xl border px-4 py-3 text-xl ${g.id === game.id ? 'border-accent bg-accent/10' : 'border-line bg-surface'}`}>
             <input type="radio" name="parlor-game" className="sr-only" checked={g.id === game.id} onChange={() => setPicked(g.id)} />
-            <span className="font-display text-2xl">
-              {g.icon} {g.title}
-            </span>
-            <span className="mt-1 block text-sm text-muted">{g.summary}</span>
+            {g.icon} {g.title}
           </label>
         ))}
+      </div>
+      <div className="min-h-24 rounded-xl border border-accent/50 bg-accent/5 px-5 py-4" data-testid="how-it-plays" role="status">
+        <p className="text-lg">{game.summary}</p>
+        <p className="mt-1 text-sm text-muted">
+          {game.minPlayers} to {game.maxPlayers} players
+        </p>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="How long everyone gets">
         {PACES.map((p) => (

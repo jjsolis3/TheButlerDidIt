@@ -1,7 +1,7 @@
 import type { Soundscape } from './types'
 
 /** A one-off sound for something that just happened. */
-export type Sting = 'unlock' | 'stage' | 'wrong' | 'hint' | 'minute' | 'escaped' | 'failed' | 'buzzer'
+export type Sting = 'unlock' | 'stage' | 'wrong' | 'hint' | 'minute' | 'escaped' | 'failed' | 'buzzer' | 'bell'
 
 /** The presets as the editors offer them (both games), with "Silence" last. */
 export const SOUNDSCAPES: { value: Soundscape; label: string }[] = [
@@ -116,6 +116,15 @@ export class Atmosphere {
         break
       case 'buzzer': // Slip-Up's: loud enough to stop someone in the middle of a word
         for (const f of [146, 155, 220]) tone(ctx, out, 'square', f, t, 0.7, 0.16)
+        break
+      case 'bell': // the one on a hotel counter: a bright tap that rings on
+        noiseBurst(ctx, out, t, 0.015, 6000, 0.2)
+        for (const [f, g, s] of [
+          [2093, 0.3, 1.6],
+          [3950, 0.14, 1],
+          [5980, 0.06, 0.5],
+        ])
+          tone(ctx, out, 'sine', f, t, s, g)
         break
       case 'hint': // a soft, glassy chime
         tone(ctx, out, 'sine', 1320, t, 1.2, 0.12)

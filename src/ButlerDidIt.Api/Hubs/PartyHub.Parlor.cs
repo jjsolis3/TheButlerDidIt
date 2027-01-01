@@ -298,6 +298,42 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(party.Id, now => new NextHand(now, null, round, hand));
     }
 
+    // ------------------------------------------------------------------ Ring for Service (#176)
+
+    /// <summary>A player rings. <paramref name="tries"/> is how many wrong answers they've seen, so a late ring isn't taken for the next chance.</summary>
+    public async Task RingBell(int round, int question, int tries)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new RingBell(now, seatId, round, question, tries));
+    }
+
+    /// <summary>Whoever rang picks an answer.</summary>
+    public async Task RingAnswer(int round, int question, int choice)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new AnswerRing(now, seatId, round, question, choice));
+    }
+
+    public async Task RingPass(int round, int question)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new PassQuestion(now, seatId, round, question));
+    }
+
+    /// <summary>On to the next question, when there's no clock to do it.</summary>
+    public async Task RingNext(int round, int question)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new GoOn(now, seatId, round, question));
+    }
+
+    /// <summary>The host goes on to the next question, without waiting for the clock.</summary>
+    public async Task RingHostNext(string code, int round, int question)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new GoOn(now, null, round, question));
+    }
+
     // ------------------------------------------------------------------ Slip-Up
 
     /// <summary>Whoever is up starts their clock.</summary>

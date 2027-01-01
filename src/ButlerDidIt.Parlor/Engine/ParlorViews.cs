@@ -23,6 +23,7 @@ public sealed record ParlorStageView(
     ButlerView? Butler,
     BlackjackView? Blackjack,
     PokerView? Poker,
+    RingView? Ring,
     /// <summary>The standings of the host's season, tonight included. Only between rounds and at the end; null without a season.</summary>
     SeasonView? Season,
     /// <summary>There's something for the recap to tell.</summary>
@@ -99,7 +100,9 @@ public sealed record ParlorPlayerScreen(int Version, ParlorStageView Stage, Guid
     /// <summary>Poker: this player's own two cards, and what they can do now; null when they aren't in the game.</summary>
     PokerCardsView? Cards,
     /// <summary>Doodle Relay: the guesses on the open pad that this player still has to vote on. Empty when there's nothing to vote on.</summary>
-    IReadOnlyList<RelayGuessView> ToJudge);
+    IReadOnlyList<RelayGuessView> ToJudge,
+    /// <summary>Ring for Service: this player's bell, and the answers once they've rung it; null when they aren't in the round.</summary>
+    RingBellView? Bell);
 
 /// <summary>The one page a player works from: nothing else about the pad, not even whose it is.</summary>
 /// <param name="Phrase">The words to draw.</param>
@@ -280,6 +283,34 @@ public sealed record PokerPotView(int Chips, IReadOnlyList<Guid> Winners, string
 /// <param name="CanShow">The hand is over, and nobody has seen their cards.</param>
 public sealed record PokerCardsView(int Round, int Hand, int Turn, IReadOnlyList<string> Cards, string? Makes, bool IsUp, int ToCall, int? RaiseFrom, int? RaiseTo,
     bool CanShow, bool CanGoOn);
+
+/// <summary>A round of Ring for Service on the TV.</summary>
+/// <param name="Number">Which question it is, from 0 (-1 before the first): sent back with every tap.</param>
+/// <param name="Question">All of it while it's going up, since every screen shows the words in step by itself. Once somebody rings early, only as far as it got.</param>
+/// <param name="Cut">There's more to come: somebody rang before the end.</param>
+/// <param name="AskedAt">When its first word went up; null when it's all there, or has stopped.</param>
+/// <param name="MsPerWord">How fast the words go up.</param>
+/// <param name="RangBy">Who's answering. The answers are on their phone only.</param>
+/// <param name="Tries">What it isn't, and who thought so.</param>
+/// <param name="Answer">The right one, once it's told, with a line about it.</param>
+/// <param name="GotBy">Who got it, once it's told.</param>
+public sealed record RingView(RingStage Stage, int Number, int Count, string? Question, bool Cut, DateTimeOffset? AskedAt, int MsPerWord, DateTimeOffset? Deadline,
+    Guid? RangBy, string? RangByName, IReadOnlyList<RingTryView> Tries, string? Answer, string? Note, Guid? GotBy, string? GotByName,
+    IReadOnlyList<RingSeatView> Seats, bool CutShort);
+
+/// <param name="Answer">Null when they ran out of time.</param>
+public sealed record RingTryView(string Name, string? Answer);
+
+/// <param name="Out">Has had their try at this question, or doesn't know it.</param>
+/// <param name="Points">Once the round is over: what it gave them.</param>
+public sealed record RingSeatView(Guid SeatId, string Name, int Tips, bool Out, int? Points);
+
+/// <param name="Try">How many tries there have been: sent back with the ring.</param>
+/// <param name="Choices">The answers to pick from, for whoever rang. Empty for everyone else.</param>
+/// <param name="CanGoOn">Anyone can go on to the next question, since there's no clock to do it.</param>
+public sealed record RingBellView(int Round, int Question, int Try, bool CanRing, IReadOnlyList<RingChoiceView> Choices, bool CanGoOn);
+
+public sealed record RingChoiceView(int Number, string Text);
 
 /// <summary>The evening's recap (#167). No seats, no codes: nothing that leads back to the party.</summary>
 /// <param name="Players">Best first.</param>

@@ -165,7 +165,7 @@ public static class ParlorDeckEndpoints
         {
             [ParlorGames.DoodleRelay.Id] = deck.DoodleRelay.Count, [ParlorGames.FlockTogether.Id] = deck.FlockTogether.Count,
             [ParlorGames.BlendIn.Id] = deck.BlendIn.Count, [ParlorGames.SlipUp.Id] = deck.SlipUp.Count,
-            [ParlorGames.MindTheButler.Id] = deck.MindTheButler.Count,
+            [ParlorGames.MindTheButler.Id] = deck.MindTheButler.Count, [ParlorGames.RingForService.Id] = deck.RingForService.Count,
         }, row.UpdatedAt);
     }
 }

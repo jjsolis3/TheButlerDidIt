@@ -46,7 +46,12 @@ public static class ParlorGames
         "Texas hold'em. Your two cards are on your phone, the rest come to the TV. Bet, bluff and call until the last hand, for bragging rights only.",
         MinPlayers: 2, MaxPlayers: MaxPlayers, AdultsOnly: true);
 
-    public static readonly IReadOnlyList<ParlorGame> All = [DoodleRelay, FlockTogether, BlendIn, SlipUp, MindTheButler, Blackjack, Poker];
+    public static readonly ParlorGame RingForService = new("ring-for-service", "Ring for Service", "🔔",
+        "Trivia with a bell. The question goes up word by word, and the first to ring answers it. Right earns two tips, wrong costs one, and early means guessing what it was going to ask.",
+        MinPlayers: 2, MaxPlayers: MaxPlayers);
+
+    /// <summary>In the order the picker shows them.</summary>
+    public static readonly IReadOnlyList<ParlorGame> All = [DoodleRelay, FlockTogether, BlendIn, SlipUp, MindTheButler, RingForService, Blackjack, Poker];
 
     public static ParlorGame? Find(string id) => All.FirstOrDefault(g => g.Id == id);
 }

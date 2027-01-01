@@ -68,6 +68,7 @@ internal static class Diary
             SlipRound r => About(r),
             ButlerRound r => About(r),
             BlackjackRound or PokerRound => MostChips(s),
+            RingRound r => About(r),
             _ => ([], []),
         };
         // Called off: there's nothing to tell.
@@ -172,6 +173,16 @@ internal static class Diary
         var best = r.Clues.Where(c => c is { Hidden: false, Found: >= 2 } && c.Found >= c.Count).MaxBy(c => c.Found);
         return ([new("🛎️", moment)], best is null ? [] :
             [new Keepsake { By = r.Seats.FirstOrDefault(x => x.SeatId == r.Sides[best.Side].ClueGiver)?.Name ?? r.Sides[best.Side].Name, Title = $"One clue, {best.Found} doors", Text = best.Text }]);
+    }
+
+    private static (List<Moment>, List<Keepsake>) About(RingRound r)
+    {
+        var moments = new List<Moment>();
+        var best = r.Seats.Select(x => r.Tips.GetValueOrDefault(x.SeatId)).DefaultIfEmpty().Max();
+        if (best > 0) moments.Add(new("🔔", $"{Names(r.Seats.Where(x => r.Tips.GetValueOrDefault(x.SeatId) == best).Select(x => x.Name).ToList())} collected the most tips: {best}."));
+        if (r.Quickest is { } quick && r.Seats.Any(x => x.SeatId == quick.SeatId))
+            moments.Add(new("⚡", $"{NameOf(r, quick.SeatId)} needed only {quick.Heard} of the {quick.Words} words of “{quick.Question}”"));
+        return (moments, []);
     }
 
     private static (List<Moment>, List<Keepsake>) MostChips(ParlorState s)

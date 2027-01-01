@@ -787,7 +787,7 @@ public sealed class SeenCardEntity
     [MaxLength(450)]
     public required string HostUserId { get; set; }
 
-    [MaxLength(ButlerDidIt.Parlor.Decks.PromptDeck.MaxLength)]
+    [MaxLength(ButlerDidIt.Parlor.Decks.ParlorDecks.MaxCard)]
     public required string Text { get; set; }
 }
 

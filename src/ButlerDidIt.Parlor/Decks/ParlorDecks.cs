@@ -11,20 +11,26 @@ public interface IParlorDeck
 }
 
 /// <summary>Every game's prompts, written by us in content/parlor: one file per game.</summary>
-public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogether, TopicDeck BlendIn, SlipDeck SlipUp, WordDeck MindTheButler)
+public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogether, TopicDeck BlendIn, SlipDeck SlipUp, WordDeck MindTheButler, TriviaDeck RingForService)
 {
+    /// <summary>The longest text a card can be remembered by: what a host's parties have seen is kept in the database.</summary>
+    public const int MaxCard = 160;
+
     public static ParlorDecks Load(string root)
     {
         T Deck<T>(ParlorGame game) => GameJson.Deserialize<T>(File.ReadAllText(Path.Combine(root, $"{game.Id}.json")));
-        return new(Deck<PromptDeck>(ParlorGames.DoodleRelay), Deck<PromptDeck>(ParlorGames.FlockTogether), Deck<TopicDeck>(ParlorGames.BlendIn), Deck<SlipDeck>(ParlorGames.SlipUp), Deck<WordDeck>(ParlorGames.MindTheButler));
+        return new(Deck<PromptDeck>(ParlorGames.DoodleRelay), Deck<PromptDeck>(ParlorGames.FlockTogether), Deck<TopicDeck>(ParlorGames.BlendIn), Deck<SlipDeck>(ParlorGames.SlipUp), Deck<WordDeck>(ParlorGames.MindTheButler),
+            Deck<TriviaDeck>(ParlorGames.RingForService));
     }
 
     public IEnumerable<(ParlorGame Game, IParlorDeck Deck)> All =>
-        [(ParlorGames.DoodleRelay, DoodleRelay), (ParlorGames.FlockTogether, FlockTogether), (ParlorGames.BlendIn, BlendIn), (ParlorGames.SlipUp, SlipUp), (ParlorGames.MindTheButler, MindTheButler)];
+        [(ParlorGames.DoodleRelay, DoodleRelay), (ParlorGames.FlockTogether, FlockTogether), (ParlorGames.BlendIn, BlendIn), (ParlorGames.SlipUp, SlipUp), (ParlorGames.MindTheButler, MindTheButler),
+            (ParlorGames.RingForService, RingForService)];
 
     /// <summary>Every card, board and rule a party of this kind can be dealt, by the text that remembers it's been seen.</summary>
     public IEnumerable<string> CardsFor(ContentRating rating) =>
-        [.. DoodleRelay.For(rating), .. FlockTogether.For(rating), .. BlendIn.For(rating).Select(b => b.Topic), .. SlipUp.For(rating), .. SlipUp.Rules, .. MindTheButler.For(rating)];
+        [.. DoodleRelay.For(rating), .. FlockTogether.For(rating), .. BlendIn.For(rating).Select(b => b.Topic), .. SlipUp.For(rating), .. SlipUp.Rules, .. MindTheButler.For(rating),
+            .. RingForService.For(rating).Select(q => q.Question)];
 
     /// <summary>Every problem with every deck. The app refuses to start with any, like a broken mystery or room.</summary>
     public List<string> Problems() => All.SelectMany(d => d.Deck.Problems().Select(p => $"{d.Game.Id}: {p}")).ToList();
@@ -176,5 +182,51 @@ public sealed record WordDeck : IParlorDeck
             .. Family.Count < MinWords ? [$"the family deck needs at least {MinWords} words, and has {Family.Count}"] : Array.Empty<string>(),
             .. DeckChecks.Lengths(all, MaxLength), .. DeckChecks.SameWords("the deck", all), .. DeckChecks.ForFamilies(Family),
         ];
+    }
+}
+
+/// <summary>Ring for Service's questions.</summary>
+public sealed record TriviaDeck : IParlorDeck
+{
+    public IReadOnlyList<TriviaCard> Family { get; init; } = [];
+    public IReadOnlyList<TriviaCard> Mature { get; init; } = [];
+
+    /// <summary>Eight rounds. A question can only be asked once: the second time, everybody knows it.</summary>
+    public const int MinQuestions = 80;
+
+    public int Count => Family.Count + Mature.Count;
+
+    public IReadOnlyList<TriviaCard> For(ContentRating rating) => rating == ContentRating.Family ? Family : Mature;
+
+    public IEnumerable<string> Problems() => [.. Problems("family", Family), .. Problems("mature", Mature), .. DeckChecks.ForFamilies(Family.SelectMany(q => q.Texts))];
+
+    private static IEnumerable<string> Problems(string name, IReadOnlyList<TriviaCard> deck) =>
+    [
+        .. deck.Count < MinQuestions ? [$"the {name} deck needs at least {MinQuestions} questions, and has {deck.Count}"] : Array.Empty<string>(),
+        .. DeckChecks.Twice($"the {name} deck", deck.Select(q => q.Question)), .. deck.SelectMany(q => q.Problems()),
+    ];
+}
+
+/// <param name="Wrong">Three that somebody might believe.</param>
+/// <param name="Note">A line to go with the answer: why, or what else is true. Can be left out.</param>
+public sealed record TriviaCard(string Question, string Answer, IReadOnlyList<string> Wrong, string? Note = null)
+{
+    public const int WrongAnswers = 3;
+
+    /// <summary>Somebody has to want to ring before the end of it.</summary>
+    public const int MaxQuestion = 120;
+
+    /// <summary>It has to fit on a button, on a phone.</summary>
+    public const int MaxAnswer = 40;
+    public const int MaxNote = 140;
+
+    internal IEnumerable<string> Texts => [Question, Answer, .. Wrong, Note ?? ""];
+
+    public IEnumerable<string> Problems()
+    {
+        foreach (var p in DeckChecks.Lengths([Question], MaxQuestion).Concat(DeckChecks.Lengths([Answer, .. Wrong], MaxAnswer))) yield return p;
+        if (Note is not null) foreach (var p in DeckChecks.Lengths([Note], MaxNote)) yield return p;
+        if (Wrong.Count != WrongAnswers) yield return $"“{Question}” needs {WrongAnswers} wrong answers, and has {Wrong.Count}";
+        foreach (var p in DeckChecks.SameWords($"“{Question}”", [Answer, .. Wrong])) yield return p;
     }
 }

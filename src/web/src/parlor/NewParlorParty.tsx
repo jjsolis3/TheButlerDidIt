@@ -86,17 +86,21 @@ export function NewParlorParty({ locked = false }: { locked?: boolean }) {
       <section className="space-y-3">
         <h2 className="font-display text-xl">Quick games for the whole room</h2>
         <p className="text-sm text-muted">Everyone joins once with their phone. You pick the game on the TV, as many rounds as you like, and the scores add up all evening.</p>
-        <ul className="grid gap-3">
+        {/* Folded up, since there's nothing to choose here: whoever wants to know how one plays opens it. */}
+        <ul className="grid items-start gap-2 sm:grid-cols-2">
           {games.map((g) => (
-            <li key={g.id} className="rounded-xl border border-line bg-surface p-4">
-              <p className="font-display text-lg">
-                {g.icon} {g.title}
-              </p>
-              <p className="mt-1 text-sm text-muted">{g.summary}</p>
-              <p className="mt-2 text-xs text-muted">
-                {g.minPlayers} to {g.maxPlayers} players
-                {g.adultsOnly && ' · 🍷 Adults parties only'}
-              </p>
+            <li key={g.id}>
+              <details className="rounded-xl border border-line bg-surface px-4 py-3">
+                <summary className="font-display min-h-7 cursor-pointer text-lg">
+                  {g.icon} {g.title}
+                  {g.adultsOnly && <span aria-label="Adults parties only"> 🍷</span>}
+                </summary>
+                <p className="mt-2 text-sm text-muted">{g.summary}</p>
+                <p className="mt-2 text-xs text-muted">
+                  {g.minPlayers} to {g.maxPlayers} players
+                  {g.adultsOnly && ' · 🍷 Adults parties only'}
+                </p>
+              </details>
             </li>
           ))}
         </ul>

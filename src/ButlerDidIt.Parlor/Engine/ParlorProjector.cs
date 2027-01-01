@@ -18,7 +18,7 @@ public static partial class ParlorProjector
         s.Round, s.GameId is null ? null : ParlorGames.Find(s.GameId), s.Pace, s.BetweenRounds,
         s.Relay is null ? null : Relay(s, s.Relay), s.Flock is null ? null : Flock(s.Flock), s.Blend is null ? null : Blend(s.Blend),
         s.Slip is null ? null : Slip(s.Slip), s.Butler is null ? null : Butler(s.Butler),
-        s.Blackjack is null ? null : Blackjack(s.Blackjack), s.Poker is null ? null : Poker(s.Poker),
+        s.Blackjack is null ? null : Blackjack(s.Blackjack), s.Poker is null ? null : Poker(s.Poker), s.Ring is null ? null : Ring(s, s.Ring),
         season is not null && (s.BetweenRounds || s.Phase == ParlorPhase.Finished) ? Season.With(season, s) : null, s.Notes.Count > 0, AiHost(s), now);
 
     /// <summary>The line only while it fits: after a reload in the next round, nobody needs to read about the last one.</summary>
@@ -79,7 +79,7 @@ public static partial class ParlorProjector
     {
         if (s.FindPlayer(seatId) is null) throw new GameRuleException("You're not at this party.");
         return new(s.Version, Stage(s, now, season), seatId, Task(s, seatId), Answer(s, seatId), Card(s, seatId), Part(s, seatId),
-            ButlerPart(s, seatId), BlackjackTurn(s, seatId), PokerCards(s, seatId), ToJudge(s, seatId));
+            ButlerPart(s, seatId), BlackjackTurn(s, seatId), PokerCards(s, seatId), ToJudge(s, seatId), Bell(s, seatId));
     }
 
     private static RelayTaskView? Task(ParlorState s, Guid seatId)

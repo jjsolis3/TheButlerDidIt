@@ -110,7 +110,7 @@ public static class ChatChecks
         var (deck, warnings) = await new ParlorDeckWriter(ai.Gateway()).WriteAsync(
             new ParlorDeckRequest("Our family trip to the beach. Dad lost the car keys twice.", ContentRating.Family), LiveAi.Context, null, CancellationToken.None);
         Report.Add(output, name, "writes a parlor deck", model,
-            $"\"{deck.Title}\": {deck.DoodleRelay.Count} to draw, {deck.FlockTogether.Count} questions, {deck.BlendIn.Count} boards, {deck.SlipUp.Count} to describe, {deck.MindTheButler.Count} door words, {ai.Usage.Count} calls", ai, watch.ElapsedMilliseconds);
+            $"\"{deck.Title}\": {deck.DoodleRelay.Count} to draw, {deck.FlockTogether.Count} questions, {deck.BlendIn.Count} boards, {deck.SlipUp.Count} to describe, {deck.MindTheButler.Count} door words, {deck.RingForService.Count} trivia questions, {ai.Usage.Count} calls", ai, watch.ElapsedMilliseconds);
         Assert.Empty(deck.Problems());
         Assert.Empty(warnings);
     }

@@ -27,6 +27,11 @@ Blackjack and Poker (#165) play with ordinary cards, so they have no deck to wri
 // content/parlor/mind-the-butler.json: one word for each door. An Adults party is dealt both lists
 { "family": ["Bridge", "Honey", "…"],
   "mature": ["Alibi", "Karaoke", "…"] }
+
+// content/parlor/ring-for-service.json: a question, its answer, three wrong ones, and if you like, one more true thing
+{ "family": [{ "question": "What is a prune before it's dried?", "answer": "A plum",
+               "wrong": ["A grape", "A fig", "A date"], "note": "And a raisin used to be a grape." }],
+  "mature": [{ "…": "…" }] }
 ```
 
 The app checks every deck when it starts, and won't start with a broken one:
@@ -35,6 +40,7 @@ The app checks every deck when it starts, and won't start with a broken one:
   - Blend In: 20 topics, each with exactly 16 different words of up to 20 characters;
   - Slip-Up: 100 phrases of up to 30 characters, and 20 rules of up to 50;
   - Mind the Butler: 300 words of up to 16 characters for everyone, which is fifteen boards, and no two the same ("Star" and "Stars" are). Adults get extra words on top;
+  - Ring for Service: 80 questions of up to 120 characters, which is eight rounds. The answers can be 40 characters, and the note 140;
 - nothing empty, no spaces around anything, and none twice;
 - nothing gruesome, rude or boozy in the Family deck (a short word list: still read them through yourself).
 
@@ -63,6 +69,13 @@ The app checks every deck when it starts, and won't start with a broken one:
 - **Things and places,** in one word if you can. They're on a door, read from the sofa.
 - **All sorts.** A board mixes twenty of them, and the fun is in joining two that have nothing to do with each other.
 
+**Writing good questions for Ring for Service:**
+- **Check every fact,** the note's too. One wrong answer on the TV and nobody trusts the rest.
+- **Nothing that changes.** "The tallest building" is wrong in two years; "what makes popcorn pop" never is.
+- **The point comes late.** "Which bird's eye is bigger than its brain?" makes people ring at "bird" and be sorry.
+- **Wrong answers somebody would believe,** and that are clearly wrong. If an expert could argue for one, pick another.
+- **About half the room knows it.** When nobody does, it's a lecture.
+
 **For all of them:**
 - **Our own, always.** No lines from other games' cards, and no brands, famous characters or real people.
 - **Adults means cheeky, not crude.** Nothing about hurting people, and nothing you'd be sorry to see on a TV in front of the in-laws.
@@ -80,8 +93,9 @@ A host can write a deck of their own, or have the AI write one about their eveni
 | Blend In, boards of 16 words | asks for 8, happy with 4 | up to 30 |
 | Slip-Up, phrases to describe | asks for 50, happy with 30 | up to 200 |
 | Mind the Butler, words for doors | asks for 40, happy with 20 | up to 200 |
+| Ring for Service, questions | asks for 20, happy with 10 | up to 100 |
 
-The lengths are the same as above. Slip-Up's rules are always ours: they're about how people talk, not what about. In Mind the Butler at most ten of a board's twenty words are the host's, and the rest are ours. To try the AI's side without a real one, the Fake provider always writes *The Fake Vacation* (`FakeParlorDeck.json`).
+The lengths are the same as above. Slip-Up's rules are always ours: they're about how people talk, not what about. In Mind the Butler at most ten of a board's twenty words are the host's, and the rest are ours. Trivia an AI wrote can be wrong, so the editor asks hosts to read it through first. To try the AI's side without a real one, the Fake provider always writes *The Fake Vacation* (`FakeParlorDeck.json`).
 
 ## Names
 

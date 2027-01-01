@@ -270,6 +270,52 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_round_of_ring_for_service_gives_the_answers_to_whoever_rang_first()
+    {
+        var (_, cookie, party) = await EveningAsync();
+        await using var tv = await app.ConnectAsync(cookie: cookie);
+        var phones = new List<HubConnection>();
+        try
+        {
+            var seats = new List<Guid>();
+            foreach (var name in new[] { "Ada", "Ben", "Cleo" }) { var seat = await JoinAsync(party.Code, name); seats.Add(seat.SeatId); phones.Add(await app.ConnectAsync(seat.Token)); }
+            await tv.InvokeAsync("ParlorStart", party.Code, ParlorGames.RingForService.Id, Pace.NoClock);
+            async Task<RingView> View() => (await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code)).Ring!;
+            async Task<RingBellView> Bell(int i) => (await phones[i].InvokeAsync<ParlorPlayerScreen>("JoinSeat")).Bell!;
+
+            // Without a clock anybody can go on; with the host's button too.
+            Assert.Equal((RingStage.Ready, true), ((await View()).Stage, (await Bell(1)).CanGoOn));
+            await phones[1].InvokeAsync("RingNext", 1, -1);
+            Assert.Equal((RingStage.Asking, 0), ((await View()).Stage, (await View()).Number));
+
+            // Two ring at the same moment: the server picks one, and only that phone gets the answers.
+            await Task.WhenAll(phones[0].InvokeAsync("RingBell", 1, 0, 0), phones[2].InvokeAsync("RingBell", 1, 0, 0));
+            var first = seats.IndexOf((await View()).RangBy!.Value);
+            Assert.Contains(first, new[] { 0, 2 });
+            for (var i = 0; i < 3; i++) Assert.Equal(i == first ? 4 : 0, (await Bell(i)).Choices.Count);
+
+            // We can't know which is right, and neither can the phone: answer until it's told.
+            for (var (i, tries) = (first, 0); (await View()).Stage != RingStage.Told; i = (i + 1) % 3)
+            {
+                if ((await View()).Stage == RingStage.Asking) await phones[i].InvokeAsync("RingBell", 1, 0, tries);
+                Assert.Null((await View()).Answer);
+                await phones[i].InvokeAsync("RingAnswer", 1, 0, (await Bell(i)).Choices[0].Number);
+                tries++;
+            }
+            Assert.NotNull((await View()).Answer);
+
+            // The next one nobody knows.
+            await tv.InvokeAsync("RingHostNext", party.Code, 1, 0);
+            foreach (var phone in phones) await phone.InvokeAsync("RingPass", 1, 1);
+            Assert.Equal((RingStage.Told, 1, null), ((await View()).Stage, (await View()).Number, (await View()).GotBy));
+        }
+        finally
+        {
+            foreach (var phone in phones) await phone.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task A_round_of_mind_the_butler_tells_only_who_gives_the_clues_what_is_behind_the_doors()
     {
         var (_, cookie, party) = await EveningAsync();
@@ -451,7 +497,7 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
             ("FlockMerge", [party.Code, 0, 1, 2]), ("FlockSplit", [party.Code, 0, 1]), ("FlockCount", [party.Code, 0]), ("FlockNext", [party.Code, 0]),
             ("FlockHide", [party.Code, 0, 1, true]),
             ("BlendHide", [party.Code, 1, 0, true]), ("SlipHostBegin", [party.Code, 1, 0]), ("SlipHostSettle", [party.Code, 1, 0, 1, true]),
-            ("ButlerHostPassPlan", [party.Code, 1, Guid.NewGuid()]), ("ButlerHide", [party.Code, 1, 0, true]),
+            ("ButlerHostPassPlan", [party.Code, 1, Guid.NewGuid()]), ("ButlerHide", [party.Code, 1, 0, true]), ("RingHostNext", [party.Code, 1, 0]),
             ("HostNextHand", [party.Code, 1, 1]), ("HostLastHand", [party.Code, 1]), ("ParlorStartCards", [party.Code, ParlorGames.Poker.Id, Pace.Normal, 10, 6, true]),
         })
             Assert.Contains("Only the host", (await Assert.ThrowsAsync<HubException>(() => phone.InvokeCoreAsync(method, typeof(object), args))).Message);
