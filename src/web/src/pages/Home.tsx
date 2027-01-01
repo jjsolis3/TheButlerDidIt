@@ -11,6 +11,7 @@ const MODE_LABEL = { sharedScreen: 'Dinner party', remote: 'Video call', passAnd
 /** How a party reads in "Your parties": which game, and how it's played. */
 function partyKind(p: PartyInfo) {
   if (p.kind === 'escapeRoom') return `🔐 Escape room · ${p.mode === 'sharedScreen' ? 'Together' : MODE_LABEL[p.mode]}`
+  if (p.kind === 'parlor') return `✏️ Parlor games · ${p.mode === 'sharedScreen' ? 'Together' : MODE_LABEL[p.mode]}`
   return `🔍 Mystery · ${MODE_LABEL[p.mode]}`
 }
 
@@ -47,6 +48,7 @@ function GameDoor({ to, palette, icon, eyebrow, title, body, facts }: { to: stri
 
 /** What "Remove" does depends on the party, so the confirmation says exactly that. */
 function removeWarning(p: PartyInfo) {
+  if (p.status === 'finished' && p.kind === 'parlor') return `Remove “${p.title}” (${p.code}) from your list?`
   if (p.status === 'finished')
     return `Remove “${p.title}” (${p.code}) from your list? The recap link keeps working, and “Surprise me” still remembers you've played this version.`
   const guests = p.playerCount > 0 ? ` The ${p.playerCount} guest${p.playerCount === 1 ? '' : 's'} who joined will be told the party is over.` : ''

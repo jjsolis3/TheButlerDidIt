@@ -1,3 +1,4 @@
+using ButlerDidIt.Game;
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
@@ -62,9 +63,11 @@ public static partial class RoomVariants
         var v = p.Variants.Count == 0 ? null : p.Variants[rng.Next(p.Variants.Count)];
         string prompt = v?.Prompt ?? p.Prompt, solved = v?.SolvedText ?? p.SolvedText;
         List<string> answers = v?.Answers ?? p.Answers, pieces = v?.Pieces ?? p.Pieces, hints = v?.Hints ?? p.Hints;
+        // A variant can bring its own handout text (#153); the title and picture stay the puzzle's.
+        var handout = p.Handout is { } h && v?.HandoutText is { } text ? h with { Text = text } : p.Handout;
         // A final lock is built from the rest of its stage (FinalLocks): its text keeps its placeholders until the game's puzzles are known.
         if (p.Generator is { Type: GeneratorType.Final })
-            return p with { Prompt = prompt, Answers = [], Pieces = pieces, Hints = hints, SolvedText = solved, Variants = [] };
+            return p with { Prompt = prompt, Answers = [], Pieces = pieces, Hints = hints, SolvedText = solved, Handout = handout, Variants = [] };
         SwitchGrid? grid = null;
         CipherDecoder? decoder = null;
         List<string> lineup = [];
@@ -85,10 +88,16 @@ public static partial class RoomVariants
             prompt = Fill(prompt, made);
             solved = Fill(solved, made);
             hints = hints.Select(h => Fill(h, made)).ToList();
+            // The coded text or the numbers can be on the handout instead of the card (#153).
+            if (handout is not null) handout = handout with { Text = Fill(handout.Text, made) };
         }
 
         // The concrete puzzle is fixed: no variants or generator left to pick from.
-        return p with { Prompt = prompt, Answers = answers, Pieces = pieces, Hints = hints, SolvedText = solved, Grid = grid, Decoder = decoder, Lineup = lineup, Variants = [], Generator = null };
+        return p with
+        {
+            Prompt = prompt, Answers = answers, Pieces = pieces, Hints = hints, SolvedText = solved, Grid = grid, Decoder = decoder, Lineup = lineup,
+            Handout = handout, Variants = [], Generator = null,
+        };
     }
 
     /// <param name="Fills">Placeholders for the prompt, hints and solved text, besides {answer}.</param>
@@ -219,7 +228,8 @@ public static partial class RoomVariants
                 }
             }
         }
-        foreach (var p in room.Puzzles) Note($"puzzle:{p.Id}", [p.Prompt, .. p.Pieces]);
+        // A puzzle's handout is read with it (#153): a key or an order written there is found when the puzzle is.
+        foreach (var p in room.Puzzles) Note($"puzzle:{p.Id}", [p.Prompt, .. p.Pieces, p.Handout?.Text, .. p.Variants.Select(v => v.HandoutText)]);
         foreach (var o in room.SceneObjects) Note($"object:{o.Id}", o.Look, o.Clue);
         foreach (var i in room.Items) { Note($"item:{i.Id}", i.Description); Note($"inspect:{i.Id}", i.Inspect); }
         return at;
@@ -280,6 +290,7 @@ public static partial class RoomVariants
             {
                 Prompt = K(p.Prompt, $"puzzle:{p.Id}"),
                 Pieces = p.Pieces.Select(x => K(x, $"puzzle:{p.Id}")).ToList(),
+                Handout = p.Handout is { } h ? h with { Text = K(h.Text, $"puzzle:{p.Id}") } : null,
                 Hints = p.Hints.Select(x => K(x, null)).ToList(),
                 SolvedText = K(p.SolvedText, null),
                 KeyAt = ciphers.ContainsKey(p.Id) ? places.GetValueOrDefault(p.Id) ?? [] : p.KeyAt,

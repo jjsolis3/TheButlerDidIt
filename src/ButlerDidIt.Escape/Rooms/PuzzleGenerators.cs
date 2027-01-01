@@ -1,3 +1,5 @@
+using ButlerDidIt.Game;
+
 namespace ButlerDidIt.Escape.Rooms;
 
 /// <summary>
@@ -16,8 +18,9 @@ public static class PuzzleGenerators
     /// <param name="FromDecoyWords">It reads as one of the room's decoy words (a real word), not gibberish.</param>
     public sealed record DecoyKey(string Key, string Decodes, bool FromDecoyWords);
 
-    private static readonly string[] Symbols =
-        ["◆", "★", "●", "▲", "■", "♥", "♣", "♠", "☀", "☾", "✿", "☂", "♪", "⚓", "✦", "☘", "✚", "✖", "⚑", "✈", "☎", "♞", "☕", "⌛", "☯", "✂"];
+    /// <summary>The symbol cipher's symbols, one per letter. Each must be in DejaVu Sans, which prints them in the escape kit.</summary>
+    public static readonly IReadOnlyList<string> Symbols =
+        ["◆", "★", "●", "▲", "■", "♥", "♣", "♠", "☀", "☾", "✿", "☂", "♪", "⚓", "✦", "☘", "✚", "✖", "⚑", "✈", "☎", "♞", "☕", "☁", "☯", "✂"];
 
     private static readonly string[] MorseCode =
         [".-", "-...", "-.-.", "-..", ".", "..-.", "--.", "....", "..", ".---", "-.-", ".-..", "--", "-.", "---", ".--.", "--.-", ".-.", "...", "-", "..-", "...-", ".--", "-..-", "-.--", "--.."];

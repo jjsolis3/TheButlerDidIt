@@ -60,6 +60,7 @@ export default defineConfig({
       Billing__Provider: 'Fake',
       Billing__Prices__MysteriesMonthly: 'fake_mysteries_month_800',
       Billing__Prices__EscapeRoomsMonthly: 'fake_escape_month_800',
+      Billing__Prices__ParlorMonthly: 'fake_parlor_month_500',
       Billing__Prices__BothMonthly: 'fake_both_month_1200',
       Billing__Prices__BothYearly: 'fake_both_year_12000',
       Billing__Prices__BothPass: 'fake_bothpass_once_900',

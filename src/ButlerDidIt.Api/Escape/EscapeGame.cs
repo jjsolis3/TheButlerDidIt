@@ -147,7 +147,12 @@ public sealed record EscapeRoomSummary(
     /// <summary>The room's generated cover picture, once one has been painted (a party played with the AI on), or null.</summary>
     string? CoverUrl,
     /// <summary>The admin shared it with every host. On other hosts' shelves it sits with the built-in rooms.</summary>
-    bool Shared)
+    bool Shared,
+    /// <summary>
+    /// Some puzzles have handouts (#153), so the host can print the escape kit. Whether, not how many: a count would tell a
+    /// player there are puzzles still to find.
+    /// </summary>
+    bool Printable = false)
 {
     /// <param name="bestScore">The best escape at the room's own length.</param>
     /// <param name="mine">One of the host's own rooms; <paramref name="copied"/> says it's a copy rather than written by AI.</param>
@@ -159,7 +164,8 @@ public sealed record EscapeRoomSummary(
         var standard = RoomLengths.Cut(r, null);
         return new(r.Id, r.Title, r.Synopsis, r.ContentRating, r.Theme, r.MinPlayers, r.MaxPlayers, r.TimeLimitMinutes, standard.Stages.Count, standard.Puzzles.Count,
             r.HintPenaltySeconds, bestScore, r.Host.Name, Generated: mine && !copied, Mine: mine,
-            r.PlayableLengths.Select(m => new EscapeLength(m, r.Puzzles.Count(p => RoomLengths.Plays(p, m)))).ToList(), r.Seasons, r.Soundscape, coverUrl, shared);
+            r.PlayableLengths.Select(m => new EscapeLength(m, r.Puzzles.Count(p => RoomLengths.Plays(p, m)))).ToList(), r.Seasons, r.Soundscape, coverUrl, shared,
+            Printable: r.Puzzles.Any(p => p.Handout is not null));
     }
 }
 

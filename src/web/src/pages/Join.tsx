@@ -38,7 +38,7 @@ export default function Join() {
   }, [clean])
 
   // Watching instead (#112): no seat, just the TV on this phone. Also the way in once the game has started.
-  const started = party !== null && party.status !== 'lobby'
+  const started = party !== null && !party.canJoin
   const canWatch = party !== null && party.allowSpectators && party.status !== 'finished'
   const watch = async () => {
     if (!party) return
@@ -104,11 +104,13 @@ export default function Join() {
                   ? party.status === 'finished'
                     ? 'This party has finished.'
                     : 'This party has started: you can still watch.'
-                  : `${party.playerCount} of ${party.maxPlayers} guests have arrived.`}
+                  : party.status !== 'lobby'
+                    ? "It's already going. Come in: you'll play from the next round."
+                    : `${party.playerCount} of ${party.maxPlayers} guests have arrived.`}
               </p>
             </div>
           )}
-          <Field label="Your name" hint="Your real name. You'll get a character next.">
+          <Field label="Your name" hint={!party || party.kind === 'mystery' ? "Your real name. You'll get a character next." : 'What everyone calls you.'}>
             <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={30} required autoComplete="given-name" />
           </Field>
           <ErrorText>{error ?? (notFound ? 'No party found with that code.' : null)}</ErrorText>

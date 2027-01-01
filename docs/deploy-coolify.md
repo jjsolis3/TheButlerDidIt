@@ -110,10 +110,11 @@ You can also deploy the app as a single Coolify **Application** (Build Pack: **D
 | `Auth__AllowRegistration` | `true` at first, then `false` | `false` makes the site invite-only. The admin hub's **Sign-ups** switch overrides it without a redeploy. |
 | `App__PublicUrl` | `https://your.domain` | The address used in emailed and invite links. |
 | `DataProtection__Store` | `Database` | Keeps the sign-in keys in PostgreSQL, so redeploys don't sign everyone out or make AI keys saved under **Admin hub → AI** unreadable. Keys already in `/data/keys` are copied in on the next start. |
-| `Plans__TrialDays` | `14` | Optional: how long a new host's free trial of both games lasts. Hosts who had an account before plans keep both games free. |
+| `Plans__TrialDays` | `14` | Optional: how long a new host's free trial of every game lasts. Hosts who had an account before plans keep every game free. |
+| `Plans__AiBudgetUsd__Trial`, `…__Pass`, `…__Subscription` | e.g. `2`, `5`, `20` | Optional: each plan's own AI allowance per host a month, in dollars. A plan left out uses `Ai__MonthlyBudgetUsd`; `0` means no limit. A host with several plans at once gets the most generous, and one whose plan has ended keeps its allowance for a party still going; free access from the admin, and the admin, use `Ai__MonthlyBudgetUsd`. |
 | `Email__Host`, `Email__Port`, `Email__Username`, `Email__Password`, `Email__From` | as in *Optional: email* above | Optional. Add `Auth__RequireConfirmedEmail=true` once email works. |
 | `Media__MaxVideoMb` | `100` | Optional: the largest video a host can upload for an escape room or a mystery, in MB. |
-| `Media__UploadQuotaMb` | `2048` | Optional: how much each host can upload in all, for both games, in MB. The admin has no limit. |
+| `Media__UploadQuotaMb` | `2048` | Optional: how much each host can upload in all, in MB. The admin has no limit. |
 | `Billing__Stripe__SecretKey`, `Billing__Stripe__WebhookSecret`, `Billing__Prices__BothMonthly`… | as in [Payments with Stripe](#payments-with-stripe) | Optional: selling plans. The table there gives each one's app name. |
 | `Legal__OperatorName`, `Legal__ContactEmail`, `Legal__State`… | as in [Terms, privacy and refunds](#terms-privacy-and-refunds) | Who runs the site, as the terms and privacy pages name it. Set them before charging anyone. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`… | as in [Monitoring](#monitoring) | Optional: errors and timings sent to an OpenTelemetry service. |
@@ -130,6 +131,8 @@ If the site is behind Cloudflare's proxy (the orange cloud), its free plan refus
 **Troubleshooting a deploy that rolls back:**
 - **`curl: not found` / `wget: not found`, then "New container is unhealthy".** Coolify checks the health by running `curl` inside the container. Images built before curl was added to the Dockerfile don't have it, so the check fails even though the app is fine. Update to the current code, or switch the health check off until you do. CI checks that curl is in the image, so this can't come back unnoticed.
 - **`Cannot load library libgssapi_krb5.so.2` in the log.** This is harmless. The PostgreSQL driver looks for Kerberos (a corporate sign-in system) before using the normal password. The image now includes the library, so the line no longer appears.
+
+**Fonts for the printed kits.** The PDFs use only the fonts that ship with the app (in `src/ButlerDidIt.Api/Fonts`), so they print the same everywhere. Emoji in an escape kit's handouts (a final lock's 🐚 and 🦜) come from the `fonts-noto-color-emoji` package, which the Dockerfile installs. If you run the app some other way, install that package too, or those emoji print blank.
 
 ## Data and backups
 
@@ -276,7 +279,7 @@ Each alert is emailed to every admin account (when email is set up) and listed a
 
 ## Payments with Stripe
 
-Hosts can buy a plan on their account page (**Your account → Plans**): a subscription to murder mysteries, escape rooms or both, monthly or yearly, or a one-off **party pass** of one game (or both) for 72 hours. Payments are taken on Stripe's own checkout page, so card numbers never reach your server. Hosts change plan, update their card, see invoices or cancel on Stripe's billing page (**Manage billing**). You never build or run a billing screen.
+Hosts can buy a plan on their account page (**Your account → Plans**): a subscription to murder mysteries, escape rooms, parlor games or all three, monthly or yearly, or a one-off **party pass** of one of them (or all) for 72 hours. Payments are taken on Stripe's own checkout page, so card numbers never reach your server. Hosts change plan, update their card, see invoices or cancel on Stripe's billing page (**Manage billing**). You never build or run a billing screen.
 
 What hosts get from each:
 - **A subscription** gives its games until the end of what's been paid for. Bought during the free trial, the first payment waits until the trial ends.
@@ -289,7 +292,7 @@ What hosts get from each:
 Payments stay off until `STRIPE_SECRET_KEY` is set. Start in Stripe's **test mode**: everything below works the same with test keys, and no real money moves.
 
 ### 1. Products and prices
-In the Stripe dashboard, under **Product catalog**, add a product for each set of games you sell, e.g. "Murder mysteries", "Escape rooms" and "Both games". On each, add the prices you want:
+In the Stripe dashboard, under **Product catalog**, add a product for each set of games you sell, e.g. "Murder mysteries", "Escape rooms", "Parlor games" and "All games". On each, add the prices you want:
 - **subscriptions:** a **recurring** price, monthly and/or yearly;
 - **party passes:** a **one-time** price, on the same product or one of its own.
 
@@ -304,18 +307,23 @@ Copy each price's id (`price_…`). Which games a price gives is decided by the 
 | `STRIPE_WEBHOOK_SECRET` | `Billing__Stripe__WebhookSecret` | The webhook's signing secret (`whsec_…`), from step 3. Mark it as a secret. |
 | `STRIPE_PRICE_MYSTERIES_MONTHLY`, `…_MYSTERIES_YEARLY` | `Billing__Prices__MysteriesMonthly`, `…MysteriesYearly` | price ids; leave a plan empty to not sell it |
 | `STRIPE_PRICE_ESCAPE_MONTHLY`, `…_ESCAPE_YEARLY` | `Billing__Prices__EscapeRoomsMonthly`, `…EscapeRoomsYearly` | |
-| `STRIPE_PRICE_BOTH_MONTHLY`, `…_BOTH_YEARLY` | `Billing__Prices__BothMonthly`, `…BothYearly` | |
-| `STRIPE_PRICE_MYSTERIES_PASS`, `…_ESCAPE_PASS`, `…_BOTH_PASS` | `Billing__Prices__MysteriesPass`, `…EscapeRoomsPass`, `…BothPass` | one-time price ids |
+| `STRIPE_PRICE_PARLOR_MONTHLY`, `…_PARLOR_YEARLY` | `Billing__Prices__ParlorMonthly`, `…ParlorYearly` | |
+| `STRIPE_PRICE_BOTH_MONTHLY`, `…_BOTH_YEARLY` | `Billing__Prices__BothMonthly`, `…BothYearly` | the bundle of every game |
+| `STRIPE_PRICE_MYSTERIES_PASS`, `…_ESCAPE_PASS`, `…_PARLOR_PASS`, `…_BOTH_PASS` | `Billing__Prices__MysteriesPass`, `…EscapeRoomsPass`, `…ParlorPass`, `…BothPass` | one-time price ids |
 | `PASS_HOURS` | `Billing__PassHours` | how long a pass lasts (72) |
 | `PAYMENT_GRACE_DAYS` | `Billing__GraceDays` | days of games after a failed renewal (7) |
 | `STRIPE_AUTOMATIC_TAX` | `Billing__AutomaticTax` | `true` to let Stripe Tax add sales tax or VAT; set Stripe Tax up in the dashboard first |
+
+**"Both" means every game.** The bundle was named when there were two games, and its settings keep that name so an existing site keeps working. Since parlor games came (#161), it gives all three, and so does every trial and free account. If you set Stripe up before then: rename the "Both games" product in Stripe to "All games" (hosts see its name on the payment page), and add the new prices to the products offered on the billing page (step 4).
 
 Set `PUBLIC_URL` too: Stripe sends hosts back to that address after paying.
 
 ### 3. The webhook
 Stripe tells the site about payments by calling it. Under **Developers → Webhooks**, add an endpoint:
 - **URL:** `https://your.domain/api/billing/webhook`
-- **Events:** `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`.
+- **Events:** `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed` and `charge.refunded`.
+
+  An endpoint made before `charge.refunded` was on this list needs it added (**Edit destination → Select events**), or a refunded party pass only ends when you press **Sync**.
 
 Copy its **signing secret** into `STRIPE_WEBHOOK_SECRET` and redeploy. The site refuses any webhook without a valid signature from that secret, so nobody else can fake a payment.
 
@@ -334,7 +342,7 @@ Under **Settings → Billing → Subscriptions and emails**, choose what happens
 2. As a host (not the admin, who never pays), open **Your account → Plans**, choose a plan and pay with Stripe's test card `4242 4242 4242 4242`, any future date and any CVC.
 3. You're sent back to the account page, which confirms the payment. **Plans & billing** shows the subscription and the webhook that arrived.
 
-If a webhook ever goes missing, the site still checks with Stripe when a renewal is overdue. You can also press **Sync** next to the host.
+If a webhook ever goes missing, the site still checks with Stripe when a renewal is overdue. You can also press **Sync** next to the host, which also finds a running pass that was refunded.
 
 ### 6. Going live
 1. Get the [terms, privacy and refund pages](#terms-privacy-and-refunds) ready: Stripe asks for them, and so does the law.
@@ -342,7 +350,11 @@ If a webhook ever goes missing, the site still checks with Stripe when a renewal
 3. In live mode, create the same products and prices, add the live webhook endpoint, and save the live customer portal.
 4. Swap in the live secret key, the live webhook secret and the live price ids, then redeploy.
 
-**Refunds** are made in the Stripe dashboard. Refunding a subscription's payment doesn't cancel it: cancel the subscription there as well, and the host's games end when it does. A refunded party pass runs out on its own within its hours (#147 would end it at once). The site's [refund policy](#terms-privacy-and-refunds) says when you give one.
+**Refunds** are made in the Stripe dashboard: open the payment, choose **Refund**, and refund the whole amount.
+- **A party pass** ends at once when Stripe tells the site (`charge.refunded`). A partial refund, as a goodwill gesture, leaves it running.
+- **A subscription:** refunding its payment doesn't cancel it. Cancel the subscription there as well (immediately, not at the period's end), and the host's games end when it does.
+
+The site's [refund policy](#terms-privacy-and-refunds) refunds a payment no game was started with, within the refund days. **Plans & billing** shows it for each payment: the **Last payment** column says when it was paid, how many games were started since, and until when it's refundable. A game counts from the moment it began (the evening begun, or the clock started), even if the host deleted the party afterwards; games from before this update count from when their party was made.
 
 ## Terms, privacy and refunds
 
@@ -378,7 +390,7 @@ Commit and redeploy to publish a change. To edit them on the server instead, mou
 **4. In Stripe:**
 - Under **Settings → Business → Public details**, add the addresses of your terms and privacy pages (`https://your.domain/terms`, `https://your.domain/privacy`): Stripe shows them on receipts and its pages.
 - **United States only:** the terms say hosts must live in the US. To refuse cards issued elsewhere, add a Radar rule such as `Block if :card_country: != 'US'` (**More → Radar → Rules**; custom rules may need Radar for Fraud Teams).
-- **Giving a refund:** see **Refunds** at the end of [Payments with Stripe](#payments-with-stripe). To check a payment was unused, **Admin hub → Hosts** shows when each host last made a party: if that's before the payment, nothing was started with it.
+- **Giving a refund:** see **Refunds** at the end of [Payments with Stripe](#payments-with-stripe). To check a payment was unused, **Admin hub → Plans & billing** shows how many games were started since each payment.
 
 ## Updating
 

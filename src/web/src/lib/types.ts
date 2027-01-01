@@ -384,6 +384,10 @@ export interface PartyInfo {
   kind: GameKind
   /** Whether people can watch the TV on their own devices (#112). */
   allowSpectators: boolean
+  /** Whether guests can add a costume selfie (#150): off at first for a Family party, until the host says the parents are OK */
+  selfiesAllowed: boolean
+  /** Whether people can still join now: in the lobby, or all evening for parlor games (#156) */
+  canJoin: boolean
 }
 
 /** Someone watching the TV (#112): their token opens only the TV's view and the cheers. */
@@ -412,7 +416,7 @@ export interface CheerEvent {
 }
 
 /** Kinds of game night. Escape rooms (#67) are on their way. */
-export type GameKind = 'mystery' | 'escapeRoom'
+export type GameKind = 'mystery' | 'escapeRoom' | 'parlor'
 
 export interface SeatResponse {
   seatId: string
@@ -436,6 +440,7 @@ export type AccessPlan = 'admin' | 'free' | 'subscription' | 'pass' | 'trial' | 
 export interface AccessView {
   mysteries: boolean
   escapeRooms: boolean
+  parlor: boolean
   plan: AccessPlan
   /** When the plan shown ends; null when it doesn't */
   endsAt: string | null
@@ -448,16 +453,20 @@ export interface AccessView {
 }
 
 // ---- Payments (#101, Billing/*.cs)
-export type PaidStatus = 'active' | 'trialing' | 'ending' | 'pastDue' | 'ended'
+export type PaidStatus = 'active' | 'trialing' | 'ending' | 'pastDue' | 'ended' | 'refunded'
 export type BillingPlan =
   | 'mysteriesMonthly'
   | 'mysteriesYearly'
   | 'escapeRoomsMonthly'
   | 'escapeRoomsYearly'
+  | 'parlorMonthly'
+  | 'parlorYearly'
+  /** Every game: it's called "both" from when there were two */
   | 'bothMonthly'
   | 'bothYearly'
   | 'mysteriesPass'
   | 'escapeRoomsPass'
+  | 'parlorPass'
   | 'bothPass'
 export type PlanKind = 'subscription' | 'pass'
 export type PlanInterval = 'month' | 'year'
@@ -467,6 +476,7 @@ export interface PlanOfferView {
   id: BillingPlan
   mysteries: boolean
   escapeRooms: boolean
+  parlor: boolean
   kind: PlanKind
   interval: PlanInterval | null
   /** In the currency's smallest unit (cents) */
@@ -529,12 +539,19 @@ export interface AdminPaidRow {
   kind: GrantKind
   mysteries: boolean
   escapeRooms: boolean
+  parlor: boolean
   status: PaidStatus | null
   startsAt: string
   endsAt: string | null
   renewsAt: string | null
   inEffect: boolean
   dashboardUrl: string | null
+  /** When its latest payment's time began (#147): a pass's payment, a subscription's last renewal */
+  periodStart: string | null
+  /** Games started with that payment, for the refund policy; null when that isn't known yet */
+  gamesSince: number | null
+  /** Until when the policy refunds that payment in full; null when it doesn't (used, too late, not paid) */
+  refundableUntil: string | null
 }
 
 /** What the sign-in page can offer on this server. */
@@ -563,6 +580,7 @@ export interface AccountView {
 export interface AccountUsage {
   mysteriesThisMonth: number
   escapeRoomsThisMonth: number
+  parlorThisMonth: number
   partiesAllTime: number
   aiSpentThisMonthUsd: number
   aiBudgetUsd: number
@@ -599,7 +617,7 @@ export interface InviteView {
   status: InviteStatus
   usedBy: string | null
   usedAt: string | null
-  /** The account gets both games free for good, instead of the free trial */
+  /** The account gets every game free for good, instead of the free trial */
   freeAccess: boolean
 }
 
@@ -637,7 +655,7 @@ export interface HostView {
 export interface AdminOverview {
   hosts: { total: number; newThisWeek: number; newThisMonth: number; active: number }
   plans: { plan: AccessPlan; hosts: number }[]
-  parties: { liveNow: number; mysteries: number; escapeRooms: number; guests: number }
+  parties: { liveNow: number; mysteries: number; escapeRooms: number; parlor: number; guests: number }
   /** Games played to the end, per week (Monday, UTC), oldest first. */
   weeks: { week: string; mysteries: number; escapeRooms: number }[]
   ai: { spentUsd: number; budgetPerHostUsd: number; calls: number; failed: number }
@@ -774,6 +792,8 @@ export interface UsageGroup {
 
 export interface UsageReport {
   budgetUsd: number
+  /** Each plan's own monthly AI allowance (#147); null where the plan uses budgetUsd */
+  planBudgetsUsd: { trial: number | null; pass: number | null; subscription: number | null }
   since: string
   totalCostUsd: number
   byMonth: UsageGroup[]
@@ -922,6 +942,8 @@ export interface EscapeRoomSummary {
   coverUrl: string | null
   /** The admin shared it with every host. On other hosts' shelves it sits with the built-in rooms */
   shared: boolean
+  /** Some puzzles have handouts (#153), so the host can print the escape kit. Whether, not how many */
+  printable: boolean
 }
 
 /** Where a room in My escape rooms comes from. */
@@ -1070,6 +1092,24 @@ export interface EscapePuzzleView {
   final: boolean
   /** Once it's solved, in a stage with a final lock: the mark and digit it left for that lock */
   mark: EscapeMarkView | null
+  /** Its handout (#153), or null when it has none */
+  handout: EscapeHandoutView | null
+}
+
+/**
+ * A puzzle's handout (#153). With the kit printed, only which envelope to open: the paper has the rest.
+ * On the screens, what's on it.
+ */
+export interface EscapeHandoutView {
+  title: string
+  /** Its envelope's number while the party plays with the printed kit; null when it's on the screens */
+  envelopeNumber: number | null
+  /** What's written on it, when it's on the screens */
+  text: string | null
+  /** Its picture, when it's on the screens and one has been painted or uploaded */
+  pictureUrl: string | null
+  /** What the picture shows, for players who can't see it (with pictureUrl only) */
+  picture: string | null
 }
 
 /** A mark a solved puzzle left for its stage's final lock ("⚓" and 7) */
@@ -1203,6 +1243,14 @@ export interface EscapeStageView {
   searchPenaltySeconds: number
   /** The AI's clip of the stage in front of the group (never a later one), played silently in place of its picture at the reveal, or null */
   stageFilmUrl: string | null
+  /** The host printed the escape kit (#153): handouts are in envelopes, and the cards say which one to open */
+  printedHandouts: boolean
+}
+
+/** What the host's kit panel shows (#153): how many envelopes this game has, and whether the party plays with them. */
+export interface EscapeKitInfo {
+  envelopes: number
+  printed: boolean
 }
 
 /** What a room's media place holds (C# MediaKind; a room never holds a "photo", which is a guest's selfie). */
@@ -1220,6 +1268,8 @@ export interface RoomMediaSlot {
   /** Someone uploaded it, rather than the AI painting it */
   uploaded: boolean
   sizeBytes: number | null
+  /** For a handout's picture (#153): the handout's title */
+  handout: string | null
 }
 
 export interface MediaLimits {
@@ -1474,4 +1524,172 @@ export interface EscapeInsights {
   escaped: number
   /** In stage order. averageSeconds: from the stage opening to the solve; hintRate: share of games that bought a hint; stuck: games that ran out of time on it */
   puzzles: { puzzleId: string; title: string; stageTitle: string; plays: number; solved: number; averageSeconds: number | null; hintRate: number; stuck: number }[]
+}
+
+// ---- Parlor games (#156): mirrors ButlerDidIt.Parlor/Engine/ParlorViews.cs
+
+/** A parlor game: its name and rules come from the server, which is the one place they're written. */
+export interface ParlorGame {
+  id: string
+  title: string
+  icon: string
+  summary: string
+  minPlayers: number
+  maxPlayers: number
+}
+
+export type ParlorPhase = 'lobby' | 'playing' | 'finished'
+export type Pace = 'normal' | 'quick' | 'relaxed' | 'noClock'
+export type RelayStage = 'passing' | 'reveal' | 'scores'
+export type RelayTaskKind = 'draw' | 'guess'
+export type PageKind = 'drawing' | 'guess' | 'blank'
+
+/** One line, from finger down to finger up, on a 1000 × 1000 page. */
+export interface Stroke {
+  color: number
+  width: number
+  /** x, y, x, y… */
+  points: number[]
+}
+
+export interface Drawing {
+  strokes: Stroke[]
+}
+
+/** The TV: public to everyone in the room. */
+export interface ParlorStageView {
+  version: number
+  phase: ParlorPhase
+  rating: ContentRating
+  players: ParlorPlayerView[]
+  round: number
+  /** The game being played, or the last one; null before the first round */
+  game: ParlorGame | null
+  pace: Pace
+  /** The host can start a round now */
+  betweenRounds: boolean
+  relay: RelayView | null
+  flock: FlockView | null
+  serverNow: string
+}
+
+export interface ParlorPlayerView {
+  seatId: string
+  name: string
+  photoUrl: string | null
+  score: number
+  /** Playing this round. Someone who came late is in from the next one */
+  inRound: boolean
+}
+
+export interface RelayView {
+  stage: RelayStage
+  step: number
+  steps: number
+  deadline: string | null
+  /** While the pads are passed: who has handed in their page. Never what's on it */
+  seats: { seatId: string; name: string; done: boolean }[]
+  /** In the reveal: the pad on the TV, as far as its pages have been turned */
+  pad: RelayPadView | null
+  padCount: number
+}
+
+export interface RelayPadView {
+  /** Which pad it is, from 0: sent back with every tap */
+  number: number
+  ownerSeatId: string
+  ownerName: string
+  /** The secret phrase it started with */
+  phrase: string
+  /** Only the ones turned so far */
+  pages: RelayPageView[]
+  pageCount: number
+  /** Its owner's favorite page, once picked */
+  favorite: number | null
+  /** The pages its owner can choose between, once every page is turned */
+  canPick: number[]
+}
+
+/** A page that has been turned. A hidden one comes without what's on it. */
+export interface RelayPageView {
+  seatId: string
+  name: string
+  kind: PageKind
+  drawing: Drawing | null
+  text: string | null
+  hidden: boolean
+}
+
+/** One player's phone: the TV's view, and what only they may see. */
+export interface ParlorPlayerScreen {
+  version: number
+  stage: ParlorStageView
+  seatId: string
+  /** Doodle Relay: what to do with the pad in front of them; null when there's nothing to do */
+  task: RelayTaskView | null
+  /** Flock Together: their own answer to this question; null when they aren't in the round */
+  answer: FlockAnswerView | null
+}
+
+export interface RelayTaskView {
+  round: number
+  step: number
+  kind: RelayTaskKind
+  /** The words to draw */
+  phrase: string | null
+  /** The drawing to guess */
+  drawing: Drawing | null
+  /** It's the secret phrase itself, not someone's guess */
+  first: boolean
+}
+
+export type FlockStageName = 'answering' | 'sorting' | 'counted' | 'scores'
+
+/** A round of Flock Together on the TV. */
+export interface FlockView {
+  stage: FlockStageName
+  /** Which question it is, from 0: sent back with every tap */
+  number: number
+  count: number
+  question: string
+  deadline: string | null
+  seats: FlockSeatView[]
+  /** The answers, once the question has closed: the biggest flock first. Empty until then */
+  flocks: FlockGroupView[]
+  /** Who didn't answer, once it has closed */
+  silent: string[]
+  /** Who has just been handed the Odd Duck, once the flocks are counted */
+  newDuck: string | null
+}
+
+export interface FlockSeatView {
+  seatId: string
+  name: string
+  /** Has answered. Never what */
+  done: boolean
+  /** So far this round */
+  feathers: number
+  duck: boolean
+  /** Once the round is over: what it gave them */
+  points: number | null
+}
+
+export interface FlockGroupView {
+  id: number
+  /** The different ways they put it, as typed. Empty when the host has hidden them */
+  answers: string[]
+  members: { seatId: string; name: string }[]
+  /** Put together by the host, so it can be taken apart */
+  merged: boolean
+  hidden: boolean
+  /** Once counted: everyone in it earned a feather */
+  feather: boolean
+}
+
+export interface FlockAnswerView {
+  round: number
+  question: number
+  /** What this player said; null before they've answered */
+  text: string | null
+  canAnswer: boolean
 }

@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace ButlerDidIt.Escape.Tests;
+namespace ButlerDidIt.Tests.Shared;
 
 /// <summary>What a screen would actually show, for the privacy tests.</summary>
 public static class ViewText

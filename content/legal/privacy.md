@@ -13,7 +13,7 @@
 
 # Privacy Policy
 
-_Last updated: October 7, 2026_
+_Last updated: January 1, 2027_
 
 This policy explains what {{Operator}} ("we", "us") collects when you use {{SiteName}} at {{SiteUrl}}, why, who else sees it, how long we keep it, and the choices you have.
 
@@ -31,7 +31,7 @@ The short version: we collect what the games need and little else. We don't sell
 **If you're a guest (no account)**
 
 - the name you type to join a party. A first name or a nickname is all the game needs;
-- what you do in the game: the character you play, your accusations and puzzle answers, and any questions you ask the characters;
+- what you do in the game: the character you play, your accusations and puzzle answers, any questions you ask the characters, and in the parlor games, what you draw and write;
 - your private notes, if you write any;
 - a costume selfie, only if you choose to add one (see below);
 - a rating of the game and, on Adults games only, a short comment. These are stored without your name.
@@ -43,8 +43,9 @@ The short version: we collect what the games need and little else. We don't sell
 ## Costume selfies
 
 - **Optional.** A guest can add a photo of their costume; nobody has to.
+- **Off at Family parties until the host turns them on.** Their guests may be children, so the host turns selfies on only once the children's parents are happy for them to share a photo, and we record when the host said so. Turning them off deletes the selfies taken so far.
 - **Cleaned before anyone sees it.** Our server makes a fresh, smaller copy of the photo and throws the original away. The copy carries none of the hidden information phones add to photos, such as where it was taken.
-- **Seen only at that party:** on the host's TV, on the phones at the party, and on the party's recap page if the host shares its link.
+- **Seen only at that party:** on the host's TV (and by anyone the host lets watch it), on the phones at the party, and, except at Family parties, on the party's recap page if the host shares its link.
 - **Yours to remove.** Remove it from your phone at any time, and it's deleted from our server straight away.
 - **Deleted automatically** {{FinishedPartyDays}} days after the party, or {{IdlePartyDays}} days after it was last used if it never finished.
 - **Never sent to an AI provider,** and never used for anything else.
@@ -60,7 +61,7 @@ The short version: we collect what the games need and little else. We don't sell
 
 ## Who else sees it
 
-**The people at your party.** Everyone at a party sees the names at that party, on the TV and on the phones. The host sees the guests' names and how the game went. Notes stay on their writer's phone. A recap page shows the names and selfies of that party to anyone the host gives its link to, and the host can stop sharing it at any time.
+**The people at your party.** Everyone at a party sees the names at that party, on the TV and on the phones. The host sees the guests' names and how the game went. Notes stay on their writer's phone. In the parlor games, drawings, guesses and answers are shown to everyone at the party, with the name of whoever made them; the host can hide any of them. A recap page shows the names of that party, and its selfies unless it was a Family party, to anyone the host gives its link to, and the host can stop sharing it at any time.
 
 **The services that help us run the site.** Each gets only what its job needs, and may use it only to do that job for us:
 
@@ -76,6 +77,7 @@ We don't sell personal information, and we don't share it for advertising.
 
 - **Games that never finished** are deleted, with everything their guests shared, {{IdlePartyDays}} days after they were last used.
 - **Finished games** lose their guests' notes, selfies and places at the party {{FinishedPartyDays}} days after the party. The game's outcome and the names guests typed stay, so the host's recap keeps working, until the host deletes their account (or asks us to delete it sooner).
+- **Parlor-game drawings, guesses and answers** are kept until the next round begins or the host ends the evening at the latest, and then deleted. The scores stay.
 - **Leaderboards** keep times and the number of players. The players' names are shown only to the host who ran the game.
 - **Ratings and play statistics** are kept without names.
 - **Host accounts** are kept until you delete yours. Deleting your account removes your account, your plan, your parties with their guests' information, and your own mysteries, rooms and files. We keep leaderboard times and the record of AI costs without your name. Stripe keeps its own records of your payments, as tax law requires.
@@ -92,11 +94,11 @@ When the site's AI features are on, the AI providers listed above receive the te
 
 - **Hosts must be 18 or older.** We don't knowingly let anyone younger create an account.
 - **Family games are made so that children can play as guests,** at a party run by an adult who invited them. Guests don't create accounts and never give us an email address.
-- **For children under 13, the adult in charge decides what's shared.** We suggest a nickname rather than a real name, and a costume selfie only with a parent's permission. Family games never ask guests to type comments.
+- **For children under 13, the adult in charge decides what's shared.** We suggest a nickname rather than a real name. At Family parties, costume selfies are off until the host confirms the children's parents are happy for them to share a photo, and a Family party's recap never shows them. Family games never ask guests for comments about the game. In the parlor games, children draw and type guesses that the whole party sees, and the host can hide any of them.
 - **Everything a guest shares is deleted automatically,** as described above. A parent can ask us to delete it sooner: email {{ContactEmail}} with the party's code or the host's name.
 - If you think a child under 13 gave us personal information without a parent's permission, contact us and we'll delete it.
 
-<!-- REVIEW: COPPA. The site isn't aimed at children for sign-up, but Family games are meant for them as guests, and a photo of a child is "personal information" under COPPA. The design keeps it small (no accounts, nicknames, optional photos deleted automatically), but ask whether you need the host to confirm a parent's consent before a child's selfie, and whether this section is enough. -->
+<!-- REVIEW: COPPA. The site isn't aimed at children for sign-up, but Family games are meant for them as guests, and a photo of a child is "personal information" under COPPA. The design keeps it small (no accounts, nicknames, optional photos deleted automatically). At Family parties selfies are off until the host confirms the parents' OK (#150), and their recaps show no photos. Ask whether the host's word is enough, or whether consent must come from each parent ("verifiable parental consent"), and whether this section is enough. The parlor games (#156) add drawings and short typed guesses by guests, seen only by that party and deleted with the round: check they're covered too. -->
 
 ## Your choices and rights
 

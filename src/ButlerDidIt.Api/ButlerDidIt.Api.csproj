@@ -4,6 +4,7 @@
     <ProjectReference Include="..\ButlerDidIt.Game\ButlerDidIt.Game.csproj" />
     <ProjectReference Include="..\ButlerDidIt.Ai\ButlerDidIt.Ai.csproj" />
     <ProjectReference Include="..\ButlerDidIt.Escape\ButlerDidIt.Escape.csproj" />
+    <ProjectReference Include="..\ButlerDidIt.Parlor\ButlerDidIt.Parlor.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -26,6 +27,11 @@
     <PackageReference Include="QRCoder" Version="1.8.0" />
     <PackageReference Include="QuestPDF" Version="2026.9.1" />
     <PackageReference Include="Stripe.net" Version="53.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Fonts for the PDFs: QuestPDF registers the font files it finds in the app's own folder (and ignores the system's). -->
+    <None Update="Fonts\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <PropertyGroup>

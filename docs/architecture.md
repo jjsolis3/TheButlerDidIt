@@ -126,7 +126,7 @@ The hub accepts both identities at once (`AuthPolicies.PartyMember`), so the hos
 - **Download my data** is a JSON file of the account, its parties, mysteries, rooms, escapes and monthly AI use. It leaves out guests' names and notes, which belong to the guests.
 - **Deleting** an account first cancels any subscription at the payment provider (#101; if Stripe can't be reached, nothing is deleted), then removes its plans, its parties (with seats, notes and selfie files, via `RetentionWorker.DeletePartyAsync`), its own mysteries and rooms, and their art. Leaderboard times and AI costs are kept without the name. The admin account can't be deleted.
 
-**Plans and access** (`Plans/Access.cs`, #100). Hosts pay for murder mysteries, escape rooms or both. Access is a set of **grants** (`AccessGrants`), each with its games (`GameAccess` flags), kind, start and end:
+**Plans and access** (`Plans/Access.cs`, #100). Hosts pay for murder mysteries, escape rooms, parlor games, or the bundle of all three (`Both` in the code and the settings, from when there were two). Access is a set of **grants** (`AccessGrants`), each with its games (`GameAccess` flags), kind, start and end:
 
 | Kind | Games | Lasts | Comes from |
 |---|---|---|---|
@@ -149,6 +149,8 @@ The hub accepts both identities at once (`AuthPolicies.PartyMember`), so the hos
 - **Plans** are the nine slots in `BillingPrices` (each game and both, monthly and yearly, and passes); a slot with no price isn't sold. Amounts come from Stripe (`BillingCatalog`, cached 10 minutes), and a subscription on an older price of the same Stripe product keeps its games. The admin's **Plans & billing** tab flags a price that can't be sold as set up (missing, archived, wrong mode, wrong kind or interval).
 - **One subscription per host**; changes go through the portal, which prorates. Bought during the free trial, a subscription's first payment waits for the trial's end (`subscription_data.trial_end`).
 - **The renewal terms where the host agrees** (#103): next to the plans, and on Stripe's page by the pay button (`CheckoutRequest.Notice`, sent as Checkout's `custom_text.submit`): how the plan renews or ends, and links to the terms and refund policy.
+- **Refunds** (#147): a pass refunded in full ends at once (`PaidStatus.Refunded`). Stripe's `charge.refunded` names the payment intent; `CheckoutForPaymentAsync` finds the checkout it was made at, and the checkout, read fresh with its charge (`payment_intent.latest_charge`), says whether it's refunded. A pass refunded before its own webhook arrived is never given. The admin's Sync also re-reads running passes, for a refund whose webhook was lost. A refunded subscription needs nothing here: the admin cancels it too.
+- **Was a payment used?** (#147) The refund policy refunds a payment no game was started with. `GameStarts` records each game as it leaves the lobby (in the same save as the state, in `PartyRuntime.ChangeAsync`), apart from the party, which a host can delete. Each paid grant keeps its `PeriodStart` (a pass's payment, a subscription's current period), and `PaidAccess.UseOf` counts the host's starts from then until the grant ended, of the games it gives. The admin's tab shows them, with the date the refund runs out.
 
 **Terms, privacy and refunds** (`Legal/LegalPages.cs`, #103). `/terms`, `/privacy` and `/refunds` show Markdown files from `content/legal` (or `Legal:Folder`), through `GET /api/legal/{page}` (public):
 - **The owner edits words, not code.** Notes for the owner are HTML comments, stripped on the server, so they never reach a browser.
@@ -270,7 +272,7 @@ Only a mystery that passes is saved, as a `ScenarioEntity` with `Source = AiGene
 **Keys and costs:**
 - API keys are encrypted with ASP.NET Data Protection (`AiKeyProtector`) before they reach the database.
 - Every call is logged in `AiUsage` with tokens and an estimated cost from the admin's price list.
-- `DbAiBudget` refuses new calls once a host's monthly budget is used.
+- `DbAiBudget` refuses new calls once a host's monthly budget is used. Each plan can have its own (`Plans:AiBudgetUsd:Trial`, `:Pass`, `:Subscription`, #147; `AiAllowance`): a plan left out uses `Ai:MonthlyBudgetUsd`, and with several plans at once the most generous counts.
 
 **Tests without an API key:** the `Fake` provider (`FakeChatClient`) returns canned answers, keyed on the `TASK:` line every prompt starts with. It is only allowed when `Ai:AllowFakeProvider=true`, which the test suites and Playwright set.
 
@@ -338,8 +340,14 @@ Piper and Stable Diffusion are logged as free, like Ollama. "Test connection" on
 **Voiced NPC answers** are made on demand, after the answer text is stored: the stage shows the text immediately and plays the clip when it arrives (it waits a few seconds for it, then falls back to the browser's voice).
 
 **Costume selfies** (`POST /api/seat/photo`, seat token) are decoded and re-encoded with SkiaSharp. That drops every bit of metadata, including GPS location; the photo is turned upright and shrunk to 640 px. Only the URL goes into the game state (`SetPlayerPhoto`).
+- **Family parties start with them off** (#150, `Party.SelfiesAllowed`): their guests may be children, and a child's photo needs a parent's OK (COPPA). The host turns them on (`PUT /api/parties/{code}/selfies`), which at a Family party needs `parentsOk` and records `SelfiesConsentAt`. Other parties start with them on.
+- **The switch is checked under the party's lock**, as the upload saves the photo into the state, so no selfie gets in once they're off. Switching off clears every selfie through `SetPlayerPhoto` and deletes the files. Removing your own selfie always works.
+- **Phones learn it** from `PartyInfo.SelfiesAllowed` (read again after each reconnect) and the `selfies` hub message, and show the selfie card only while it's on.
+- **A Family party's recap has no selfies** (`RecapEndpoints`, both games): a recap link can travel far beyond the party.
 
-**The printable kit** (`/api/parties/{code}/kit/*.pdf`, host only) is drawn with QuestPDF: invitations with a QR code (QRCoder), name tags, character booklets (with secrets) and clue cards with a sealed solution.
+**The printable kit** (`/api/parties/{code}/kit/*.pdf`, host only) is drawn with QuestPDF: invitations with a QR code (QRCoder), name tags, character booklets (with secrets) and clue cards with a sealed solution. Escape rooms have their own kit of handouts (`EscapeKit`, below).
+- **Fonts:** QuestPDF (since 2026.9) uses only fonts registered with it, never the system's, so the output doesn't depend on the server. It finds font files in the app's folder: DejaVu Sans ships in `src/ButlerDidIt.Api/Fonts` (copied to the output) for the cipher symbols, which Lato lacks. Noto Color Emoji, too big for the repository, is registered from the system when it's installed (the Docker image installs it).
+- **Missing glyphs print blank** (`Settings.ThrowOnMissingTextGlyphs = false`): one emoji typed into a handout must not fail the whole kit. `EscapeKitTests` reads the bundled font's character map to prove every cipher symbol is in it.
 
 **Toast prompts** are a `toast` cue type. `ViewProjector` drops them unless the host switched on drinking prompts, which is always off for Family parties. Every toast carries a non-alcoholic alternative.
 
@@ -411,20 +419,21 @@ Everything here is off by default: one server behaves exactly as described above
 
 ## 14. Game kinds: one platform, several games
 
-A party has a `GameKind`: `Mystery` or `EscapeRoom` (#67). Everything around the game is shared, and only the rules and screens differ per kind:
+A party has a `GameKind`: `Mystery`, `EscapeRoom` (#67) or `Parlor` (#156). Everything around the game is shared, and only the rules and screens differ per kind:
 
 | Shared by every game (the platform) | Per game |
 |---|---|
-| Host accounts, join codes, seats and seat tokens, the hub and its groups, reconnects | The pure rules engine (`ButlerDidIt.Game` for mysteries, `ButlerDidIt.Escape` for escape rooms) |
+| Host accounts, join codes, seats and seat tokens, the hub and its groups, reconnects | The pure rules engine (`ButlerDidIt.Game` for mysteries, `ButlerDidIt.Escape` for escape rooms, `ButlerDidIt.Parlor` for parlor games) |
 | `PartyRuntime`: the party lock, load, save (state, status, next wake-up), broadcast | Its views and their privacy rules (`ViewProjector` for mysteries) |
 | Joining, removing a seat, costume selfies, the ticker, retention | Its hub actions and pages (the mystery's `PartyService`, dealer, AI game master, kit, recap) |
-| AI gateway, media pipeline, scaling, backups | Its content (scenarios, and later escape rooms) |
+| AI gateway, media pipeline, scaling, backups | Its content (scenarios, escape rooms, parlor decks) |
 
 **How a game plugs in:**
 - **The module:** a game is an `IGameModule` (`src/ButlerDidIt.Api/Games/`). It loads a party's row into a `GameSession`, which gives the platform what it needs:
   - the seats, status and next wake-up;
   - the stage and player views;
-  - the four commands every game supports: add or remove a player, set a player's photo, and tick.
+  - the four commands every game supports: add or remove a player, set a player's photo, and tick;
+  - whether people may join once it has begun (`OpenToLatecomers`, off unless a game says so). `PartyInfo.CanJoin` tells the join page.
 - **Registration:** `GameModules` finds the module by the party's kind. A kind with no module is a friendly "can't run … games yet", not a crash.
 - **The mystery:** `MysteryModule` wraps the existing engine. `PartyService` keeps its mystery-typed API (`ExecuteAsync`, `ChangeAsync`, `PartySnapshot`) on top of `PartyRuntime`, and refuses parties of another kind. So a mystery action can never run against another game.
 - **The front end:**
@@ -461,6 +470,11 @@ A party has a `GameKind`: `Mystery` or `EscapeRoom` (#67). Everything around the
   - `EscapeService` runs escape commands (and refuses other kinds of party);
   - the hub's escape actions are in `PartyHub.Escape.cs`;
   - rooms are listed at `/api/escape-rooms`, and a party is created with `POST /api/parties/escape`.
+- **Handouts and the escape kit** (#153): a puzzle's `handout` (title, text, picture description) is built with the puzzle, so its text takes the variant's `handoutText` and the generators' placeholders, and `{cipher}` can live there instead of the prompt.
+  - **The projector** sends a handout only with its puzzle, so only once it's in sight. With `EscapeState.PrintedHandouts` it sends just the title and envelope number (`EscapeHandoutView`), since the paper has the rest.
+  - **Envelopes** are numbered by `Handouts.Envelopes` from the built and cut room, so the PDF and the screens always agree. `OpenEnvelopes` logs "📩 Open envelope n" as each comes into sight.
+  - **Printing** is set when the party is created (`CreateEscapePartyRequest.PrintHandouts`, ignored on video calls), or in the lobby with the hub's `EscapeHandouts`. During play it can only go back to the screens (`SetPrintedHandouts`).
+  - **The kit** (`Kit/EscapeKit.cs`, host only) draws the party's own handouts with their pictures (`EscapeArt.Handout`, painted by `EscapeMediaPlan` or uploaded as a room media slot) and envelope labels. Neither the shelf nor any public view counts handouts, since that would tell players how many puzzles are still hidden: `/api/parties/{code}/escape-kit` tells the host.
 - **Front end:** `src/web/src/escape/` holds the shelf, the TV (`EscapeStage`) and the phone (`EscapePhone`). The game routes pick them by `PartyInfo.kind`. The shelf (`RoomShelf`, `useRoomShelf`) is shared by the landing page and the host page:
   - Each card shows the room's cover picture once the media pipeline has painted one (`EscapeRoomSummary.CoverUrl`, read in one query for the whole shelf). Until then it shows a backdrop and an icon for the room's mood, keyed by its soundscape (`moods.ts`, shared with `SceneView`), so a room the AI wrote gets one too.
   - Covers are safe to show anyone: they're drawn only from text the TV shows before the game starts.
@@ -610,3 +624,20 @@ A party has a `GameKind`: `Mystery` or `EscapeRoom` (#67). Everything around the
   - An edit saved on another server therefore reaches this one's next command; `EscapeEditorTests` checks this, and fails with the old "cached for ever" rule.
   - A deleted room is now gone on every server at once.
 
+### Parlor games
+
+Quick games for the whole room (#156). One party is a whole **evening**: people join once, and each round is one game, picked on the TV. So there's one `GameKind` for all of them, and the lobby, latecomers, rounds and scores are written once. A new game adds its rules and its screens; [Parlor games](parlor-games.md) says how.
+
+- **The engine** (`ButlerDidIt.Parlor`) is pure, like the others: `ParlorEngine.Apply(state, decks, command)`. `ParlorState` holds the players with their scores, the round's number, the prompts already used, and each game's current round in its own property (`Relay` for Doodle Relay, `Flock` for Flock Together). Only one is ever set. Every round is an `IParlorRound`, which says what the evening needs to know whichever game it is: who's in it, whether people are working against its clock, and whether it's over.
+- **Doodle Relay** (`DoodleRelay`): a pad per player. In step `s`, pad `i` is with player `i + s − 1`, so nobody gets the same pad twice, for as many steps as there are players (8 at most).
+  - **What a player does follows from the last page with anything on it,** not from the step: words are drawn, a drawing is guessed. So a blank page (time ran out, the phone slept, the player left) never breaks the chain; the next player works from the page before.
+  - **A step closes** when everyone has handed in, or `Grace` (4 seconds) after its time is up. Phones hand in what they have when they see the time run out, and the grace lets that arrive. Without a clock, the host's **Call time** does the same.
+  - **Every tap says what it's about** (round and step, or pad and page). Phones, the TV and the clock race each other, so a tap that comes too late changes nothing and isn't an error.
+- **Flock Together** (`FlockTogether`, #157): six questions a round, and everyone wants to say what most people say.
+  - **The same answer** is a rule (`LooseText.SameThing`): capitals, punctuation, spaces, a leading article and a plural don't matter. It doesn't guess at meaning. "Puppy" and "dog" are the host's call, so between the answers and the count they can put flocks together, take them apart, or hide one.
+  - **Counting** is a step of its own, so nothing is scored while the host is still sorting. Everyone in the biggest flock of two or more earns a feather, and so does every flock tied for it. The only one alone with their answer gets the Odd Duck from whoever had it.
+  - **Feathers become places** at the end of the round (3, 2 and 1 points, shared on ties; none for the duck's holder), so a round counts about as much toward the evening as one of Doodle Relay.
+- **Drawings are lines, not pictures** (`Drawing`): strokes on a 1000 × 1000 page, checked by `Drawing.Problem`. They're a few KB, so they live in the party's state. That means no uploads and no files to clean up, they're sharp on any screen, and the TV can draw them again in the order they were made. The phone takes out points that don't change a line (`simplify` in `ink.ts`). The hub's message limit is 64 KB, for the largest drawing allowed.
+- **Privacy is the game.** While the pads are passed, the TV gets only who's done, and a phone gets only the page it works from. Seats are listed as people joined, since the passing order would say whose drawing you're guessing. In the reveal, only the pages turned so far are sent. `DoodleRelayTests` walks a whole round and searches every screen after every page. In Flock Together the TV gets who has answered, and the answers only once the question has closed; `FlockTogetherTests` searches every screen after each answer comes in.
+- **The host can hide a page** from every screen: guests draw what they like, and children may be playing. Ending the evening deletes the last round's drawings.
+- **Access:** parlor games are a plan of their own (`GameAccess.Parlor`), or part of the bundle of every game. The `ParlorAccess` migration gave them to everyone who had both of the other games.

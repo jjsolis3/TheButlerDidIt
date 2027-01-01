@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import type { GameKind } from '../lib/types'
 
-const names: Record<GameKind, string> = { mystery: 'murder mystery', escapeRoom: 'escape room' }
+const names: Record<GameKind, string> = { mystery: 'murder mystery', escapeRoom: 'escape room', parlor: 'evening of parlor games' }
 
 /** Shown on the game screens for a kind of party this version of the app can't play yet. */
 export function UnsupportedGame({ kind }: { kind: GameKind }) {

@@ -4,6 +4,7 @@ using ButlerDidIt.Escape.Testing;
 using ButlerDidIt.Game;
 using ButlerDidIt.Game.Engine;
 using ButlerDidIt.Game.Scenarios;
+using ButlerDidIt.Tests.Shared;
 
 namespace ButlerDidIt.Escape.Tests;
 
@@ -295,6 +296,9 @@ public class PrivacyTests
         };
         foreach (var key in template.Stages.SelectMany(StageMedia))
             art[key] = $"/media/{Guid.NewGuid()}";
+        // And a picture for every handout (#153), so one sent early would show.
+        foreach (var p in template.Puzzles.Where(p => p.Handout is not null))
+            art[EscapeArt.Handout(p.Id)] = $"/media/{Guid.NewGuid()}";
 
         for (var step = 0; s.Phase == EscapePhase.Playing; step++)
         {
@@ -328,6 +332,15 @@ public class PrivacyTests
                     Assert.False(screen.Contains($"\n{p.Title}\n"), $"{p.Id} is out of sight, but its title was sent");
                     Assert.DoesNotContain(p.Prompt, screen);
                     foreach (var piece in p.Pieces) Assert.DoesNotContain(piece, screen);
+                }
+            // A handout (#153) shows only with its puzzle: never one of a later stage's, or of one out of sight.
+            var withArt = seats.Select(seat => GameJson.Serialize(EscapeProjector.Player(s, template, seat, T0, art))).Prepend(GameJson.Serialize(shown)).Select(ViewText.Decoded).ToList();
+            foreach (var p in played.Puzzles.Where(p => p.Handout is not null && !(current.Puzzles.Contains(p.Id) && EscapeEngine.Visible(s, p))))
+                foreach (var screen in withArt)
+                {
+                    Assert.False(screen.Contains($"\n{p.Handout!.Title}\n"), $"{p.Id}'s handout was sent before its puzzle");
+                    if (p.Handout.Text.Length > 0) Assert.DoesNotContain(p.Handout.Text, screen);
+                    Assert.DoesNotContain(art[EscapeArt.Handout(p.Id)], screen);
                 }
             foreach (var code in played.Puzzles.Where(p => p.Final is not null).SelectMany(p => p.Answers))
                 Assert.False(stageJson.Contains($"\n{code}\n"), "a final lock's code leaked");

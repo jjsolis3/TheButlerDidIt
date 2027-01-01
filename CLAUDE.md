@@ -1,6 +1,6 @@
 # The Butler Did It
 
-Murder-mystery party game: ASP.NET Core 10 + SignalR + EF Core/PostgreSQL back end, React + TypeScript (Vite, Tailwind) front end. See docs/architecture.md.
+Party games for one room and everyone's phones (murder mysteries, escape rooms, parlor games): ASP.NET Core 10 + SignalR + EF Core/PostgreSQL back end, React + TypeScript (Vite, Tailwind) front end. See docs/architecture.md.
 
 ## Commands
 
@@ -18,4 +18,5 @@ Murder-mystery party game: ASP.NET Core 10 + SignalR + EF Core/PostgreSQL back e
 - Track bugs, tech debt and follow-ups as GitHub issues (labels: `bug`, `enhancement`, `documentation`, `phase-N`, `ai`, `media`) and reference them in PRs.
 - Never send scenario data to browsers directly: add fields to `Views.cs` and copy them explicitly in `ViewProjector`. Extend `ViewProjectorTests` for anything private.
 - C# view records and `src/web/src/lib/types.ts` must stay in sync (camelCase, enums as camelCase strings).
-- Scenario JSON in `content/themes/` is validated at startup and in tests by `ScenarioValidator`; escape rooms in `content/escape/` by `EscapeRoomValidator` (which also proves each room can be escaped). Escape views live in `ButlerDidIt.Escape/Engine/EscapeViews.cs` and are mirrored in `types.ts`; extend `PrivacyTests` for anything private.
+- Scenario JSON in `content/themes/` is validated at startup and in tests by `ScenarioValidator`; escape rooms in `content/escape/` by `EscapeRoomValidator` (which also proves each room can be escaped); parlor-game decks in `content/parlor/` by `ParlorDecks.Problems`. Escape views live in `ButlerDidIt.Escape/Engine/EscapeViews.cs` and are mirrored in `types.ts`; extend `PrivacyTests` for anything private.
+- Parlor games (`src/ButlerDidIt.Parlor`): one party kind for all of them, a round at a time; views in `Engine/ParlorViews.cs`, mirrored in `types.ts`. Names live only in `ParlorGames.cs`, and are our own: never another maker's game title, cards or artwork. Adding a game: docs/parlor-games.md.

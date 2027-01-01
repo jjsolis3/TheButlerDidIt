@@ -122,7 +122,7 @@ How to set it up: "Payments with Stripe" in [deploy-coolify.md](deploy-coolify.m
 
 - **Checkout** is Stripe's hosted payment page. Card numbers never reach this server, which keeps PCI compliance to the simplest level.
 - **Customer Portal** is Stripe's hosted page for changing card, switching plan, cancelling and invoices, so there are no billing screens to build. Hosts reach it with **Manage billing** on their account page.
-- **What's sold:** subscriptions to murder mysteries, escape rooms or both, monthly or yearly, and a one-off party pass (72 hours by default). Each is a Stripe price id in the server's settings; a plan without one isn't sold, and the amounts are read from Stripe.
+- **What's sold:** subscriptions to murder mysteries, escape rooms, parlor games or all of them, monthly or yearly, and a one-off party pass (72 hours by default). Each is a Stripe price id in the server's settings; a plan without one isn't sold, and the amounts are read from Stripe.
 - **Stripe's word is the truth, read fresh.** The "payment succeeded" redirect is just a page the browser visits, and anyone can visit it. Access changes only from what Stripe says when asked. The webhook handler (`POST /api/billing/webhook`):
   - verifies the `Stripe-Signature` header, so a forged call is refused;
   - records each event id, because Stripe retries and a retried event must count once;

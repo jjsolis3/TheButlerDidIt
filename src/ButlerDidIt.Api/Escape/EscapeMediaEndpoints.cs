@@ -16,7 +16,8 @@ namespace ButlerDidIt.Api.Escape;
 /// <param name="StageId">The stage it belongs to, or null for the whole room (the cover, the intro video, the room's sound).</param>
 /// <param name="Url">What's there now, or null when it's empty.</param>
 /// <param name="Uploaded">Someone uploaded it, rather than the AI painting it.</param>
-public sealed record RoomMediaSlot(string Key, MediaKind Kind, string? StageId, string? StageTitle, string? Url, bool Uploaded, long? SizeBytes);
+/// <param name="Handout">For a handout's picture (#153): the handout's title.</param>
+public sealed record RoomMediaSlot(string Key, MediaKind Kind, string? StageId, string? StageTitle, string? Url, bool Uploaded, long? SizeBytes, string? Handout = null);
 
 /// <param name="CanEdit">The owner or the admin; for a built-in room, only the admin.</param>
 public sealed record RoomMediaView(string RoomId, bool CanEdit, bool BuiltIn, IReadOnlyList<RoomMediaSlot> Slots, MediaLimits Limits);
@@ -32,7 +33,10 @@ public sealed record RoomMediaView(string RoomId, bool CanEdit, bool BuiltIn, IR
 /// </summary>
 public static class EscapeMediaEndpoints
 {
-    /// <summary>Every place in the room for a picture, a video or a sound: three for the room, three for each stage.</summary>
+    /// <summary>
+    /// Every place in the room for a picture, a video or a sound: three for the room, three for each stage, and a picture for
+    /// each handout that has one (#153), with its stage.
+    /// </summary>
     public static IReadOnlyList<(string Key, MediaKind Kind, EscapeStage? Stage)> Slots(EscapeRoom room) =>
     [
         (EscapeArt.Cover, MediaKind.Image, null),
@@ -43,7 +47,8 @@ public static class EscapeMediaEndpoints
             (EscapeArt.Stage(s.Id), MediaKind.Image, s),
             (EscapeArt.StageVideo(s.Id), MediaKind.Video, s),
             (EscapeArt.StageAmbience(s.Id), MediaKind.Audio, s),
-        }),
+        }.Concat(s.Puzzles.Select(room.FindPuzzle).Where(p => p?.Handout?.Picture is { Length: > 0 })
+            .Select(p => (EscapeArt.Handout(p!.Id), MediaKind.Image, (EscapeStage?)s)))),
     ];
 
     public static void MapEscapeMediaEndpoints(this IEndpointRouteBuilder app)
@@ -155,7 +160,8 @@ public static class EscapeMediaEndpoints
         {
             var found = places.TryGetValue(s.Key, out var p);
             return new RoomMediaSlot(s.Key, s.Kind, s.Stage?.Id, s.Stage?.Title, found ? MediaStore.Url(p.AssetId) : null,
-                Uploaded: found && p.Uploaded, SizeBytes: found ? p.SizeBytes : null);
+                Uploaded: found && p.Uploaded, SizeBytes: found ? p.SizeBytes : null,
+                Handout: s.Key.StartsWith("handout:", StringComparison.Ordinal) ? room.FindPuzzle(s.Key["handout:".Length..])?.Handout?.Title : null);
         }).ToList();
         return new RoomMediaView(room.Id, canEdit, builtIn, slots, await MediaUploads.LimitsAsync(db, user, o, ct));
     }

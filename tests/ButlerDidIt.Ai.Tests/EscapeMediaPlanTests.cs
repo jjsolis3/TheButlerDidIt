@@ -5,11 +5,14 @@ using ButlerDidIt.Escape.Rooms;
 namespace ButlerDidIt.Ai.Tests;
 
 /// <summary>
-/// The pictures an escape room asks for (a cover and one per stage) and the game master's readings (the intro and each
-/// stage), made only from what the TV already shows.
+/// The pictures an escape room asks for (a cover, one per stage, and one per handout with a picture, #153) and the game
+/// master's readings (the intro and each stage), made only from what the TV already shows.
 /// </summary>
 public class EscapeMediaPlanTests
 {
+    private static IEnumerable<string> HandoutPictures(EscapeRoom room) =>
+        room.Puzzles.Where(p => p.Handout?.Picture is { Length: > 0 }).Select(p => EscapeArt.Handout(p.Id));
+
     private static readonly Lazy<List<EscapeRoom>> Library = new(() =>
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -21,12 +24,12 @@ public class EscapeMediaPlanTests
 
     [Theory]
     [MemberData(nameof(RoomIds))]
-    public void A_room_gets_a_cover_and_a_picture_per_stage(string roomId)
+    public void A_room_gets_a_cover_a_picture_per_stage_and_its_handouts_pictures(string roomId)
     {
         var room = Library.Value.Single(r => r.Id == roomId);
         var plan = EscapeMediaPlan.For(room, voices: false);
 
-        Assert.Equal([EscapeArt.Cover, .. room.Stages.Select(s => EscapeArt.Stage(s.Id))], plan.Select(i => i.Key));
+        Assert.Equal([EscapeArt.Cover, .. room.Stages.Select(s => EscapeArt.Stage(s.Id)), .. HandoutPictures(room)], plan.Select(i => i.Key));
         Assert.All(plan, i => Assert.Equal(AiRole.Illustrator, i.Role));
         Assert.All(plan, i => Assert.Contains(room.ArtStyle, i.Text));
         // The same room always asks for exactly the same pictures, so the media cache pays for each only once.
@@ -49,7 +52,7 @@ public class EscapeMediaPlanTests
         Assert.Equal(VoiceCasting.For($"game-master:{room.Id}", room.Host.Voice), plan[0].Voice);
 
         Assert.Empty(EscapeMediaPlan.For(room, voices: false, images: false)); // neither set up: nothing to make
-        Assert.Equal(plan.Count + room.Stages.Count + 1, EscapeMediaPlan.For(room).Count); // both: readings and pictures
+        Assert.Equal(plan.Count + room.Stages.Count + 1 + HandoutPictures(room).Count(), EscapeMediaPlan.For(room).Count); // both: readings and pictures
     }
 
     [Theory]
@@ -91,6 +94,8 @@ public class EscapeMediaPlanTests
                         $"{roomId}, puzzle set {seed}: a picture, clip or reading prompt gives away '{puzzle.Id}': {prompt}");
                     Assert.DoesNotContain(puzzle.Prompt, prompt);
                     Assert.All(puzzle.Pieces.Concat(puzzle.Hints), t => Assert.DoesNotContain(t, prompt));
+                    // A handout's text can carry a code; only the description of its picture is painted (#153).
+                    if (puzzle.Handout is { Text.Length: > 0 } h) Assert.DoesNotContain(h.Text, prompt);
                 }
             }
         }

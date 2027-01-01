@@ -32,21 +32,21 @@ public class AccessRulesTests
     [Fact]
     public void Grants_in_effect_add_up_and_the_most_lasting_one_names_the_plan()
     {
-        var access = Access.From(false, [Grant(GrantKind.Trial, GameAccess.Both, endsInDays: 3), Grant(GrantKind.Comp, GameAccess.Mysteries)], Now);
+        var access = Access.From(false, [Grant(GrantKind.Trial, GameAccess.All, endsInDays: 3), Grant(GrantKind.Comp, GameAccess.Mysteries)], Now);
         Assert.Equal((true, true, AccessPlan.Free, (DateTimeOffset?)null), (access.Mysteries, access.EscapeRooms, access.Plan, access.EndsAt));
 
-        // Two passes, one game each, make both games.
+        // Two passes, one game each, make those two games.
         var passes = Access.From(false, [Grant(GrantKind.Pass, GameAccess.Mysteries, endsInDays: 1), Grant(GrantKind.Pass, GameAccess.EscapeRooms, endsInDays: 2)], Now);
-        Assert.Equal((true, true, AccessPlan.Pass), (passes.Mysteries, passes.EscapeRooms, passes.Plan));
+        Assert.Equal((true, true, false, AccessPlan.Pass), (passes.Mysteries, passes.EscapeRooms, passes.Parlor, passes.Plan));
         Assert.Equal(Now.AddDays(2), passes.EndsAt); // the one that lasts longer
     }
 
     [Fact]
     public void Ended_revoked_and_future_grants_do_not_count()
     {
-        Assert.Equal(AccessPlan.TrialEnded, Access.From(false, [Grant(GrantKind.Trial, GameAccess.Both, startsInDays: -15, endsInDays: -1)], Now).Plan);
-        Assert.Equal(AccessPlan.None, Access.From(false, [Grant(GrantKind.Comp, GameAccess.Both, revoked: true)], Now).Plan);
-        var notYet = Access.From(false, [Grant(GrantKind.Pass, GameAccess.Both, startsInDays: 1, endsInDays: 4)], Now);
+        Assert.Equal(AccessPlan.TrialEnded, Access.From(false, [Grant(GrantKind.Trial, GameAccess.All, startsInDays: -15, endsInDays: -1)], Now).Plan);
+        Assert.Equal(AccessPlan.None, Access.From(false, [Grant(GrantKind.Comp, GameAccess.All, revoked: true)], Now).Plan);
+        var notYet = Access.From(false, [Grant(GrantKind.Pass, GameAccess.All, startsInDays: 1, endsInDays: 4)], Now);
         Assert.False(notYet.Mysteries || notYet.EscapeRooms);
         Assert.Equal(AccessPlan.None, Access.From(false, [], Now).Plan);
     }
@@ -55,8 +55,18 @@ public class AccessRulesTests
     public void The_admin_always_has_every_game()
     {
         var access = Access.From(true, [], Now);
-        Assert.Equal((true, true, AccessPlan.Admin), (access.Mysteries, access.EscapeRooms, access.Plan));
-        Assert.True(access.Allows(GameKind.EscapeRoom) && access.Allows(GameKind.Mystery));
+        Assert.Equal((true, true, true, AccessPlan.Admin), (access.Mysteries, access.EscapeRooms, access.Parlor, access.Plan));
+        Assert.All(Enum.GetValues<GameKind>(), kind => Assert.True(access.Allows(kind)));
+    }
+
+    [Theory]
+    [InlineData(GameAccess.Mysteries, GameKind.Mystery)]
+    [InlineData(GameAccess.EscapeRooms, GameKind.EscapeRoom)]
+    [InlineData(GameAccess.Parlor, GameKind.Parlor)]
+    public void A_plan_for_one_game_gives_that_game_and_no_other_and_the_bundle_gives_them_all(GameAccess games, GameKind kind)
+    {
+        var (one, bundle) = (Access.From(false, [Grant(GrantKind.Subscription, games)], Now), Access.From(false, [Grant(GrantKind.Subscription, GameAccess.All)], Now));
+        Assert.All(Enum.GetValues<GameKind>(), k => Assert.Equal((k == kind, true), (one.Allows(k), bundle.Allows(k))));
     }
 }
 
@@ -109,11 +119,11 @@ public class AccessTests(PlansFactory app) : IClassFixture<PlansFactory>
     }
 
     [Fact]
-    public async Task A_new_host_gets_a_free_trial_of_both_games()
+    public async Task A_new_host_gets_a_free_trial_of_every_game()
     {
         var (host, _) = await HostAsync();
         var access = (await MeAsync(host)).Access;
-        Assert.Equal((true, true, AccessPlan.Trial), (access.Mysteries, access.EscapeRooms, access.Plan));
+        Assert.Equal((true, true, true, AccessPlan.Trial), (access.Mysteries, access.EscapeRooms, access.Parlor, access.Plan));
         Assert.InRange(access.EndsAt!.Value, DateTimeOffset.UtcNow.AddDays(14).AddMinutes(-5), DateTimeOffset.UtcNow.AddDays(14).AddMinutes(5));
         Assert.Equal(HttpStatusCode.OK, (await StartMysteryAsync(host)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await StartEscapeAsync(host)).StatusCode);
@@ -211,7 +221,7 @@ public class AccessTests(PlansFactory app) : IClassFixture<PlansFactory>
 public class AccessMigrationTests
 {
     [Fact]
-    public async Task Hosts_who_had_accounts_before_plans_keep_both_games_for_good()
+    public async Task Hosts_who_had_accounts_before_plans_keep_every_game_for_good()
     {
         var database = $"butler_test_{Guid.NewGuid():N}";
         var connection = new NpgsqlConnectionStringBuilder(ApiFactory.ServerConnection) { Database = database }.ConnectionString;
@@ -228,8 +238,34 @@ public class AccessMigrationTests
             await migrator.MigrateAsync(); // up to today
 
             var grant = await db.AccessGrants.SingleAsync(g => g.UserId == "old-host");
-            Assert.Equal((GrantKind.Comp, GameAccess.Both, (DateTimeOffset?)null, (DateTimeOffset?)null), (grant.Kind, grant.Games, grant.EndsAt, grant.RevokedAt));
+            Assert.Equal((GrantKind.Comp, GameAccess.All, (DateTimeOffset?)null, (DateTimeOffset?)null), (grant.Kind, grant.Games, grant.EndsAt, grant.RevokedAt));
             Assert.Equal(AccessPlan.Free, Access.From(false, [grant], DateTimeOffset.UtcNow).Plan);
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Whoever_had_both_games_gets_the_parlor_games_too_and_one_game_stays_one_game()
+    {
+        var connection = new NpgsqlConnectionStringBuilder(ApiFactory.ServerConnection) { Database = $"butler_test_{Guid.NewGuid():N}" }.ConnectionString;
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options);
+        try
+        {
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync("20261018001553_FamilySelfies"); // the last migration before parlor games had a plan
+            await db.Database.ExecuteSqlRawAsync("""
+                INSERT INTO "AspNetUsers" ("Id", "DisplayName", "IsAdmin", "EmailConfirmed", "PhoneNumberConfirmed", "TwoFactorEnabled", "LockoutEnabled", "AccessFailedCount", "CreatedAt")
+                VALUES ('h', 'Host', false, false, false, false, true, 0, now());
+                INSERT INTO "AccessGrants" ("Id", "UserId", "Games", "Kind", "StartsAt", "CreatedAt")
+                SELECT gen_random_uuid(), 'h', games, 'Trial', now(), now() FROM unnest(ARRAY[1, 2, 3]) AS games;
+                """);
+
+            await migrator.MigrateAsync();
+
+            Assert.Equal([GameAccess.Mysteries, GameAccess.EscapeRooms, GameAccess.All], await db.AccessGrants.Select(g => g.Games).OrderBy(g => g).ToListAsync());
         }
         finally
         {

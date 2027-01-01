@@ -122,7 +122,7 @@ public static class AuthEndpoints
             var result = await users.CreateAsync(user, req.Password);
             if (!result.Succeeded)
                 return Results.Problem(string.Join(" ", result.Errors.Select(e => e.Description)), statusCode: StatusCodes.Status400BadRequest);
-            // A free trial of both games, or free access for good if the invite carried it. The admin needs neither.
+            // A free trial of every game, or free access for good if the invite carried it. The admin needs neither.
             if (!isFirstUser)
             {
                 db.AccessGrants.Add(invite is { FreeAccess: true }

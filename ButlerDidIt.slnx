@@ -4,6 +4,7 @@
     <Project Path="src/ButlerDidIt.Api/ButlerDidIt.Api.csproj" />
     <Project Path="src/ButlerDidIt.Escape/ButlerDidIt.Escape.csproj" />
     <Project Path="src/ButlerDidIt.Game/ButlerDidIt.Game.csproj" />
+    <Project Path="src/ButlerDidIt.Parlor/ButlerDidIt.Parlor.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ButlerDidIt.Ai.LiveTests/ButlerDidIt.Ai.LiveTests.csproj" />
@@ -11,5 +12,6 @@
     <Project Path="tests/ButlerDidIt.Api.Tests/ButlerDidIt.Api.Tests.csproj" />
     <Project Path="tests/ButlerDidIt.Escape.Tests/ButlerDidIt.Escape.Tests.csproj" />
     <Project Path="tests/ButlerDidIt.Game.Tests/ButlerDidIt.Game.Tests.csproj" />
+    <Project Path="tests/ButlerDidIt.Parlor.Tests/ButlerDidIt.Parlor.Tests.csproj" />
   </Folder>
 </Solution>

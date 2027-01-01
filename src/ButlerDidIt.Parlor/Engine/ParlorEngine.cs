@@ -1,0 +1,147 @@
+using ButlerDidIt.Game;
+using ButlerDidIt.Game.Engine;
+using ButlerDidIt.Game.Scenarios;
+using ButlerDidIt.Parlor.Decks;
+
+namespace ButlerDidIt.Parlor.Engine;
+
+/// <summary>
+/// The evening's rules as one pure function, like the other engines: (state, decks, command) → new state. No database,
+/// clock or randomness. A command that breaks a rule throws <see cref="GameRuleException"/> with a message players can
+/// read, and one that changes nothing returns the same instance.
+///
+/// This class has what every parlor game shares: who's here, starting a round and ending the evening. Each game's own
+/// rules are in their own class (<see cref="DoodleRelay"/>, <see cref="FlockTogether"/>), working on that game's round.
+/// </summary>
+public static class ParlorEngine
+{
+    /// <summary>
+    /// A step stays open this long after its time is up. Phones hand in what they have when they see the time run out,
+    /// and that has to get here first.
+    /// </summary>
+    public static readonly TimeSpan Grace = TimeSpan.FromSeconds(4);
+
+    public static ParlorState NewEvening(long seed, ContentRating rating) => new() { Seed = seed, Rating = rating };
+
+    /// <summary>When the ticker should look again, or null while nothing is on the clock.</summary>
+    public static DateTimeOffset? NextDueAt(ParlorState s) =>
+        s.Phase == ParlorPhase.Playing && s.Current is { IsOpen: true, Deadline: { } deadline } ? deadline + Grace : null;
+
+    public static ParlorState Apply(ParlorState state, ParlorDecks decks, ParlorCommand command)
+    {
+        if (ChangesNothing(state, command)) return state;
+        var s = GameJson.Deserialize<ParlorState>(GameJson.Serialize(state)); // a copy: the state passed in is never touched
+        switch (command)
+        {
+            case AddParlorPlayer c: AddPlayer(s, c); break;
+            case RemoveParlorPlayer c: RemovePlayer(s, c); break;
+            case SetParlorPlayerPhoto c: (s.FindPlayer(c.SeatId) ?? throw new GameRuleException("You're not at this party.")).PhotoUrl = c.PhotoUrl; break;
+            case StartRound c: Start(s, decks, c); break;
+            case EndEvening: End(s); break;
+            case ParlorTick c: TimeIsUp(s, c.Now); break;
+            case CallTime c: s.Current!.Deadline = c.Now; break;
+            case HandInPage c: DoodleRelay.HandIn(Relay(s), s, c); break;
+            case TurnPage c: DoodleRelay.Turn(Relay(s), c); break;
+            case PickFavorite c: DoodleRelay.Pick(Relay(s), s, c); break;
+            case HidePage c: DoodleRelay.Hide(Relay(s), c); break;
+            case HandInAnswer c: FlockTogether.HandIn(Flock(s), c); break;
+            case MergeFlocks c: FlockTogether.Merge(Flock(s), c); break;
+            case SplitFlock c: FlockTogether.Split(Flock(s), c); break;
+            case CountFlocks: FlockTogether.Count(Flock(s)); break;
+            case NextQuestion c: FlockTogether.Next(Flock(s), s, c.Now); break;
+            case HideFlock c: FlockTogether.Hide(Flock(s), c); break;
+            default: throw new GameRuleException($"Unknown command {command.GetType().Name}.");
+        }
+        s.Version++;
+        return s;
+    }
+
+    /// <summary>
+    /// Ticks with nothing due, and taps that arrive too late to mean anything: a page for a step that's closed, a page
+    /// already handed in or already turned. Phones and the clock race each other all the time, so these aren't mistakes.
+    /// </summary>
+    private static bool ChangesNothing(ParlorState s, ParlorCommand command) => command switch
+    {
+        ParlorTick c => NextDueAt(s) is not { } due || c.Now < due,
+        HandInPage c => s.Relay is not { Stage: RelayStage.Passing } r || c.Round != s.Round || c.Step != r.Step || DoodleRelay.HasHandedIn(r, c.SeatId),
+        CallTime c => s.Current is not { IsOpen: true } r || r.Deadline <= c.Now,
+        TurnPage c => s.Relay is not { Stage: RelayStage.Reveal } r || c.Pad != r.OpenPad || c.Shown != r.Shown,
+        PickFavorite c => s.Relay is not { Stage: RelayStage.Reveal } r || c.Pad != r.OpenPad || r.Pads[c.Pad].Favorite is not null,
+        HandInAnswer c => s.Flock is not { Stage: FlockStage.Answering } r || c.Round != s.Round || c.Question != r.Index || FlockTogether.HasAnswered(r, c.SeatId),
+        MergeFlocks c => s.Flock is not { Stage: FlockStage.Sorting } r || c.Question != r.Index,
+        SplitFlock c => s.Flock is not { Stage: FlockStage.Sorting } r || c.Question != r.Index,
+        CountFlocks c => s.Flock is not { Stage: FlockStage.Sorting } r || c.Question != r.Index,
+        NextQuestion c => s.Flock is not { Stage: FlockStage.Counted } r || c.Question != r.Index,
+        HideFlock c => s.Flock is not { Stage: FlockStage.Sorting or FlockStage.Counted } r || c.Question != r.Index,
+        _ => false,
+    };
+
+    private static RelayRound Relay(ParlorState s) => s.Relay ?? throw NoRound();
+    private static FlockRound Flock(ParlorState s) => s.Flock ?? throw NoRound();
+    private static GameRuleException NoRound() => new("There's no round of that game going.");
+
+    private static void TimeIsUp(ParlorState s, DateTimeOffset now)
+    {
+        if (s.Relay is { } relay) DoodleRelay.CloseStep(relay, s, now);
+        else FlockTogether.Close(s.Flock!);
+    }
+
+    /// <summary>Welcome at any time: someone who comes late plays from the next round.</summary>
+    private static void AddPlayer(ParlorState s, AddParlorPlayer c)
+    {
+        if (s.Phase == ParlorPhase.Finished) throw new GameRuleException("This evening is over.");
+        if (c.IsLocal) throw new GameRuleException("Parlor games need everyone on their own phone.");
+        if (s.Players.Count >= ParlorGames.MaxPlayers) throw new GameRuleException($"Parlor games are for at most {ParlorGames.MaxPlayers} players.");
+        var name = c.Name.Trim();
+        if (name.Length is 0 or > 40) throw new GameRuleException("Pick a name of 1–40 characters.");
+        s.Players.Add(new ParlorPlayer { SeatId = c.SeatId, Name = name, IsHost = c.IsHost });
+    }
+
+    private static void RemovePlayer(ParlorState s, RemoveParlorPlayer c)
+    {
+        s.Players.RemoveAll(p => p.SeatId == c.SeatId);
+        // The others shouldn't wait for someone who's gone.
+        if (s.Relay is { IsOpen: true } relay) DoodleRelay.SkipTheGone(relay, s, c.Now);
+        if (s.Flock is { } flock) FlockTogether.SomeoneLeft(flock, c.SeatId);
+    }
+
+    private static void Start(ParlorState s, ParlorDecks decks, StartRound c)
+    {
+        if (s.Phase == ParlorPhase.Finished) throw new GameRuleException("This evening is over.");
+        if (!s.BetweenRounds) throw new GameRuleException("Finish this round first.");
+        var game = ParlorGames.Find(c.GameId) ?? throw new GameRuleException("Pick a game to play.");
+        if (!Enum.IsDefined(c.Pace)) throw new GameRuleException("Pick how long everyone gets.");
+        if (s.Players.Count < game.MinPlayers) throw new GameRuleException($"{game.Title} needs at least {game.MinPlayers} players.");
+
+        s.Phase = ParlorPhase.Playing;
+        s.GameId = game.Id;
+        s.Pace = c.Pace;
+        s.Round++;
+        // Each round deals its own way, and always the same way for the same party: a reloaded game can't change its prompts.
+        var rng = new SeededRandom(s.Seed + 7919L * s.Round);
+        (s.Relay, s.Flock) = (null, null);
+        if (game == ParlorGames.FlockTogether) s.Flock = FlockTogether.Deal(s, decks, rng, c.Now);
+        else s.Relay = DoodleRelay.Deal(s, decks, rng, c.Now);
+    }
+
+    /// <summary>Prompts this evening hasn't had yet. When a deck runs out, it's shuffled and starts again.</summary>
+    internal static List<string> Prompts(ParlorState s, IReadOnlyList<string> deck, SeededRandom rng, int count)
+    {
+        var fresh = deck.Except(s.UsedPrompts).ToList();
+        if (fresh.Count < count)
+        {
+            s.UsedPrompts.RemoveAll(deck.Contains);
+            fresh = deck.ToList();
+        }
+        var prompts = rng.Pick(fresh, count);
+        s.UsedPrompts.AddRange(prompts);
+        return prompts;
+    }
+
+    private static void End(ParlorState s)
+    {
+        if (s.Phase == ParlorPhase.Finished) throw new GameRuleException("This evening is already over.");
+        s.Phase = ParlorPhase.Finished;
+        (s.Relay, s.Flock) = (null, null); // what people drew and wrote has done its job, and nothing shows it any more
+    }
+}

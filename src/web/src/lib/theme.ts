@@ -35,6 +35,9 @@ export const DEFAULT_PALETTE: ThemePalette = { background: '#0f0d0b', surface: '
 /** The escape rooms' colours: cold steel and exit-sign green, so the two games feel different. */
 export const ESCAPE_PALETTE: ThemePalette = { background: '#0a0f0f', surface: '#131b1b', accent: '#5fd3a8', ink: '#e6f0ec' }
 
+/** The parlor games' colours: a dim purple room and a crayon orange, so the paper people draw on stands out. */
+export const PARLOR_PALETTE: ThemePalette = { background: '#120d18', surface: '#1f172a', accent: '#ffa260', ink: '#f6eee8' }
+
 export function applyPalette(p: ThemePalette = DEFAULT_PALETTE) {
   const root = document.documentElement.style
   root.setProperty('--theme-bg', p.background)

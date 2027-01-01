@@ -7,7 +7,8 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, which the Playwright version in tests/e2e can't install its browser on (#162).
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16-alpine
@@ -114,7 +115,8 @@ jobs:
         run: |
           docker network create backups
           docker run -d --name db --network backups -e POSTGRES_USER=butler -e POSTGRES_PASSWORD=butler -e POSTGRES_DB=butlerdidit postgres:16-alpine
-          for i in $(seq 30); do docker exec db pg_isready -U butler -d butlerdidit && break; sleep 1; done
+          # Over TCP: while Postgres sets itself up it answers on its local socket only, before the database exists.
+          for i in $(seq 30); do docker exec db pg_isready -h 127.0.0.1 -U butler -d butlerdidit && break; sleep 1; done
           docker exec db psql -U butler -d butlerdidit -v ON_ERROR_STOP=1 -c '
             CREATE TABLE "__EFMigrationsHistory" ("MigrationId" text, "ProductVersion" text);
             INSERT INTO "__EFMigrationsHistory" VALUES ($$20260101000000_Ci$$, $$10.0$$);

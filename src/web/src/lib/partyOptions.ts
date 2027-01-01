@@ -1,4 +1,4 @@
-import type { AnswerRule, ContentRating, EscapeDifficulty, PartyMode, Tone } from './types'
+import type { AnswerRule, ContentRating, EscapeDifficulty, Pace, PartyMode, Tone } from './types'
 
 /**
  * The choices a new party offers, worded once: the host page (NewParty, NewEscapeParty) and the party settings page
@@ -29,6 +29,24 @@ export const TONES: Record<ContentRating, { id: Tone; title: string; body: strin
 export const ESCAPE_MODES: { id: PartyMode; title: string; body: string }[] = [
   { id: 'sharedScreen', title: '📺 Together', body: 'A TV or laptop shows the room and the clock; everyone uses their phone.' },
   { id: 'remote', title: '💻 On a video call', body: 'Share the room tab on the call; everyone joins on their own device.' },
+]
+
+/** How an evening of parlor games is played. Everyone draws and guesses at once, so there's no pass & play. */
+export const PARLOR_MODES: { id: PartyMode; title: string; body: string }[] = [
+  { id: 'sharedScreen', title: '📺 Together', body: 'A TV or laptop shows the game; everyone plays on their own phone.' },
+  { id: 'remote', title: '💻 On a video call', body: 'Share the game tab on the call; everyone joins on their own device.' },
+]
+
+/** How long everyone gets each time (#156), in each game. The times are the server's (each game's TimeFor). */
+export const PACES: { id: Pace; title: string; body: Record<string, string> }[] = [
+  { id: 'normal', title: '🙂 Normal', body: { 'doodle-relay': '75 seconds to draw, 40 to guess', 'flock-together': '35 seconds to answer' } },
+  { id: 'quick', title: '⚡ Quick', body: { 'doodle-relay': '45 seconds to draw, 25 to guess', 'flock-together': '20 seconds to answer' } },
+  { id: 'relaxed', title: '🛋️ Relaxed', body: { 'doodle-relay': '2 minutes to draw, 1 to guess', 'flock-together': 'A minute to answer' } },
+  {
+    id: 'noClock',
+    title: '🧸 No clock',
+    body: { 'doodle-relay': 'Moves on when everyone’s done: good with little ones', 'flock-together': 'Moves on when everyone’s done: good with little ones' },
+  },
 ]
 
 export const DIFFICULTIES: { id: EscapeDifficulty; title: string }[] = [

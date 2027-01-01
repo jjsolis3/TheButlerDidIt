@@ -8,6 +8,7 @@ import { stageGuide } from '../lib/guide'
 import { useParty } from '../lib/hub'
 import { UnsupportedGame } from '../components/UnsupportedGame'
 import { EscapeStage } from '../escape/EscapeStage'
+import { ParlorStage } from '../parlor/ParlorStage'
 import { useThemePalette } from '../lib/theme'
 import type { PartyInfo, StageView } from '../lib/types'
 import { useMe } from '../lib/useMe'
@@ -39,6 +40,7 @@ export default function Remote() {
   if (!info.isHost) return <Centered>Only the host of party {code} can use its remote.</Centered>
   // An escape room's host controls (start, hints) are on its room screen, which works on a phone too.
   if (info.kind === 'escapeRoom') return <EscapeStage info={info} />
+  if (info.kind === 'parlor') return <ParlorStage info={info} />
   if (info.kind !== 'mystery') return <UnsupportedGame kind={info.kind} />
   return <RemoteScreen info={info} />
 }

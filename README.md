@@ -31,6 +31,8 @@ Mysteries come in two catalogs: **Adults** (mature, not explicit) and **Family**
 - **The Wizard's Tower** (Family, 🎃): you read a spell out loud and every door locked itself. Professor Quill, an enchanted feather pen, helps in rhyme.
 - **The Pirate Ship** (Family): stowaways aboard the Jolly Sardine must solve Captain Salty Sal's riddles before the tide turns.
 
+**✏️ Parlor games** are the third kind: quick games for the whole room, 3 to 12 players, no reading up needed. Everyone joins once by QR code, the host starts rounds from the TV, and the scores add up all evening. Latecomers join whenever they arrive and play from the next round. In **Doodle Relay** you draw a secret phrase on your phone, pass it on, guess the drawing in front of you, pass it on, draw the guess… then the TV opens every pad, page by page, to show what became of it. In **Flock Together** everyone secretly answers the same question and wants to say what most people say: the biggest flock earns a feather, and the only odd one out is stuck with the Odd Duck. Each has a Family deck and a cheekier Adults one, with more games on the way.
+
 With the optional AI, each room's villain becomes a live **game master**. It taunts and cheers the group out loud on the TV as they play, and writes hints for exactly where they're stuck. The app checks those hints, and they never give the answer away. The TV sets the mood too: a background soundscape for each room, a click and a chime when a lock opens, a heartbeat in the final minute, a picture of each room (painted once by the image model), and doors that swing open when you escape. It can also **write a whole new room from any theme** you type ("a haunted lighthouse"). Every code comes from the same proven templates, a tester AI has to crack its riddles, and the room must pass the same escapability check as the hand-written ones before it lands on your shelf.
 
 A **🎃 Halloween** filter on each shelf shows just the spooky stories. It glows all through October. A theme joins a season by listing it in `"seasons"` in its `theme.json`.
@@ -42,7 +44,7 @@ All of them play with 3–8 guests in about two hours, and **each comes in three
 - hear a personalised verdict at the reveal
 - hear real voices for the narrator and NPCs, and see generated portraits and scene art
 
-Hosts can also print a party kit (invitations with QR codes, name tags, character booklets, clue cards), guests can upload costume selfies, and adult parties can switch on toast prompts with themed cocktails and mocktails.
+Hosts can also print a party kit (invitations with QR codes, name tags, character booklets, clue cards) or an escape room's handouts to seal in envelopes, guests can upload costume selfies, and adult parties can switch on toast prompts with themed cocktails and mocktails.
 
 See [docs/ai-setup.md](docs/ai-setup.md).
 
@@ -95,11 +97,13 @@ cd tests/e2e && npm install && npx playwright test # two complete parties in rea
 ```
 src/ButlerDidIt.Game/   murder-mystery rules engine, scenario model, validator (no dependencies)
 src/ButlerDidIt.Escape/ escape-room rules engine, room model, solvability validator
+src/ButlerDidIt.Parlor/ parlor-game rules engine, decks
 src/ButlerDidIt.Ai/     AI providers, prompts, mystery generator (no web or database code)
 src/ButlerDidIt.Api/    ASP.NET Core host: REST endpoints, SignalR hub, database, auth
 src/web/                React front end (builds into the API's wwwroot)
 content/themes/         themes, mysteries (JSON) and media
 content/escape/         escape rooms (JSON)
+content/parlor/         parlor-game decks (JSON)
 tests/                  xUnit tests and Playwright end-to-end tests
 docs/                   architecture, deployment and scenario-writing guides
 ```
@@ -110,6 +114,7 @@ docs/                   architecture, deployment and scenario-writing guides
 - [Deploying on Coolify](docs/deploy-coolify.md)
 - [Writing a mystery](docs/writing-scenarios.md)
 - [Writing an escape room](docs/writing-escape-rooms.md)
+- [Parlor games: decks, and adding a game](docs/parlor-games.md)
 - [Setting up the AI game master](docs/ai-setup.md)
 - [Verifying the real AI providers](docs/verifying-providers.md)
 - [Roadmap: running it as a paid service](docs/saas-roadmap.md)

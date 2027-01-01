@@ -145,6 +145,37 @@ The **Pirate Ship** (edition 4) is the showcase. In the galley, the cook's pots 
 
 A lock in brackets is found by searching that spot unless it says otherwise; one with no brackets is found on the spot of the same name. Some only play in longer games: a 30-minute game has two to four of them (five on the Pirate Ship on Hard).
 
+## Handouts and the escape kit (#153)
+
+A puzzle can come with a **handout**: a letter, a map, a note or a carving to read. Players see it on the puzzle's card, on the TV and the phones. Or, when the host ticks **📩 Print the escape kit** on the create page, it's printed, sealed in a numbered envelope, and opened when the screens say so.
+
+```jsonc
+{ "id": "apple-barrel", "kind": "text",
+  "prompt": "One barrel has a word lock, and the cook has carved a riddle into the lid. The lock wants the answer.",
+  "handout": {
+    "title": "The cook's riddle",                       // on the envelope: 1 to 60 characters
+    "text": "Carved into the lid of the barrel:\n\n'…'",   // up to 2,000 characters; line breaks are kept
+    "picture": "An apple barrel with a riddle carved into its lid" // optional
+  },
+  "variants": [ { "answers": ["comb"], "handoutText": "Carved into the lid of the barrel:\n\n'I'm full of teeth…'" } ] }
+```
+
+- **The text** can use the puzzle's placeholders, so it changes with every puzzle set: `{cipher}` (a coded message), `{key:<id>}` (a cipher's key), `{order:<final lock>}` (a final lock's order). It can never use `{answer}`. A variant's `handoutText` replaces the text for that variant, the way its `prompt` replaces the prompt; it needs a `handout` to replace.
+- **A placeholder can live in the handout instead of the prompt.** A cipher needs `{cipher}` in its prompt *or* its handout. Moving it to the handout is what makes the printed version worth opening: the screens say "the message is in envelope 3", not the message.
+- **The picture** is a description, not a file. The AI paints it (in a game with the AI on), and players who can't see it read the description instead. An admin or the room's owner can upload their own in **Pictures, video & sound**, where each handout picture has its own place in its stage. **Never put anything the puzzle needs only in the picture**: the validator can't look at pictures, so the text must carry it.
+- **Privacy is the same as everything else in the room:** nothing about a handout reaches a screen until its puzzle is in sight (a lock still to be found keeps its handout hidden too). With the kit printed, the screens get only the title and the envelope number. The number of handouts isn't on the shelf, because it would tell players how many puzzles are still to find: the host's kit panel asks the server for it.
+
+**How the printed kit plays:**
+- **The host chooses it** on the create page. It's off by default, offered only for a room with handouts, and never for a video call (nobody shares the paper). In the TV's lobby the host can change their mind both ways, and download the PDF.
+- **The kit** (`/api/parties/{code}/escape-kit.pdf`, host only) is made for that party's own puzzle set, length and difficulty: so a coded note on paper matches the code the game checks. Page 1 explains what to do and has a label to cut out for each envelope; then one page per handout, with its picture and text.
+- **Envelopes are numbered in the order the game plays them**: stage by stage, each stage's puzzles in order, counting only the puzzles that game keeps. So a 30-minute game has no gaps where the 60-minute puzzles would be.
+- **When a puzzle with a handout comes into sight** (its stage opens, or it's found), its card says "📩 Open envelope 2: The captain's newest letter", and so does the ticker.
+- **An envelope gone missing?** While the clock runs, the host can press **📄 Handouts on the screens**, and every handout shows on its card from then on. It can't go back to paper: the group may have read them by then.
+
+The validator checks every handout at every length, difficulty and puzzle set: a title of 1 to 60 characters, some text or a picture, text within 2,000 characters, a picture description within 400, and no `{answer}`.
+
+The **Pirate Ship** has three: the cook's riddle in the galley, the captain's newest letter (a symbol cipher, signed by Captain Salty Sal) in the cabin, and the message in the bottle (back-to-front alphabet) on the deck.
+
 ## Replays: variants and generators
 
 A room plays differently every time. When a party is created, the server picks a **puzzle set**, a number used as the seed. `RoomVariants.Build(room, seed)` then fixes every puzzle for that game:

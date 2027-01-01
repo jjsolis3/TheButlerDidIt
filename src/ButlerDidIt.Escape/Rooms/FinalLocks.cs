@@ -1,3 +1,4 @@
+using ButlerDidIt.Game;
 using System.Text.RegularExpressions;
 
 namespace ButlerDidIt.Escape.Rooms;
@@ -80,7 +81,11 @@ public static partial class FinalLocks
         {
             Puzzles = room.Puzzles.Select(p =>
             {
-                p = p with { Prompt = Order(p.Prompt), Pieces = p.Pieces.Select(Order).ToList(), Hints = p.Hints.Select(Order).ToList(), SolvedText = Order(p.SolvedText) };
+                p = p with
+                {
+                    Prompt = Order(p.Prompt), Pieces = p.Pieces.Select(Order).ToList(), Hints = p.Hints.Select(Order).ToList(), SolvedText = Order(p.SolvedText),
+                    Handout = p.Handout is { } h ? h with { Text = Order(h.Text) } : null,
+                };
                 if (p.Final is null) return p;
                 var mine = parts[p.Id];
                 var code = Code(mine);

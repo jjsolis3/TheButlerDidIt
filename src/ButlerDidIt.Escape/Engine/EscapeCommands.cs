@@ -13,6 +13,12 @@ public sealed record EscapeTick(DateTimeOffset Now) : EscapeCommand(Now);
 /// <summary>The host starts the clock. Clue pieces are dealt to the phones.</summary>
 public sealed record StartEscape(DateTimeOffset Now) : EscapeCommand(Now);
 
+/// <summary>
+/// The host says whether the handouts are printed in envelopes or shown on the screens (#153). Printed only before the
+/// clock starts (the envelopes have to be ready); on the screens at any time, say when an envelope goes missing.
+/// </summary>
+public sealed record SetPrintedHandouts(DateTimeOffset Now, bool Printed) : EscapeCommand(Now);
+
 /// <summary>A player types a code or a word for a puzzle.</summary>
 public sealed record SubmitAnswer(DateTimeOffset Now, Guid SeatId, string PuzzleId, string Answer) : EscapeCommand(Now);
 

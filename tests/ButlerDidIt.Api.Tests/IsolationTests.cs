@@ -85,6 +85,7 @@ public class IsolationTests(IsolationFactory app) : IClassFixture<IsolationFacto
         ["GET /api/legal/{page}"] = "the terms, privacy and refund pages",
         ["GET /api/themes"] = "the mystery shelf: only what a card shows",
         ["GET /api/escape-rooms"] = "the escape room shelf: only what a card shows",
+        ["GET /api/parlor-games"] = "the parlor games' names and rules",
         ["GET /api/escape-rooms/{id}/leaderboard"] = "times only; a host's own room only for them or with a party's code",
         ["GET /api/parties/{code}"] = "the join page (the code is the invitation)",
         ["POST /api/parties/{code}/join"] = "a guest taking a seat (rate-limited)",
@@ -297,6 +298,9 @@ public class IsolationTests(IsolationFactory app) : IClassFixture<IsolationFacto
             Refused(HttpStatusCode.NotFound, await b.GetAsync($"/api/parties/{code}/escape-recap"), "A's escape recap");
             Refused(HttpStatusCode.NotFound, await b.GetAsync($"/api/parties/{code}/spectators"), "who's watching A's party");
             Refused(HttpStatusCode.NotFound, await b.PutAsJsonAsync($"/api/parties/{code}/spectators", new AllowSpectatorsRequest(true)), "open A's party to watchers");
+            Refused(HttpStatusCode.NotFound, await b.PutAsJsonAsync($"/api/parties/{code}/selfies", new ButlerDidIt.Api.Media.SelfiesRequest(false)), "delete the selfies at A's party");
+            Refused(HttpStatusCode.NotFound, await b.GetAsync($"/api/parties/{code}/escape-kit"), "see A's escape kit");
+            Refused(HttpStatusCode.NotFound, await b.GetAsync($"/api/parties/{code}/escape-kit.pdf"), "print A's escape kit");
             Refused(HttpStatusCode.NotFound, await b.DeleteAsync($"/api/parties/{code}/spectators/{Guid.NewGuid()}"), "send A's watchers away");
         }
 
@@ -316,7 +320,12 @@ public class IsolationTests(IsolationFactory app) : IClassFixture<IsolationFacto
             .ToList();
 
     private static object?[] Arguments(MethodInfo method, string code) =>
-        method.GetParameters().Select((p, i) => i == 0 ? code : p.ParameterType == typeof(Guid) ? Guid.NewGuid() : p.ParameterType == typeof(int) ? 5 : (object)"x").ToArray();
+        method.GetParameters().Select((p, i) => i == 0 ? code
+            : p.ParameterType == typeof(Guid) ? Guid.NewGuid()
+            : p.ParameterType == typeof(int) ? 5
+            : p.ParameterType == typeof(bool) ? false
+            : p.ParameterType.IsEnum ? Enum.GetValues(p.ParameterType).GetValue(0)
+            : (object)"x").ToArray();
 
     private static async Task<string> RefusedAsync(HubConnection hub, string method, params object?[] args)
     {

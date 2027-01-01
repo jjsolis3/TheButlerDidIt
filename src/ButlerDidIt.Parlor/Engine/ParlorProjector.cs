@@ -1,0 +1,75 @@
+using ButlerDidIt.Game;
+using ButlerDidIt.Game.Engine;
+
+namespace ButlerDidIt.Parlor.Engine;
+
+/// <summary>
+/// What each screen may show, copied field by field: nothing reaches a screen unless it's written here. While the pads
+/// are being passed the TV gets who's done, and a phone gets the one page it works from. That's the whole game: anyone
+/// who could see another page would know too much.
+/// </summary>
+public static class ParlorProjector
+{
+    public static ParlorStageView Stage(ParlorState s, DateTimeOffset now) => new(
+        s.Version, s.Phase, s.Rating,
+        s.Players.Select(p => new ParlorPlayerView(p.SeatId, p.Name, p.PhotoUrl, p.Score,
+            InRound: s.Current?.Seats.Any(x => x.SeatId == p.SeatId) ?? false)).ToList(),
+        s.Round, s.GameId is null ? null : ParlorGames.Find(s.GameId), s.Pace, s.BetweenRounds,
+        s.Relay is null ? null : Relay(s, s.Relay), s.Flock is null ? null : Flock(s.Flock), now);
+
+    private static RelayView Relay(ParlorState s, RelayRound r) => new(
+        r.Stage, r.Step, r.Steps, r.Deadline,
+        // In the order people joined. The passing order would say whose drawing everyone is guessing.
+        r.Seats.OrderBy(x => s.Players.FindIndex(p => p.SeatId == x.SeatId) is >= 0 and var i ? i : int.MaxValue).ThenBy(x => x.Name).Select(x => new RelaySeatView(x.SeatId, x.Name, r.Stage != RelayStage.Passing || DoodleRelay.HasHandedIn(r, x.SeatId))).ToList(),
+        r.Stage == RelayStage.Reveal ? Pad(r, r.OpenPad) : null,
+        r.Pads.Count);
+
+    private static RelayPadView Pad(RelayRound r, int number)
+    {
+        var pad = r.Pads[number];
+        var allShown = r.Shown >= pad.Pages.Count;
+        return new(number, r.Seats[number].SeatId, r.Seats[number].Name, pad.Phrase,
+            pad.Pages.Take(r.Shown).Select(p => new RelayPageView(p.SeatId, r.Seats.First(x => x.SeatId == p.SeatId).Name, p.Kind,
+                p.Hidden ? null : p.Drawing, p.Hidden ? null : p.Text, p.Hidden)).ToList(),
+            pad.Pages.Count, pad.Favorite,
+            allShown && pad.Favorite is null ? DoodleRelay.CanBePicked(r, pad).ToList() : []);
+    }
+
+    private static FlockView Flock(FlockRound r)
+    {
+        // What people said stays here until the question closes. The questions to come always do.
+        var closed = r.Stage is FlockStage.Sorting or FlockStage.Counted;
+        var biggest = r.Stage == FlockStage.Counted ? FlockTogether.Biggest(r) : new HashSet<int>();
+        return new(r.Stage, r.Index, r.Questions.Count, r.Questions[r.Index], r.Deadline,
+            r.Seats.Select(x => new FlockSeatView(x.SeatId, x.Name, r.IsOpen && FlockTogether.HasAnswered(r, x.SeatId), r.Feathers.GetValueOrDefault(x.SeatId),
+                r.Duck == x.SeatId, r.IsOver ? r.Points.GetValueOrDefault(x.SeatId) : null)).ToList(),
+            closed ? r.Answers.GroupBy(a => a.Flock).OrderByDescending(f => f.Count()).ThenBy(f => f.Key).Select(f => new FlockGroupView(f.Key,
+                f.Any(a => a.Hidden) ? [] : f.Select(a => a.Text).DistinctBy(LooseText.Normalize).ToList(),
+                f.Select(a => new FlockMemberView(a.SeatId, r.Seats.First(x => x.SeatId == a.SeatId).Name)).ToList(),
+                Merged: f.Any(a => !LooseText.SameThing(a.Text, f.First().Text)), Hidden: f.Any(a => a.Hidden), Feather: biggest.Contains(f.Key))).ToList() : [],
+            closed ? r.Seats.Where(x => !FlockTogether.HasAnswered(r, x.SeatId)).Select(x => x.Name).ToList() : [],
+            r.Stage == FlockStage.Counted && FlockTogether.OddOneOut(r) is { } odd && odd == r.Duck ? odd : null);
+    }
+
+    private static FlockAnswerView? Answer(ParlorState s, Guid seatId)
+    {
+        if (s.Flock is not { IsOver: false } r || r.Seats.All(x => x.SeatId != seatId)) return null;
+        var mine = r.Answers.FirstOrDefault(a => a.SeatId == seatId);
+        return new(s.Round, r.Index, mine?.Text, CanAnswer: r.IsOpen && mine is null);
+    }
+
+    public static ParlorPlayerScreen Player(ParlorState s, Guid seatId, DateTimeOffset now)
+    {
+        if (s.FindPlayer(seatId) is null) throw new GameRuleException("You're not at this party.");
+        return new(s.Version, Stage(s, now), seatId, Task(s, seatId), Answer(s, seatId));
+    }
+
+    private static RelayTaskView? Task(ParlorState s, Guid seatId)
+    {
+        if (s.Relay is not { Stage: RelayStage.Passing } r || DoodleRelay.PadWith(r, seatId) is not { } pad || DoodleRelay.HasHandedIn(r, seatId)) return null;
+        var source = DoodleRelay.Source(pad);
+        return DoodleRelay.TaskFor(pad) == RelayTask.Draw
+            ? new(s.Round, r.Step, RelayTask.Draw, source?.Text ?? pad.Phrase, null, First: source is null)
+            : new(s.Round, r.Step, RelayTask.Guess, null, source!.Drawing, First: false);
+    }
+}

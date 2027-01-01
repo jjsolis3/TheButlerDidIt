@@ -9,6 +9,7 @@ import { allows } from '../lib/access'
 import { useThemes } from '../lib/theme'
 import type { AiStatus, AuthOptions, ContentRating, GameKind, GenerationJob, MysteryLength, PartyMode, ThemeCard, Tone } from '../lib/types'
 import { NewEscapeParty } from '../escape/NewEscapeParty'
+import { NewParlorParty } from '../parlor/NewParlorParty'
 import { useMe } from '../lib/useMe'
 import { MODES, TONES } from '../lib/partyOptions'
 import { SaveDefaults } from '../components/SaveDefaults'
@@ -44,7 +45,7 @@ export default function NewParty() {
   // Which kind of game night. Mysteries first: the original game.
   // ?game=escape opens the escape rooms, e.g. from "Host another game" on an escape room's ending.
   const [params] = useSearchParams()
-  const [game, setGame] = useState<GameKind>(params.get('game') === 'escape' ? 'escapeRoom' : 'mystery')
+  const [game, setGame] = useState<GameKind>(params.get('game') === 'escape' ? 'escapeRoom' : params.get('game') === 'parlor' ? 'parlor' : 'mystery')
   // Set once the host picks a tab, so their usual settings, arriving a moment later, don't switch it back.
   const pickedGame = useRef(false)
 
@@ -117,11 +118,12 @@ export default function NewParty() {
       <Eyebrow>New party</Eyebrow>
       <Heading className="mt-2 mb-6">Set the scene</Heading>
       <ConfirmEmailBanner required={!!authOptions?.requireConfirmedEmail && me?.emailConfirmed === false} />
-      <div className="mb-8 grid grid-cols-2 gap-2 rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Kind of game">
+      <div className="mb-8 grid grid-cols-3 gap-2 rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Kind of game">
         {(
           [
             ['mystery', '🔎 Murder mystery'],
             ['escapeRoom', '🔐 Escape room'],
+            ['parlor', '✏️ Parlor games'],
           ] as const
         ).map(([kind, label]) => (
           <button
@@ -149,6 +151,15 @@ export default function NewParty() {
       <Shell>
         {header}
         <NewEscapeParty locked={locked} />
+      </Shell>
+    )
+  }
+
+  if (game === 'parlor') {
+    return (
+      <Shell>
+        {header}
+        <NewParlorParty locked={locked} />
       </Shell>
     )
   }

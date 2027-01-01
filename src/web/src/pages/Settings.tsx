@@ -123,6 +123,7 @@ export default function Settings() {
             options={[
               { id: 'mystery', title: '🔎 Murder mysteries' },
               { id: 'escapeRoom', title: '🔐 Escape rooms' },
+              { id: 'parlor', title: '✏️ Parlor games' },
             ]}
             onChange={(game) => change((p) => ({ ...p, game }))}
           />

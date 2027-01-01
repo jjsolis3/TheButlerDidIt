@@ -9,6 +9,7 @@ using ButlerDidIt.Api.Content;
 using ButlerDidIt.Api.Data;
 using ButlerDidIt.Api.Endpoints;
 using ButlerDidIt.Api.Escape;
+using ButlerDidIt.Api.Parlor;
 using ButlerDidIt.Api.Games;
 using ButlerDidIt.Api.Hubs;
 using ButlerDidIt.Api.Insights;
@@ -139,6 +140,9 @@ var joinsPerMinute = builder.Configuration.GetValue("RateLimits:JoinPerMinute", 
 // Sign-ups per hour per address. Registering can send a confirmation email, so without a limit an
 // open server could be used to spam inboxes. Ten an hour is plenty for a household of hosts.
 var registrationsPerHour = builder.Configuration.GetValue("RateLimits:RegisterPerHour", 10);
+// Checkouts, billing pages and "check my payment" per five minutes per address: each one calls Stripe, so a stuck
+// button can't run up thousands. Configurable for the billing tests, which buy a lot from one address.
+var billingPerFiveMinutes = builder.Configuration.GetValue("RateLimits:BillingPerFiveMinutes", 30);
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -151,10 +155,9 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(AuthEndpoints.RegisterRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = registrationsPerHour, Window = TimeSpan.FromHours(1) }));
-    // Checkouts, billing pages and "check my payment": each one calls Stripe, so a stuck button can't run up thousands.
     o.AddPolicy(BillingEndpoints.RateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(5) }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = billingPerFiveMinutes, Window = TimeSpan.FromMinutes(5) }));
 });
 
 // ---------------------------------------------------------------- JSON
@@ -175,6 +178,9 @@ builder.Services.AddSingleton<EscapeCatalog>();
 builder.Services.AddSingleton<IGameModule, EscapeModule>();
 builder.Services.AddScoped<EscapeService>();
 builder.Services.AddScoped<EscapeGameMaster>();
+builder.Services.AddSingleton<ParlorCatalog>();
+builder.Services.AddSingleton<IGameModule, ParlorModule>();
+builder.Services.AddScoped<ParlorService>();
 builder.Services.AddSingleton<NarrationQueue>();
 builder.Services.AddSingleton<IPartySavedHandler, NarrationTrigger>();
 builder.Services.AddHostedService<NarrationWorker>();
@@ -236,7 +242,12 @@ builder.Services.AddScoped<BillingService>();
 builder.Services.AddSingleton<LegalPages>();
 
 var signalR = builder.Services
-    .AddSignalR(o => o.AddFilter<GameRuleHubFilter>())
+    .AddSignalR(o =>
+    {
+        o.AddFilter<GameRuleHubFilter>();
+        // The default is 32 KB, and a full drawing (Drawing.MaxPoints) is a little more. Everything else a phone sends is tiny.
+        o.MaximumReceiveMessageSize = 64 * 1024;
+    })
     .AddJsonProtocol(o =>
     {
         o.PayloadSerializerOptions.PropertyNamingPolicy = GameJson.Options.PropertyNamingPolicy;
@@ -255,6 +266,9 @@ builder.Services.AddProblemDetails();
 // QuestPDF is free under its Community licence for individuals, open-source
 // projects and companies under $1M revenue; this line records that choice.
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+// A character none of a kit's fonts has (an emoji typed into a handout, a name in another script) prints blank,
+// rather than failing the whole kit. The fonts cover everything the game itself writes (see EscapeKitTests).
+QuestPDF.Settings.ThrowOnMissingTextGlyphs = false;
 
 var app = builder.Build();
 
@@ -277,6 +291,7 @@ if (migrateOnly || !app.Configuration.GetValue<bool>("SkipStartupTasks"))
         var contentRoot = Path.Combine(app.Environment.ContentRootPath, app.Services.GetRequiredService<IOptions<ContentOptions>>().Value.Root);
         await app.Services.GetRequiredService<ContentCatalog>().SeedAsync(contentRoot);
         app.Logger.LogInformation("Loaded {Count} escape rooms", app.Services.GetRequiredService<EscapeCatalog>().Rooms.Count); // fails fast if one is broken
+        app.Logger.LogInformation("Loaded {Count} parlor prompts", app.Services.GetRequiredService<ParlorCatalog>().Decks.All.Sum(d => d.Deck.Family.Count + d.Deck.Mature.Count)); // and so do these
         await AiConfigSeeder.SeedAsync(app.Services);
     }
     if (migrateOnly)
@@ -324,6 +339,7 @@ app.MapThemeEndpoints();
 app.MapEscapeEndpoints(app.Configuration);
 app.MapEscapeEditorEndpoints();
 app.MapEscapeMediaEndpoints();
+app.MapParlorEndpoints();
 app.MapMysteryMediaEndpoints();
 app.MapInsightsEndpoints();
 app.MapPartyEndpoints();
@@ -333,6 +349,7 @@ app.MapAiEndpoints();
 app.MapGenerationEndpoints();
 app.MapMediaApi();
 app.MapKitEndpoints();
+app.MapEscapeKitEndpoints();
 app.MapHub<PartyHub>("/hubs/party");
 
 // Any other URL (/join/ABC123, /stage/ABC123…) is a page in the React app.

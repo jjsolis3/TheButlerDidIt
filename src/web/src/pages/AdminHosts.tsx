@@ -44,7 +44,7 @@ export default function AdminHosts() {
     )
   }, [hosts, search, plan])
 
-  // Free access (#100): both games for good. Taking it away leaves any trial or pass still running.
+  // Free access (#100): every game for good. Taking it away leaves any trial or pass still running.
   const changeAccess = async (host: HostView, give: boolean) => {
     setError(null)
     try {

@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { BillingPanel, BillingReturn } from '../components/BillingPanel'
 import { Button, Card, ErrorText, Eyebrow, Field, Heading, inputClass, Shell } from '../components/ui'
-import { describeAccess } from '../lib/access'
+import { allows, describeAccess } from '../lib/access'
 import { api } from '../lib/api'
 import type { AccountView } from '../lib/types'
 import { announceMeChanged, useMe } from '../lib/useMe'
@@ -91,6 +91,7 @@ export default function MyAccount() {
           <ul className="mt-2 space-y-1 text-sm" aria-label="Games in your plan">
             <li className={account.access.mysteries ? '' : 'text-muted'}>{account.access.mysteries ? '✓' : '🔒'} 🔍 Murder mysteries</li>
             <li className={account.access.escapeRooms ? '' : 'text-muted'}>{account.access.escapeRooms ? '✓' : '🔒'} 🔐 Escape rooms</li>
+            <li className={allows(account.access, 'parlor') ? '' : 'text-muted'}>{allows(account.access, 'parlor') ? '✓' : '🔒'} ✏️ Parlor games</li>
           </ul>
           <p className="mt-3 text-xs text-muted">{describeAccess(account.access).detail}</p>
         </Card>
@@ -99,6 +100,7 @@ export default function MyAccount() {
           <p className="mt-2 text-sm">
             {account.usage.mysteriesThisMonth} {account.usage.mysteriesThisMonth === 1 ? 'mystery' : 'mysteries'} and{' '}
             {account.usage.escapeRoomsThisMonth} escape {account.usage.escapeRoomsThisMonth === 1 ? 'room' : 'rooms'} hosted
+            {account.usage.parlorThisMonth > 0 && `, and ${account.usage.parlorThisMonth} ${account.usage.parlorThisMonth === 1 ? 'evening' : 'evenings'} of parlor games`}
           </p>
           <p className="text-xs text-muted">{account.usage.partiesAllTime} parties since you joined</p>
           <AiSpend spent={account.usage.aiSpentThisMonthUsd} budget={account.usage.aiBudgetUsd} />

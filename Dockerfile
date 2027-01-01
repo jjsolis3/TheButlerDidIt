@@ -20,11 +20,13 @@ WORKDIR /src
 COPY global.json Directory.Build.targets ./
 COPY src/ButlerDidIt.Game/ButlerDidIt.Game.csproj src/ButlerDidIt.Game/
 COPY src/ButlerDidIt.Escape/ButlerDidIt.Escape.csproj src/ButlerDidIt.Escape/
+COPY src/ButlerDidIt.Parlor/ButlerDidIt.Parlor.csproj src/ButlerDidIt.Parlor/
 COPY src/ButlerDidIt.Ai/ButlerDidIt.Ai.csproj src/ButlerDidIt.Ai/
 COPY src/ButlerDidIt.Api/ButlerDidIt.Api.csproj src/ButlerDidIt.Api/
 RUN dotnet restore src/ButlerDidIt.Api/ButlerDidIt.Api.csproj
 COPY src/ButlerDidIt.Game/ src/ButlerDidIt.Game/
 COPY src/ButlerDidIt.Escape/ src/ButlerDidIt.Escape/
+COPY src/ButlerDidIt.Parlor/ src/ButlerDidIt.Parlor/
 COPY src/ButlerDidIt.Ai/ src/ButlerDidIt.Ai/
 COPY src/ButlerDidIt.Api/ src/ButlerDidIt.Api/
 COPY --from=web /src/src/ButlerDidIt.Api/wwwroot src/ButlerDidIt.Api/wwwroot
@@ -32,12 +34,14 @@ RUN dotnet publish src/ButlerDidIt.Api/ButlerDidIt.Api.csproj -c Release -o /app
 
 # ---- 3. Runtime ----------------------------------------------------------------
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
-# The runtime image is deliberately bare, so add the two things it lacks:
+# The runtime image is deliberately bare, so add the things it lacks:
 #   curl              Coolify (and Docker, below) check the app's health by running curl inside the container.
 #   libgssapi-krb5-2  the PostgreSQL driver looks for Kerberos when it connects; without it, it logs a harmless error.
+#   fonts-noto-color-emoji
+#                     emoji (🐚 🦜) in the printable escape kit; too big to keep in the repository like its other font.
 # Cleaning the package lists in the same step keeps them out of the image.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends curl libgssapi-krb5-2 \
+ && apt-get install -y --no-install-recommends curl libgssapi-krb5-2 fonts-noto-color-emoji \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=api /app ./

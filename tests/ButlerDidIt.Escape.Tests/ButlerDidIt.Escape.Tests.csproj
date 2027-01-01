@@ -30,6 +30,8 @@
   <ItemGroup>
     <!-- The escape-room bot every test project plays rooms with. -->
     <Compile Include="..\Shared\EscapeBot.cs" Link="Shared\EscapeBot.cs" />
+    <!-- What a screen would show, for the privacy tests of every engine. -->
+    <Compile Include="..\Shared\ViewText.cs" Link="Shared\ViewText.cs" />
   </ItemGroup>
 
 </Project>

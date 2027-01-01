@@ -65,6 +65,17 @@ export interface EscapePuzzleDoc {
   minDifficulty?: EscapeDifficulty | null
   /** What brings it into sight (#134): "spot:<id>", "puzzle:<id>" or "item:<id>". Left out, it's there from the start. */
   revealedBy?: string | null
+  /** Something to read or look at (#153): on the screens, or printed in the escape kit and opened from its envelope. */
+  handout?: EscapeHandoutDoc | null
+}
+
+/** A puzzle's handout (#153). Its text may use the puzzle's placeholders ({cipher}), never {answer}. */
+export interface EscapeHandoutDoc {
+  /** Written on its envelope */
+  title: string
+  text?: string
+  /** What the picture shows: the AI paints it from this, and players who can't see it read it. Nothing the puzzle needs. */
+  picture?: string | null
 }
 
 export interface EscapeItemDoc {

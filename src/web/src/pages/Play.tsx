@@ -5,6 +5,7 @@ import { UnsupportedGame } from '../components/UnsupportedGame'
 import { EscapePhone } from '../escape/EscapePhone'
 import { api } from '../lib/api'
 import { seats } from '../lib/seats'
+import { ParlorPhone } from '../parlor/ParlorPhone'
 import { useThemePalette } from '../lib/theme'
 import type { GameKind } from '../lib/types'
 
@@ -15,7 +16,8 @@ export default function Play() {
   const seat = seats.mine(code)
   const [themeSlug, setThemeSlug] = useState<string>()
   const [kind, setKind] = useState<GameKind>()
-  useThemePalette(themeSlug)
+  // Only a mystery is played in its theme's colours; the other games have their own.
+  useThemePalette(kind === 'mystery' ? themeSlug : undefined)
 
   useEffect(() => {
     if (!seat) navigate(`/join/${code}`, { replace: true })
@@ -37,6 +39,7 @@ export default function Play() {
   // Each kind of game has its own phone screen, so wait until we know which this is.
   if (!kind) return <p className="p-8 text-center text-muted">Finding your seat…</p>
   if (kind === 'escapeRoom') return <EscapePhone code={code} token={seat.token} onLeave={leave} />
+  if (kind === 'parlor') return <ParlorPhone code={code} token={seat.token} onLeave={leave} />
   if (kind !== 'mystery') return <UnsupportedGame kind={kind} />
   return <PlayerScreen code={code} token={seat.token} onLeave={leave} />
 }
