@@ -10,7 +10,7 @@ import { PARLOR_PALETTE, usePalette } from '../lib/theme'
 import type { ContentRating, ParlorGame, PersonalDeck } from '../lib/types'
 import { useMe } from '../lib/useMe'
 
-const EMPTY: PersonalDeck = { title: '', rating: 'family', doodleRelay: [], flockTogether: [], blendIn: [], slipUp: [], mindTheButler: [], ringForService: [], bestServedWitty: [], nobodyLeaves: [], pinchOfTruth: [] }
+const EMPTY: PersonalDeck = { title: '', rating: 'family', doodleRelay: [], flockTogether: [], blendIn: [], slipUp: [], mindTheButler: [], ringForService: [], bestServedWitty: [], nobodyLeaves: [], pinchOfTruth: [], somewhereBetween: [] }
 
 /** The words on a Blend In board (TopicDeck.WordsPerTopic). */
 const WORDS = 16
@@ -23,6 +23,7 @@ const LINES = [
   { game: 'mind-the-butler', key: 'mindTheButler', label: 'A word for a door, the more meanings the better', example: 'Wave' },
   { game: 'best-served-witty', key: 'bestServedWitty', label: 'A setup for a joke, without the punch line', example: 'The worst thing to hear from your tour guide' },
   { game: 'nobody-leaves-this-house', key: 'nobodyLeaves', label: 'Something that goes missing in the night', example: 'the last clean beach towel' },
+  { game: 'somewhere-between', key: 'somewhereBetween', label: 'Two opposites, with a slash between them', example: 'Dad would hate it / Dad would love it' },
 ] as const
 
 const filled = (lines: string[]) => lines.filter((l) => l.trim() !== '').length

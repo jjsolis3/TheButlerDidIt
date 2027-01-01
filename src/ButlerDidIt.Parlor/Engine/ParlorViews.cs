@@ -27,6 +27,7 @@ public sealed record ParlorStageView(
     WitView? Wit,
     HouseView? House,
     PinchView? Pinch,
+    BetweenView? Between,
     /// <summary>The standings of the host's season, tonight included. Only between rounds and at the end; null without a season.</summary>
     SeasonView? Season,
     /// <summary>There's something for the recap to tell.</summary>
@@ -111,7 +112,9 @@ public sealed record ParlorPlayerScreen(int Version, ParlorStageView Stage, Guid
     /// <summary>Nobody Leaves This House: who this player is, and what they can do now; null when they aren't in the round.</summary>
     HousePartView? House,
     /// <summary>A Pinch of Truth: what this player made up, and what they believe; null when they aren't in the round.</summary>
-    PinchPartView? Pinch);
+    PinchPartView? Pinch,
+    /// <summary>Somewhere Between: this player's lines with their hidden points, and their marker; null when they aren't in the round.</summary>
+    BetweenPartView? Between);
 
 /// <summary>The one page a player works from: nothing else about the pad, not even whose it is.</summary>
 /// <param name="Phrase">The words to draw.</param>
@@ -370,6 +373,35 @@ public sealed record PinchSeatView(Guid SeatId, string Name, bool Done, int Pinc
 /// <param name="Mine">Which of the options is theirs, and so can't be picked.</param>
 /// <param name="CanGoOn">Anyone can go on once it's told, since there's no clock to do it.</param>
 public sealed record PinchPartView(int Round, bool CanWrite, string? Wrote, int? Mine, bool CanPick, int? Pick, bool CanGoOn);
+
+/// <summary>A round of Somewhere Between on the TV.</summary>
+/// <param name="Number">Which turn it is, from 0 (-1 while everyone writes): sent back with every tap.</param>
+/// <param name="Near">How far from the point a marker can be for 4 marks, 3, 2 and 1.</param>
+/// <param name="Best">For two, who play together: all the marks there were to get.</param>
+/// <param name="CutShort">It stopped early, because there weren't two people left.</param>
+public sealed record BetweenView(BetweenStage Stage, int Number, int Count, DateTimeOffset? Deadline, BetweenTurnView? Turn, IReadOnlyList<int> Near,
+    IReadOnlyList<BetweenSeatView> Seats, int? Best, bool CutShort);
+
+/// <param name="Clue">Null while the host has it hidden.</param>
+/// <param name="Point">Where it was, from 0 to 100: only once it's shown, like everything after it.</param>
+/// <param name="ForClue">What the clue was worth to whoever gave it.</param>
+public sealed record BetweenTurnView(Guid SeatId, string Name, string Left, string Right, string? Clue, bool Hidden, int? Point, int? ForClue, IReadOnlyList<BetweenMarkerView> Markers);
+
+public sealed record BetweenMarkerView(Guid SeatId, string Name, int At, int Marks);
+
+/// <param name="Done">They've written all of theirs, or put their marker down.</param>
+/// <param name="Marks">What they've collected so far.</param>
+/// <param name="Points">Once the round is over: what it gave them.</param>
+public sealed record BetweenSeatView(Guid SeatId, string Name, bool Done, int Marks, int? Points);
+
+/// <param name="ToWrite">This player's lines without a clue yet.</param>
+/// <param name="Lines">How many they got in all.</param>
+/// <param name="Point">While their own clue is on the TV: where its point is.</param>
+/// <param name="Marker">Where they put theirs.</param>
+/// <param name="CanGoOn">Anyone can go on once it's shown, since there's no clock to do it.</param>
+public sealed record BetweenPartView(int Round, IReadOnlyList<BetweenLineView> ToWrite, int Lines, int? Point, bool CanPlace, int? Marker, bool CanGoOn);
+
+public sealed record BetweenLineView(int Turn, string Left, string Right, int Point);
 
 /// <summary>A game of Nobody Leaves This House on the TV: only what everybody in the room may know.</summary>
 /// <param name="Night">Which night it is, or the day after it, from 1: sent back with every tap.</param>

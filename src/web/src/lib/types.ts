@@ -1572,6 +1572,8 @@ export interface PersonalDeck {
   nobodyLeaves: string[]
   /** Questions for A Pinch of Truth: what's true, and what the house makes up about it */
   pinchOfTruth: TriviaCard[]
+  /** Lines between two opposites: "Cold / Hot" */
+  somewhereBetween: string[]
 }
 
 /** A question for Ring for Service or A Pinch of Truth, with its right answer and three wrong ones. */
@@ -1641,6 +1643,7 @@ export interface ParlorStageView {
   wit: WitView | null
   house: HouseView | null
   pinch: PinchView | null
+  between: BetweenView | null
   /** The standings of the host's season, tonight included (#167). Only between rounds and at the end; null without a season */
   season: SeasonView | null
   /** There's something for the recap to tell */
@@ -1823,6 +1826,8 @@ export interface ParlorPlayerScreen {
   house: HousePartView | null
   /** A Pinch of Truth: what this player made up, and what they believe; null when they aren't in the round */
   pinch: PinchPartView | null
+  /** Somewhere Between: this player's lines with their hidden points, and their marker; null when they aren't in the round */
+  between: BetweenPartView | null
 }
 
 /** A playing card: its rank, then its suit. "QS" is the queen of spades, and "TH" the ten of hearts. */
@@ -2365,6 +2370,62 @@ export interface PinchPartView {
   canPick: boolean
   pick: number | null
   /** There's no clock, so anyone can go on from the result */
+  canGoOn: boolean
+}
+
+export type BetweenStageName = 'writing' | 'placing' | 'shown' | 'scores'
+
+/** A round of Somewhere Between on the TV (#180). */
+export interface BetweenView {
+  stage: BetweenStageName
+  /** Which turn it is, from 0 (-1 while everyone writes): sent back with every tap */
+  number: number
+  count: number
+  deadline: string | null
+  turn: BetweenTurnView | null
+  /** How far from the point a marker can be for 4 marks, 3, 2 and 1 */
+  near: number[]
+  /** done: they've written all of theirs, or put their marker down. points: once the round is over, what it gave them */
+  seats: { seatId: string; name: string; done: boolean; marks: number; points: number | null }[]
+  /** For two, who play together: all the marks there were to get */
+  best: number | null
+  /** There weren't two people left */
+  cutShort: boolean
+}
+
+export interface BetweenTurnView {
+  /** Whoever gave the clue */
+  seatId: string
+  name: string
+  left: string
+  right: string
+  /** Null while the host has it hidden */
+  clue: string | null
+  hidden: boolean
+  /** Where it was, from 0 to 100: only once it's shown, like what the clue was worth and where everybody looked */
+  point: number | null
+  forClue: number | null
+  markers: BetweenMarkerView[]
+}
+
+export interface BetweenMarkerView {
+  seatId: string
+  name: string
+  at: number
+  marks: number
+}
+
+export interface BetweenPartView {
+  round: number
+  /** This player's lines without a clue yet */
+  toWrite: { turn: number; left: string; right: string; point: number }[]
+  /** How many they got in all */
+  lines: number
+  /** While their own clue is on the TV: where its point is */
+  point: number | null
+  canPlace: boolean
+  marker: number | null
+  /** There's no clock, so anyone can go on once it's shown */
   canGoOn: boolean
 }
 

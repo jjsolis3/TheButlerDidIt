@@ -11,7 +11,7 @@ public interface IParlorDeck
 }
 
 /// <summary>Every game's prompts, written by us in content/parlor: one file per game.</summary>
-public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogether, TopicDeck BlendIn, SlipDeck SlipUp, WordDeck MindTheButler, TriviaDeck RingForService, WitDeck BestServedWitty, HouseDeck NobodyLeaves, TruthDeck PinchOfTruth)
+public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogether, TopicDeck BlendIn, SlipDeck SlipUp, WordDeck MindTheButler, TriviaDeck RingForService, WitDeck BestServedWitty, HouseDeck NobodyLeaves, TruthDeck PinchOfTruth, ScaleDeck SomewhereBetween)
 {
     /// <summary>The longest text a card can be remembered by: what a host's parties have seen is kept in the database.</summary>
     public const int MaxCard = 160;
@@ -20,18 +20,18 @@ public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogethe
     {
         T Deck<T>(ParlorGame game) => GameJson.Deserialize<T>(File.ReadAllText(Path.Combine(root, $"{game.Id}.json")));
         return new(Deck<PromptDeck>(ParlorGames.DoodleRelay), Deck<PromptDeck>(ParlorGames.FlockTogether), Deck<TopicDeck>(ParlorGames.BlendIn), Deck<SlipDeck>(ParlorGames.SlipUp), Deck<WordDeck>(ParlorGames.MindTheButler),
-            Deck<TriviaDeck>(ParlorGames.RingForService), Deck<WitDeck>(ParlorGames.BestServedWitty), Deck<HouseDeck>(ParlorGames.NobodyLeaves), Deck<TruthDeck>(ParlorGames.PinchOfTruth));
+            Deck<TriviaDeck>(ParlorGames.RingForService), Deck<WitDeck>(ParlorGames.BestServedWitty), Deck<HouseDeck>(ParlorGames.NobodyLeaves), Deck<TruthDeck>(ParlorGames.PinchOfTruth), Deck<ScaleDeck>(ParlorGames.SomewhereBetween));
     }
 
     public IEnumerable<(ParlorGame Game, IParlorDeck Deck)> All =>
         [(ParlorGames.DoodleRelay, DoodleRelay), (ParlorGames.FlockTogether, FlockTogether), (ParlorGames.BlendIn, BlendIn), (ParlorGames.SlipUp, SlipUp), (ParlorGames.MindTheButler, MindTheButler),
-            (ParlorGames.RingForService, RingForService), (ParlorGames.BestServedWitty, BestServedWitty), (ParlorGames.NobodyLeaves, NobodyLeaves), (ParlorGames.PinchOfTruth, PinchOfTruth)];
+            (ParlorGames.RingForService, RingForService), (ParlorGames.BestServedWitty, BestServedWitty), (ParlorGames.NobodyLeaves, NobodyLeaves), (ParlorGames.PinchOfTruth, PinchOfTruth), (ParlorGames.SomewhereBetween, SomewhereBetween)];
 
     /// <summary>Every card, board and rule a party of this kind can be dealt, by the text that remembers it's been seen.</summary>
     public IEnumerable<string> CardsFor(ContentRating rating) =>
         [.. DoodleRelay.For(rating), .. FlockTogether.For(rating), .. BlendIn.For(rating).Select(b => b.Topic), .. SlipUp.For(rating), .. SlipUp.Rules, .. MindTheButler.For(rating),
             .. RingForService.For(rating).Select(q => q.Question), .. BestServedWitty.For(rating),
-            .. NobodyLeaves.Houses.Select(h => h.Name), .. NobodyLeaves.For(rating), .. PinchOfTruth.For(rating).Select(c => c.Question)];
+            .. NobodyLeaves.Houses.Select(h => h.Name), .. NobodyLeaves.For(rating), .. PinchOfTruth.For(rating).Select(c => c.Question), .. SomewhereBetween.For(rating)];
 
     /// <summary>Every problem with every deck. The app refuses to start with any, like a broken mystery or room.</summary>
     public List<string> Problems() => All.SelectMany(d => d.Deck.Problems().Select(p => $"{d.Game.Id}: {p}")).ToList();
@@ -277,6 +277,63 @@ public sealed record TruthCard(string Question, string Answer, IReadOnlyList<str
 {
     public override IEnumerable<string> Problems() =>
         [.. base.Problems(), .. Wrong.Where(w => (Also ?? []).Any(a => LooseText.SameThing(a, w))).Select(w => $"“{w}” is both true and false in “{Question}”")];
+}
+
+/// <summary>Somewhere Between's lines, each written as its two ends: "Cold / Hot".</summary>
+public sealed record ScaleDeck : IParlorDeck
+{
+    public IReadOnlyList<string> Family { get; init; } = [];
+
+    /// <summary>Extra ones for grown-ups.</summary>
+    public IReadOnlyList<string> Mature { get; init; } = [];
+
+    /// <summary>A dozen people use up twelve a round.</summary>
+    public const int MinScales = 90;
+
+    public int Count => Family.Count + Mature.Count;
+
+    public IReadOnlyList<string> For(ContentRating rating) => rating == ContentRating.Family ? Family : [.. Family, .. Mature];
+
+    public IEnumerable<string> Problems()
+    {
+        var all = For(ContentRating.Mature);
+        return
+        [
+            .. Family.Count < MinScales ? [$"the family deck needs at least {MinScales} lines, and has {Family.Count}"] : Array.Empty<string>(),
+            .. DeckChecks.Twice("the deck", all), .. Scale.Problems(all), .. DeckChecks.ForFamilies(Family),
+        ];
+    }
+}
+
+/// <summary>Two opposites, with everything else somewhere between them.</summary>
+public sealed record Scale(string Left, string Right)
+{
+    public const string Slash = " / ";
+
+    /// <summary>It stands at the end of a line on the TV, and on a phone.</summary>
+    public const int MaxEnd = 24;
+
+    public const int MaxLength = 2 * MaxEnd + 3;
+
+    public override string ToString() => Left + Slash + Right;
+
+    /// <summary>Its two ends, or null when it isn't two different ones of the right length.</summary>
+    public static Scale? TryRead(string line) =>
+        line.Split(Slash) is [var left, var right] && !DeckChecks.Lengths([left, right], MaxEnd).Any() && !LooseText.SameThing(left, right) ? new(left, right) : null;
+
+    public static Scale Read(string line) => TryRead(line) ?? throw new InvalidOperationException($"“{line}” isn't a line between two opposites.");
+
+    public static IEnumerable<string> Problems(IEnumerable<string> lines) =>
+        lines.Where(l => TryRead(l) is null).Select(l => $"“{l}” must be two opposites with a slash between them, like “Cold / Hot”, each 1–{MaxEnd} characters");
+
+    /// <summary>A word of the text that one end has and the other hasn't: for "A bad gift / A great gift" that's "bad" and "great".</summary>
+    public string? WordIn(string text)
+    {
+        static string[] Words(string t) => t.Split([' ', '-', ',', '.', '!', '?', '/', '“', '”', '"'], StringSplitOptions.RemoveEmptyEntries);
+        var (left, right) = (Words(Left), Words(Right));
+        var telling = left.Where(w => !right.Any(x => LooseText.SameThing(w, x))).Concat(right.Where(w => !left.Any(x => LooseText.SameThing(w, x)))).Where(w => w.Length >= 3).ToList();
+        return Words(text).FirstOrDefault(w => telling.Any(t => LooseText.SameThing(t, w)));
+    }
 }
 
 /// <summary>Nobody Leaves This House: the houses, what goes missing in them, and how the TV tells the morning's news.</summary>

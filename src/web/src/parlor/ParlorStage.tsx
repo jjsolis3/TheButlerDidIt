@@ -23,6 +23,8 @@ import { FlockResult } from './FlockPages'
 import { FlockTv } from './FlockTv'
 import { HouseResult } from './HousePages'
 import { HouseTv } from './HouseTv'
+import { BetweenResult } from './BetweenPages'
+import { BetweenTv } from './BetweenTv'
 import { PinchResult } from './PinchPages'
 import { PinchTv } from './PinchTv'
 import { Keepsakes } from './Keepsakes'
@@ -107,7 +109,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
               </p>
             )}
             {/* Some games are read out loud by the browser, with or without an AI. */}
-            {(stage.aiHost || ((stage.ring || stage.wit || stage.house || stage.pinch) && !stage.betweenRounds)) && (
+            {(stage.aiHost || ((stage.ring || stage.wit || stage.house || stage.pinch || stage.between) && !stage.betweenRounds)) && (
               <button className="min-h-11 text-xl text-muted hover:text-ink" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Unmute the butler' : 'Mute the butler'}>
                 🎩{muted ? '🔇' : '🔊'}
               </button>
@@ -129,6 +131,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
         {stage.wit && stage.wit.stage !== 'scores' && <WitTv stage={stage} wit={stage.wit} act={act} />}
         {stage.house && stage.house.stage !== 'scores' && <HouseTv stage={stage} house={stage.house} act={act} />}
         {stage.pinch && stage.pinch.stage !== 'scores' && <PinchTv stage={stage} pinch={stage.pinch} act={act} />}
+        {stage.between && stage.between.stage !== 'scores' && <BetweenTv stage={stage} between={stage.between} act={act} />}
         {stage.phase === 'playing' && stage.betweenRounds && (
           <div className="grid gap-8 lg:grid-cols-2">
             <section>
@@ -142,6 +145,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
               {stage.wit && <WitResult wit={stage.wit} />}
               {stage.house && <HouseResult house={stage.house} />}
               {stage.pinch && <PinchResult pinch={stage.pinch} />}
+              {stage.between && <BetweenResult between={stage.between} />}
               <h1 className="font-display mb-5 text-5xl">Scores so far</h1>
               <Scoreboard players={stage.players} large />
             </section>

@@ -145,7 +145,8 @@ public static class EveningHost
     {
         HostCueKind.Opening => s.Phase == ParlorPhase.Playing && s.Current is { IsOver: false } && s.Slip is null or { Turn: 0, Stage: SlipStage.Ready }
             && s.Ring is null or { Stage: RingStage.Ready } && s.Wit is null or { Stage: WitStage.Writing }
-            && s.House is null or { Stage: HouseStage.Night, Night: 1 } && s.Pinch is null or { Stage: PinchStage.Writing, Index: 0 },
+            && s.House is null or { Stage: HouseStage.Night, Night: 1 } && s.Pinch is null or { Stage: PinchStage.Writing, Index: 0 }
+            && s.Between is null or { Stage: BetweenStage.Writing },
         HostCueKind.Result => s.BetweenRounds,
         _ => s.Phase == ParlorPhase.Finished,
     };

@@ -176,6 +176,17 @@ public sealed record Believe(DateTimeOffset Now, Guid SeatId, int Round, int Que
 /// <summary>The host takes an answer off every screen, or puts it back.</summary>
 public sealed record HideFib(DateTimeOffset Now, int Round, int Question, int Option, bool Hidden) : ParlorCommand(Now);
 
+// ---- Somewhere Between. A turn is one line with its clue.
+
+/// <summary>A player's clue for one of their own lines. Nothing in it: nothing came to mind.</summary>
+public sealed record DescribePoint(DateTimeOffset Now, Guid SeatId, int Round, int Turn, string? Text) : ParlorCommand(Now);
+
+/// <summary>A player puts their marker on the line, from 0 to 100.</summary>
+public sealed record PlaceMarker(DateTimeOffset Now, Guid SeatId, int Round, int Turn, int At) : ParlorCommand(Now);
+
+/// <summary>The host takes the clue off every screen, or puts it back.</summary>
+public sealed record HidePointClue(DateTimeOffset Now, int Round, int Turn, bool Hidden) : ParlorCommand(Now);
+
 // ---- Nobody Leaves This House. Everything says which night it's about, or the day after it.
 
 /// <summary>A player taps a name at night. What it does depends on their part.</summary>

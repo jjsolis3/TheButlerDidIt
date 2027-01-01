@@ -62,8 +62,12 @@ public static class ParlorGames
         "A question with a true answer that nobody would believe. Everyone makes up another, and then you look for the true one. Two for finding it, and one for everybody who falls for yours.",
         MinPlayers: 3, MaxPlayers: MaxPlayers);
 
+    public static readonly ParlorGame SomewhereBetween = new("somewhere-between", "Somewhere Between", "🎚️",
+        "A hidden point between two opposites, and one clue for it. Is a cup of tea nearer to cold or to hot? Everyone else puts a marker on the line, and the closer the better.",
+        MinPlayers: 2, MaxPlayers: MaxPlayers);
+
     /// <summary>In the order the picker shows them.</summary>
-    public static readonly IReadOnlyList<ParlorGame> All = [DoodleRelay, FlockTogether, BlendIn, SlipUp, MindTheButler, RingForService, BestServedWitty, NobodyLeaves, PinchOfTruth, Blackjack, Poker];
+    public static readonly IReadOnlyList<ParlorGame> All = [DoodleRelay, FlockTogether, BlendIn, SlipUp, MindTheButler, RingForService, BestServedWitty, NobodyLeaves, PinchOfTruth, SomewhereBetween, Blackjack, Poker];
 
     public static ParlorGame? Find(string id) => All.FirstOrDefault(g => g.Id == id);
 }

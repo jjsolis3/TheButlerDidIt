@@ -365,6 +365,29 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(party.Id, now => new HideFib(now, round, question, option, hidden));
     }
 
+    // ------------------------------------------------------------------ Somewhere Between (#180)
+
+    /// <summary>A player hands in a clue for one of their lines. Empty: nothing came to mind.</summary>
+    public async Task BetweenClue(int round, int turn, string? text)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new DescribePoint(now, seatId, round, turn, text));
+    }
+
+    /// <summary>A player puts their marker on the line, from 0 to 100.</summary>
+    public async Task BetweenPlace(int round, int turn, int at)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new PlaceMarker(now, seatId, round, turn, at));
+    }
+
+    /// <summary>The host takes the clue off every screen, or puts it back.</summary>
+    public async Task BetweenHide(string code, int round, int turn, bool hidden)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new HidePointClue(now, round, turn, hidden));
+    }
+
     // ------------------------------------------------------------------ Nobody Leaves This House (#178)
 
     /// <summary>A player taps a name in the night. The same action for everyone: what it does is the engine's secret.</summary>

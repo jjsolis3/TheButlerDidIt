@@ -14,7 +14,7 @@ namespace ButlerDidIt.Parlor.Engine;
 /// rules are in their own class (<see cref="DoodleRelay"/>, <see cref="FlockTogether"/>, <see cref="BlendIn"/>,
 /// <see cref="SlipUp"/>, <see cref="MindTheButler"/>, <see cref="Blackjack"/>, <see cref="Poker"/>,
 /// <see cref="RingForService"/>, <see cref="BestServedWitty"/>,
-/// <see cref="NobodyLeaves"/>, <see cref="PinchOfTruth"/>), working on that game's round.
+/// <see cref="NobodyLeaves"/>, <see cref="PinchOfTruth"/>, <see cref="SomewhereBetween"/>), working on that game's round.
 /// </summary>
 public static class ParlorEngine
 {
@@ -100,6 +100,9 @@ public static class ParlorEngine
             case MakeUp c: PinchOfTruth.HandIn(Pinch(s), s, c); break;
             case Believe c: PinchOfTruth.Pick(Pinch(s), s, c); break;
             case HideFib c: PinchOfTruth.Hide(Pinch(s), c); break;
+            case DescribePoint c: SomewhereBetween.HandIn(Between(s), s, c); break;
+            case PlaceMarker c: SomewhereBetween.Place(Between(s), s, c); break;
+            case HidePointClue c: SomewhereBetween.Hide(Between(s), c); break;
             case GoOn c: OnToTheNext(s, c); break;
             case LastHand: CardGame(s)!.LastCalled = true; break;
             case NextHand c: OnToTheNextHand(s, c); break;
@@ -165,6 +168,9 @@ public static class ParlorEngine
         MakeUp c => s.Pinch is not { } r || c.Round != s.Round || c.Question != r.Index || !PinchOfTruth.CanWrite(r, c.SeatId),
         Believe c => s.Pinch is not { } r || c.Round != s.Round || c.Question != r.Index || !PinchOfTruth.CanPick(r, c.SeatId),
         HideFib c => s.Pinch is not { Stage: PinchStage.Picking or PinchStage.Told } r || c.Round != s.Round || c.Question != r.Index,
+        DescribePoint c => s.Between is not { Stage: BetweenStage.Writing } r || c.Round != s.Round || !SomewhereBetween.ToWrite(r, c.SeatId).Contains(c.Turn),
+        PlaceMarker c => s.Between is not { } r || c.Round != s.Round || c.Turn != r.Index || !SomewhereBetween.CanPlace(r, c.SeatId),
+        HidePointClue c => s.Between is not { Stage: BetweenStage.Placing or BetweenStage.Shown } r || c.Round != s.Round || c.Turn != r.Index,
         GoOn c => c.Round != s.Round || c.Number != ResultUp(s),
         LastHand c => CardGame(s) is not { IsOver: false } r || c.Round != s.Round || r.IsLastHand,
         NextHand c => c.Round != s.Round || c.Hand != (s.Blackjack is { Stage: BlackjackStage.Settled } b ? b.Hand : s.Poker is { Stage: PokerStage.HandOver } p ? p.Hand : -1),
@@ -182,6 +188,7 @@ public static class ParlorEngine
     private static WitRound Wit(ParlorState s) => s.Wit ?? throw NoRound();
     private static HouseRound House(ParlorState s) => s.House ?? throw NoRound();
     private static PinchRound Pinch(ParlorState s) => s.Pinch ?? throw NoRound();
+    private static BetweenRound Between(ParlorState s) => s.Between ?? throw NoRound();
     private static ICardGame? CardGame(ParlorState s) => s.Current as ICardGame;
     private static Keepsake Find(ParlorState s, int id) => s.Keepsakes.Find(k => k.Id == id) ?? throw new GameRuleException("That isn't kept any more.");
     private static GameRuleException NoRound() => new("There's no round of that game going.");
@@ -204,6 +211,7 @@ public static class ParlorEngine
             case WitRound r: BestServedWitty.TimeIsUp(r, s, now); break;
             case HouseRound r: NobodyLeaves.TimeIsUp(r, s, decks, now); break;
             case PinchRound r: PinchOfTruth.TimeIsUp(r, s, now); break;
+            case BetweenRound r: SomewhereBetween.TimeIsUp(r, s, now); break;
         }
     }
 
@@ -214,6 +222,7 @@ public static class ParlorEngine
         WitRound { Stage: WitStage.Counted } r => r.Index,
         HouseRound { Stage: HouseStage.Verdict } r => r.Night,
         PinchRound { Stage: PinchStage.Told } r => r.Index,
+        BetweenRound { Stage: BetweenStage.Shown } r => r.Index,
         _ => null,
     };
 
@@ -233,6 +242,7 @@ public static class ParlorEngine
             case WitRound r: BestServedWitty.Serve(r, s, c.Now); break;
             case HouseRound r: NobodyLeaves.Next(r, s, c.Now); break;
             case PinchRound r: PinchOfTruth.Next(r, s, c.Now); break;
+            case BetweenRound r: SomewhereBetween.Next(r, s, c.Now); break;
         }
     }
 
@@ -274,6 +284,7 @@ public static class ParlorEngine
             case WitRound r: BestServedWitty.SomeoneLeft(r, s, c.SeatId, c.Now); break;
             case HouseRound r: NobodyLeaves.SomeoneLeft(r, s, decks, c.SeatId, c.Now); break;
             case PinchRound r: PinchOfTruth.SomeoneLeft(r, s, c.SeatId, c.Now); break;
+            case BetweenRound r: SomewhereBetween.SomeoneLeft(r, s, c.SeatId, c.Now); break;
         }
     }
 
@@ -307,6 +318,7 @@ public static class ParlorEngine
         else if (game == ParlorGames.BestServedWitty) s.Wit = BestServedWitty.Deal(s, decks, rng, c.Now);
         else if (game == ParlorGames.NobodyLeaves) s.House = NobodyLeaves.Deal(s, decks, rng, c.Now);
         else if (game == ParlorGames.PinchOfTruth) s.Pinch = PinchOfTruth.Deal(s, decks, rng, c.Now);
+        else if (game == ParlorGames.SomewhereBetween) s.Between = SomewhereBetween.Deal(s, decks, rng, c.Now);
         else throw new GameRuleException($"{game.Title} isn't ready to play yet.");
         EveningHost.Opens(s, c.Now);
     }

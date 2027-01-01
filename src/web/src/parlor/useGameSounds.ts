@@ -6,8 +6,8 @@ import { houseAloud } from './houseText'
 
 /**
  * The games' sounds on the TV: Slip-Up's buzzer and gong (#159), Ring for Service's bell, chime and questions read out loud
- * (#176), the answers in Best Served Witty (#177) and A Pinch of Truth (#179), and the news in Nobody Leaves This House
- * (#178). It belongs to the page, not to the round: browsers keep a page silent until someone has clicked it, and the click that starts the round comes
+ * (#176), the answers in Best Served Witty (#177) and A Pinch of Truth (#179), the clues in Somewhere Between (#180), and the news
+ * in Nobody Leaves This House (#178). It belongs to the page, not to the round: browsers keep a page silent until someone has clicked it, and the click that starts the round comes
  * before the round does. `quiet` is the butler's mute button: no reading, but the bell stays.
  */
 export function useGameSounds(stage: ParlorStageView | null, quiet: boolean) {
@@ -52,7 +52,8 @@ export function useGameSounds(stage: ParlorStageView | null, quiet: boolean) {
   }, [sound, hour])
 
   const pinch = stage?.pinch ?? null
-  const told = pinch?.stage === 'told'
+  const between = stage?.between ?? null
+  const told = pinch?.stage === 'told' || between?.stage === 'shown'
   useEffect(() => {
     if (told) sound.sting('unlock')
   }, [sound, told])
@@ -60,7 +61,7 @@ export function useGameSounds(stage: ParlorStageView | null, quiet: boolean) {
   // A question is read as its words go up, and stops in the middle of one when somebody rings. Two funny answers are read
   // in the same voice, one after the other. This is the browser talking: nothing a guest wrote goes anywhere.
   const wit = stage?.wit?.stage === 'voting' ? stage.wit : null
-  const question = ring?.askedAt ? ring.question : wit ? spoken(wit.prompt, ...wit.answers.map((a) => a.text)) : house ? houseAloud(house, stage?.aiHost != null) : pinch ? pinchAloud(pinch, stage?.aiHost != null) : null
+  const question = ring?.askedAt ? ring.question : wit ? spoken(wit.prompt, ...wit.answers.map((a) => a.text)) : house ? houseAloud(house, stage?.aiHost != null) : pinch ? pinchAloud(pinch, stage?.aiHost != null) : between?.stage === 'placing' && between.turn ? spoken(`${between.turn.name} says`, between.turn.clue) : null
   // A ref, because the voice comes as a new object with every update, and only a new question is a reason to speak.
   const voice = useRef(stage?.aiHost?.voice)
   useEffect(() => {

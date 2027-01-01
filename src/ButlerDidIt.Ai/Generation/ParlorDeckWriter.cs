@@ -45,6 +45,8 @@ public sealed class ParlorDeckWriter(AiGateway ai)
         new(ParlorGames.NobodyLeaves, "nobodyLeaves", 15, 6, "things that go missing", d => d.NobodyLeaves.Count),
         // Two rounds of five.
         new(ParlorGames.PinchOfTruth, "pinchOfTruth", 10, 5, "questions with a hard to believe answer", d => d.PinchOfTruth.Count),
+        // Two rounds for four, and more for a full table.
+        new(ParlorGames.SomewhereBetween, "somewhereBetween", 20, 10, "pairs of opposites", d => d.SomewhereBetween.Count),
     ];
 
     public async Task<ParlorDeckResult> WriteAsync(ParlorDeckRequest request, AiCallContext context, IProgress<string>? progress, CancellationToken ct)
@@ -103,7 +105,7 @@ public sealed class ParlorDeckWriter(AiGateway ai)
         DoodleRelay = [.. deck.DoodleRelay, .. more.DoodleRelay ?? []], FlockTogether = [.. deck.FlockTogether, .. more.FlockTogether ?? []],
         BlendIn = [.. deck.BlendIn, .. more.BlendIn ?? []], SlipUp = [.. deck.SlipUp, .. more.SlipUp ?? []],
         MindTheButler = [.. deck.MindTheButler, .. more.MindTheButler ?? []], RingForService = [.. deck.RingForService, .. more.RingForService ?? []],
-        BestServedWitty = [.. deck.BestServedWitty, .. more.BestServedWitty ?? []], NobodyLeaves = [.. deck.NobodyLeaves, .. more.NobodyLeaves ?? []], PinchOfTruth = [.. deck.PinchOfTruth, .. more.PinchOfTruth ?? []],
+        BestServedWitty = [.. deck.BestServedWitty, .. more.BestServedWitty ?? []], NobodyLeaves = [.. deck.NobodyLeaves, .. more.NobodyLeaves ?? []], PinchOfTruth = [.. deck.PinchOfTruth, .. more.PinchOfTruth ?? []], SomewhereBetween = [.. deck.SomewhereBetween, .. more.SomewhereBetween ?? []],
     }).Tidied();
 
     private static string TitleFrom(string about)
@@ -146,7 +148,8 @@ public sealed class ParlorDeckWriter(AiGateway ai)
           "ringForService": [{"question": "at most {{{TriviaCard.MaxQuestion}}} characters", "answer": "at most {{{TriviaCard.MaxAnswer}}} characters", "wrong": ["exactly {{{TriviaCard.WrongAnswers}}}, at most {{{TriviaCard.MaxAnswer}}} characters each"], "note": "one more true thing about it, at most {{{TriviaCard.MaxNote}}} characters"}],
           "bestServedWitty": ["a prompt for a funny answer, at most {{{WitDeck.MaxLength}}} characters"],
           "nobodyLeaves": ["something that goes missing, at most {{{HouseDeck.MaxLoot}}} characters"],
-          "pinchOfTruth": [the same fields as ringForService]
+          "pinchOfTruth": [the same fields as ringForService],
+          "somewhereBetween": ["one end / the other end, with a space on both sides of the slash, at most {{{Scale.MaxEnd}}} characters each"]
         }
 
         - doodleRelay: people draw these badly, and others guess. Something you can see, and two things that don't belong
@@ -174,5 +177,8 @@ public sealed class ParlorDeckWriter(AiGateway ai)
           evening, and things the host wrote down about the people, in the host's own words. Never make up anything about them:
           with nothing to go on, write only the first kind, and fewer if you aren't sure. The answer is a word or a few, and
           the question doesn't give it away. The wrong answers are as odd as the true one, and not true.
+        - somewhereBetween: two opposites, and people name something that belongs at a point between them. Matters of opinion,
+          where a hundred things fit anywhere on the line: "Useless on a beach / Vital on a beach", "Dad would hate it / Dad
+          would love it". Never a yes or no, and never a judgment about how somebody looks or is.
         """;
 }

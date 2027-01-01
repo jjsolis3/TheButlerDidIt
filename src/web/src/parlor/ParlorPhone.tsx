@@ -15,6 +15,8 @@ import { DrawingPad } from './DrawingPad'
 import { FlockPhone } from './FlockPhone'
 import { HouseResult } from './HousePages'
 import { HousePhone } from './HousePhone'
+import { BetweenResult } from './BetweenPages'
+import { BetweenPhone } from './BetweenPhone'
 import { PinchResult } from './PinchPages'
 import { PinchPhone } from './PinchPhone'
 import { ParlorClock } from './ParlorClock'
@@ -39,7 +41,7 @@ type Invoke = <T = void>(method: string, ...args: unknown[]) => Promise<T>
  * or a drawing to guess, and nothing else until the reveal. Then whoever's pad is on the TV turns its pages and picks a
  * favorite from here. The other games have a screen of their own:
  * {@link FlockPhone}, {@link BlendPhone}, {@link SlipPhone}, {@link ButlerPhone}, {@link BlackjackPhone}, {@link PokerPhone},
- * {@link RingPhone}, {@link WitPhone}, {@link HousePhone}, {@link PinchPhone}.
+ * {@link RingPhone}, {@link WitPhone}, {@link HousePhone}, {@link PinchPhone}, {@link BetweenPhone}.
  */
 export function ParlorPhone({ code, token, onLeave }: { code: string; token: string; onLeave: () => void }) {
   usePalette(PARLOR_PALETTE)
@@ -88,6 +90,7 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
       {stage.ring && player.bell && <RingPhone stage={stage} ring={stage.ring} bell={player.bell} me={player.seatId} invoke={invoke} />}
       {stage.house && player.house && <HousePhone key={`${stage.round}-${stage.house.night}`} stage={stage} house={stage.house} part={player.house} me={player.seatId} invoke={invoke} />}
       {stage.pinch && player.pinch && <PinchPhone key={`${stage.round}-${stage.pinch.number}`} code={code} stage={stage} pinch={stage.pinch} part={player.pinch} me={player.seatId} invoke={invoke} />}
+      {stage.between && player.between && <BetweenPhone key={`${stage.round}-${stage.between.number}`} code={code} stage={stage} between={stage.between} part={player.between} me={player.seatId} invoke={invoke} />}
       {stage.wit && player.wit && <WitPhone code={code} stage={stage} wit={stage.wit} part={player.wit} invoke={invoke} />}
       {stage.phase === 'playing' && !stage.betweenRounds && !me.inRound && relay?.stage !== 'reveal' && (
         <Note title={`You're in, ${me.name}.`}>They're in the middle of a round. You'll play from the next one.</Note>
@@ -104,6 +107,7 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
           {stage.wit && <WitResult wit={stage.wit} me={player.seatId} />}
           {stage.house && <HouseResult house={stage.house} me={player.seatId} />}
           {stage.pinch && <PinchResult pinch={stage.pinch} me={player.seatId} />}
+          {stage.between && <BetweenResult between={stage.between} me={player.seatId} />}
           <h1 className="font-display text-3xl">{stage.phase === 'finished' ? 'Thanks for playing!' : 'Scores so far'}</h1>
           <Scoreboard players={stage.players} me={player.seatId} />
           {stage.phase === 'finished' && stage.season && <SeasonTable season={stage.season} me={me.name} />}

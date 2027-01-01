@@ -367,6 +367,54 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_round_of_somewhere_between_keeps_the_point_to_whoever_gives_the_clue()
+    {
+        var (_, cookie, party) = await EveningAsync();
+        await using var tv = await app.ConnectAsync(cookie: cookie);
+        var phones = new Dictionary<Guid, HubConnection>();
+        try
+        {
+            foreach (var name in new[] { "Ada", "Ben", "Cleo" }) { var seat = await JoinAsync(party.Code, name); phones[seat.SeatId] = await app.ConnectAsync(seat.Token); }
+            await tv.InvokeAsync("ParlorStart", party.Code, ParlorGames.SomewhereBetween.Id, Pace.NoClock);
+            async Task<BetweenView> View() => (await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code)).Between!;
+            async Task<BetweenPartView> Part(HubConnection phone) => (await phone.InvokeAsync<ParlorPlayerScreen>("JoinSeat")).Between!;
+
+            foreach (var phone in phones.Values)
+                foreach (var line in (await Part(phone)).ToWrite)
+                {
+                    Assert.Contains("No numbers", (await Assert.ThrowsAsync<HubException>(() => phone.InvokeAsync("BetweenClue", 1, line.Turn, line.Point.ToString()))).Message);
+                    await phone.InvokeAsync("BetweenClue", 1, line.Turn, "Zebra");
+                }
+            for (var turn = 0; turn < 6; turn++)
+            {
+                var view = await View();
+                Assert.Equal((BetweenStage.Placing, turn, "Zebra", null), (view.Stage, view.Number, view.Turn!.Clue, view.Turn.Point));
+                var point = (await Part(phones[view.Turn.SeatId])).Point!.Value;
+                if (turn == 0)
+                {
+                    await tv.InvokeAsync("BetweenHide", party.Code, 1, 0, true);
+                    Assert.Null((await View()).Turn!.Clue);
+                }
+                foreach (var (seat, phone) in phones.Where(p => p.Key != view.Turn.SeatId))
+                {
+                    Assert.Null((await Part(phone)).Point);
+                    await phone.InvokeAsync("BetweenPlace", 1, turn, point);
+                }
+                view = await View();
+                Assert.Equal((BetweenStage.Shown, point, 4, 2), (view.Stage, view.Turn!.Point, view.Turn.ForClue, view.Turn.Markers.Count));
+                await phones.Values.First().InvokeAsync("ParlorNext", 1, turn);
+            }
+            var over = await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code);
+            Assert.Equal((BetweenStage.Scores, true), (over.Between!.Stage, over.BetweenRounds));
+            Assert.Equal([3, 3, 3], over.Players.Select(p => p.Score)); // everybody found everything
+        }
+        finally
+        {
+            foreach (var phone in phones.Values) await phone.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task A_round_of_best_served_witty_is_written_in_secret_and_voted_on_without_names()
     {
         var (_, cookie, party) = await EveningAsync();
@@ -680,7 +728,7 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
             ("FlockMerge", [party.Code, 0, 1, 2]), ("FlockSplit", [party.Code, 0, 1]), ("FlockCount", [party.Code, 0]), ("FlockNext", [party.Code, 0]),
             ("FlockHide", [party.Code, 0, 1, true]),
             ("BlendHide", [party.Code, 1, 0, true]), ("SlipHostBegin", [party.Code, 1, 0]), ("SlipHostSettle", [party.Code, 1, 0, 1, true]),
-            ("ButlerHostPassPlan", [party.Code, 1, Guid.NewGuid()]), ("ButlerHide", [party.Code, 1, 0, true]), ("ParlorHostNext", [party.Code, 1, 0]), ("WitHide", [party.Code, 1, 0, 0, true]), ("PinchHide", [party.Code, 1, 0, 0, true]),
+            ("ButlerHostPassPlan", [party.Code, 1, Guid.NewGuid()]), ("ButlerHide", [party.Code, 1, 0, true]), ("ParlorHostNext", [party.Code, 1, 0]), ("WitHide", [party.Code, 1, 0, 0, true]), ("PinchHide", [party.Code, 1, 0, 0, true]), ("BetweenHide", [party.Code, 1, 0, true]),
             ("HostNextHand", [party.Code, 1, 1]), ("HostLastHand", [party.Code, 1]), ("ParlorStartCards", [party.Code, ParlorGames.Poker.Id, Pace.Normal, 10, 6, true]),
         })
             Assert.Contains("Only the host", (await Assert.ThrowsAsync<HubException>(() => phone.InvokeCoreAsync(method, typeof(object), args))).Message);

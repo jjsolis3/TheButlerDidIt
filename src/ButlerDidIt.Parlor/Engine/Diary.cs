@@ -72,6 +72,7 @@ internal static class Diary
             WitRound r => About(r),
             HouseRound r => About(r),
             PinchRound r => About(r),
+            BetweenRound r => About(r),
             _ => ([], []),
         };
         // Called off: there's nothing to tell.
@@ -233,6 +234,22 @@ internal static class Diary
         {
             By = Names(f.By.Where(x => r.Seats.Any(p => p.SeatId == x)).Select(x => NameOf(r, x)).ToList()), Title = f.Question, Text = f.Text, Foot = $"Fooled {f.Fooled} of you",
         }).ToList());
+    }
+
+    private static (List<Moment>, List<Keepsake>) About(BetweenRound r)
+    {
+        var moments = new List<Moment>();
+        var played = r.Turns.Take(r.Index + 1).Where(t => t.Markers.Count > 0).ToList();
+        if (r.Together && r.Seats.Count == 2)
+            moments.Add(new("🤝", $"{Names(r.Seats.Select(x => x.Name).ToList())} found {r.Marks.GetValueOrDefault(r.Seats[0].SeatId)} of {SomewhereBetween.Best(r)} marks together."));
+        int RightOn(Guid seat) => played.Count(t => t.Markers.TryGetValue(seat, out var at) && SomewhereBetween.MarksFor(t.Point, at) == SomewhereBetween.MaxMarks);
+        var most = r.Seats.Select(x => RightOn(x.SeatId)).DefaultIfEmpty().Max();
+        if (most > 0) moments.Add(new("🎯", $"{Names(r.Seats.Where(x => RightOn(x.SeatId) == most).Select(x => x.Name).ToList())} put the marker right on it{(most == 1 ? "" : $", {most} times")}."));
+        // Understood by everybody. With one or two looking for it, that's luck.
+        var clear = played.Where(t => t.Markers.Count >= 3 && t.Markers.Values.All(at => SomewhereBetween.MarksFor(t.Point, at) >= 3) && r.Seats.Any(x => x.SeatId == t.SeatId)).ToList();
+        foreach (var t in clear.Take(2)) moments.Add(new("💡", $"Everybody understood {NameOf(r, t.SeatId)}’s clue."));
+        return (moments, played.Where(t => t is { Hidden: false, ForClue: > 1 } && r.Seats.Any(x => x.SeatId == t.SeatId)).OrderByDescending(t => t.Markers.Values.Average(at => SomewhereBetween.MarksFor(t.Point, at))).Take(3)
+            .Select(t => new Keepsake { By = NameOf(r, t.SeatId), Title = t.Scale.ToString(), Text = t.Clue, Foot = $"{t.ForClue} of {SomewhereBetween.MaxMarks} marks" }).ToList());
     }
 
     private static (List<Moment>, List<Keepsake>) MostChips(ParlorState s)

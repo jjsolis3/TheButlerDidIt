@@ -103,6 +103,9 @@ public sealed class ParlorState
     /// <summary>A Pinch of Truth's questions.</summary>
     public PinchRound? Pinch { get; set; }
 
+    /// <summary>Somewhere Between's lines and clues.</summary>
+    public BetweenRound? Between { get; set; }
+
     /// <summary>The rounds played so far, for the recap (#167).</summary>
     public List<RoundNote> Notes { get; set; } = [];
 
@@ -123,13 +126,13 @@ public sealed class ParlorState
 
     /// <summary>The round being played or just finished, whichever game it is.</summary>
     [JsonIgnore]
-    public IParlorRound? Current => new IParlorRound?[] { Relay, Flock, Blend, Slip, Butler, Blackjack, Poker, Ring, Wit, House, Pinch }.FirstOrDefault(r => r is not null);
+    public IParlorRound? Current => new IParlorRound?[] { Relay, Flock, Blend, Slip, Butler, Blackjack, Poker, Ring, Wit, House, Pinch, Between }.FirstOrDefault(r => r is not null);
 
     /// <summary>Puts the last round away. What people drew, wrote and voted has done its job, and nothing shows it any more.</summary>
     public void ClearRound()
     {
         (Relay, Flock, Blend, Slip, Butler) = (null, null, null, null, null);
-        (Blackjack, Poker, Ring, Wit, House, Pinch) = (null, null, null, null, null, null);
+        (Blackjack, Poker, Ring, Wit, House, Pinch, Between) = (null, null, null, null, null, null, null);
     }
 
     public ParlorPlayer? FindPlayer(Guid seatId) => Players.FirstOrDefault(p => p.SeatId == seatId);

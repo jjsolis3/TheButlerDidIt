@@ -49,6 +49,10 @@ Blackjack and Poker (#165) play with ordinary cards, so they have no deck to wri
     "wrong": ["It changes color", "It hums in the wind", "It closes for a nap at noon"], "note": "The iron gets longer in the heat, by up to six inches.",
     "source": "The Eiffel Tower's own website" }],
   "mature": [ … ] }
+
+// content/parlor/somewhere-between.json: lines between two opposites, with a space on both sides of the slash
+{ "family": ["Cold / Hot", "A bad gift / A great gift", "…"],
+  "mature": [ … ] }
 ```
 
 The app checks every deck when it starts, and won't start with a broken one:
@@ -61,6 +65,7 @@ The app checks every deck when it starts, and won't start with a broken one:
   - Best Served Witty: 60 prompts of up to 100 characters;
   - Nobody Leaves This House: 20 houses, 12 lines for a morning when somebody was locked up (each with `{name}` in it) and 12 for when nobody was, all up to 140 characters, and 60 things to go missing of up to 40;
   - A Pinch of Truth: 60 family questions, which is a dozen rounds, as long as the ones for Ring for Service. Each has a `source`, and none of its false answers is also true;
+  - Somewhere Between: 90 family lines. Each has two different ends of up to 24 characters;
 - nothing empty, no spaces around anything, and none twice;
 - nothing gruesome, rude or boozy in the Family deck (a short word list: still read them through yourself).
 
@@ -114,6 +119,11 @@ The app checks every deck when it starts, and won't start with a broken one:
 - **The question doesn't give it away.** If half the room knows it, it belongs in Ring for Service.
 - **No names of people.** "One French king" is enough, and nobody has to know which.
 
+**Writing lines for Somewhere Between:**
+- **A matter of opinion.** "Useless / Useful" starts an argument. "Short / Long" needs a ruler.
+- **Anything fits somewhere.** If only ten things belong on the line, people run out of clues.
+- **The middle means something.** "On land / Under water" has no middle, and "A snack / A feast" has lots of it.
+
 **For all of them:**
 - **Our own, always.** No lines from other games' cards, and no brands, famous characters or real people.
 - **Adults means cheeky, not crude.** Nothing about hurting people, and nothing you'd be sorry to see on a TV in front of the in-laws.
@@ -135,6 +145,7 @@ A host can write a deck of their own, or have the AI write one about their eveni
 | Best Served Witty, prompts | asks for 18, happy with 8 | up to 200 |
 | Nobody Leaves This House, things that go missing | asks for 15, happy with 6 | up to 200 |
 | A Pinch of Truth, questions | asks for 10, happy with 5 | up to 100 |
+| Somewhere Between, pairs of opposites | asks for 20, happy with 10 | up to 200 |
 
 The lengths are the same as above. Slip-Up's rules are always ours: they're about how people talk, not what about. In Mind the Butler at most ten of a board's twenty words are the host's, and the rest are ours. Trivia an AI wrote can be wrong, so the editor asks hosts to read it through first. To try the AI's side without a real one, the Fake provider always writes *The Fake Vacation* (`FakeParlorDeck.json`).
 

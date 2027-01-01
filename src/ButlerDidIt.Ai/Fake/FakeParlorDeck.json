@@ -260,5 +260,19 @@
     {"question": "What grew on the old lighthouse in the story Grandpa always tells?", "answer": "A single tomato", "wrong": ["A beard of moss", "A second lighthouse", "A very small palm tree"]},
     {"question": "What do seahorses do every morning?", "answer": "Dance with their partner", "wrong": ["Race the tide", "Brush their manes", "Count their children"], "note": "It can take a few minutes, and they change color."},
     {"question": "How do parrotfish get ready for bed?", "answer": "They blow a bubble around themselves", "wrong": ["They brush each other's teeth", "They hide their shoes", "They read to their young"]}
+  ],
+  "somewhereBetween": [
+    "Useless on a beach / Vital on a beach",
+    "Dad would hate it / Dad would love it",
+    "A bad souvenir / A great souvenir",
+    "Stays in the suitcase / Worn every day",
+    "For a rainy day / For a sunny day",
+    "A nap / An adventure",
+    "Left at the airport / Never let go of",
+    "Not worth a postcard / Worth a postcard",
+    "Sinks like a stone / Floats all day",
+    "A snack on the sand / A dinner by the sea",
+    "Calm as a lagoon / Wild as a storm",
+    "Nobody would steal it / Gone in a minute"
   ]
 }
