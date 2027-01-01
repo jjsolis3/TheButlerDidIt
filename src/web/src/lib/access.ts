@@ -2,7 +2,7 @@ import type { AccessView, GameKind, PlanOfferView } from './types'
 
 /** May this host start this game? (The server checks it again; this is so the page can say so first.) */
 export const allows = (access: AccessView, game: GameKind) => 
-  game === 'escapeRoom' ? access.escapeRooms : game === 'parlor' ? access.escapeRooms || access.mysteries : access.mysteries
+  game === 'escapeRoom' ? access.escapeRooms : game === 'parlor' ? access.parlor : access.mysteries
 
 export const gameName = (game: GameKind) => (game === 'escapeRoom' ? 'Escape rooms' : game === 'parlor' ? 'Parlor games' : 'Murder mysteries')
 
@@ -54,8 +54,10 @@ export function describeAccess(access: AccessView): { title: string; detail: str
 }
 
 /** What a plan gives, in a few words. */
-export const planGames = (p: Pick<PlanOfferView, 'mysteries' | 'escapeRooms'>) =>
-  p.mysteries && p.escapeRooms ? 'Both games' : p.mysteries ? 'Murder mysteries' : 'Escape rooms'
+export const planGames = (p: Pick<PlanOfferView, 'mysteries' | 'escapeRooms' | 'parlor'>) => {
+  const games = [p.mysteries && 'Murder mysteries', p.escapeRooms && 'Escape rooms', p.parlor && 'Parlor games'].filter(Boolean)
+  return games.length === 3 ? 'All games' : games.join(' and ')
+}
 
 /**
  * A price as Stripe gives it, in the currency's smallest unit, written the viewer's way: "$12.00", "12,00 €", "¥1,200".

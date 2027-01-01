@@ -110,11 +110,11 @@ You can also deploy the app as a single Coolify **Application** (Build Pack: **D
 | `Auth__AllowRegistration` | `true` at first, then `false` | `false` makes the site invite-only. The admin hub's **Sign-ups** switch overrides it without a redeploy. |
 | `App__PublicUrl` | `https://your.domain` | The address used in emailed and invite links. |
 | `DataProtection__Store` | `Database` | Keeps the sign-in keys in PostgreSQL, so redeploys don't sign everyone out or make AI keys saved under **Admin hub → AI** unreadable. Keys already in `/data/keys` are copied in on the next start. |
-| `Plans__TrialDays` | `14` | Optional: how long a new host's free trial of both games lasts. Hosts who had an account before plans keep both games free. |
+| `Plans__TrialDays` | `14` | Optional: how long a new host's free trial of every game lasts. Hosts who had an account before plans keep every game free. |
 | `Plans__AiBudgetUsd__Trial`, `…__Pass`, `…__Subscription` | e.g. `2`, `5`, `20` | Optional: each plan's own AI allowance per host a month, in dollars. A plan left out uses `Ai__MonthlyBudgetUsd`; `0` means no limit. A host with several plans at once gets the most generous, and one whose plan has ended keeps its allowance for a party still going; free access from the admin, and the admin, use `Ai__MonthlyBudgetUsd`. |
 | `Email__Host`, `Email__Port`, `Email__Username`, `Email__Password`, `Email__From` | as in *Optional: email* above | Optional. Add `Auth__RequireConfirmedEmail=true` once email works. |
 | `Media__MaxVideoMb` | `100` | Optional: the largest video a host can upload for an escape room or a mystery, in MB. |
-| `Media__UploadQuotaMb` | `2048` | Optional: how much each host can upload in all, for both games, in MB. The admin has no limit. |
+| `Media__UploadQuotaMb` | `2048` | Optional: how much each host can upload in all, in MB. The admin has no limit. |
 | `Billing__Stripe__SecretKey`, `Billing__Stripe__WebhookSecret`, `Billing__Prices__BothMonthly`… | as in [Payments with Stripe](#payments-with-stripe) | Optional: selling plans. The table there gives each one's app name. |
 | `Legal__OperatorName`, `Legal__ContactEmail`, `Legal__State`… | as in [Terms, privacy and refunds](#terms-privacy-and-refunds) | Who runs the site, as the terms and privacy pages name it. Set them before charging anyone. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`… | as in [Monitoring](#monitoring) | Optional: errors and timings sent to an OpenTelemetry service. |
@@ -279,7 +279,7 @@ Each alert is emailed to every admin account (when email is set up) and listed a
 
 ## Payments with Stripe
 
-Hosts can buy a plan on their account page (**Your account → Plans**): a subscription to murder mysteries, escape rooms or both, monthly or yearly, or a one-off **party pass** of one game (or both) for 72 hours. Payments are taken on Stripe's own checkout page, so card numbers never reach your server. Hosts change plan, update their card, see invoices or cancel on Stripe's billing page (**Manage billing**). You never build or run a billing screen.
+Hosts can buy a plan on their account page (**Your account → Plans**): a subscription to murder mysteries, escape rooms, parlor games or all three, monthly or yearly, or a one-off **party pass** of one of them (or all) for 72 hours. Payments are taken on Stripe's own checkout page, so card numbers never reach your server. Hosts change plan, update their card, see invoices or cancel on Stripe's billing page (**Manage billing**). You never build or run a billing screen.
 
 What hosts get from each:
 - **A subscription** gives its games until the end of what's been paid for. Bought during the free trial, the first payment waits until the trial ends.
@@ -292,7 +292,7 @@ What hosts get from each:
 Payments stay off until `STRIPE_SECRET_KEY` is set. Start in Stripe's **test mode**: everything below works the same with test keys, and no real money moves.
 
 ### 1. Products and prices
-In the Stripe dashboard, under **Product catalog**, add a product for each set of games you sell, e.g. "Murder mysteries", "Escape rooms" and "Both games". On each, add the prices you want:
+In the Stripe dashboard, under **Product catalog**, add a product for each set of games you sell, e.g. "Murder mysteries", "Escape rooms", "Parlor games" and "All games". On each, add the prices you want:
 - **subscriptions:** a **recurring** price, monthly and/or yearly;
 - **party passes:** a **one-time** price, on the same product or one of its own.
 
@@ -307,11 +307,14 @@ Copy each price's id (`price_…`). Which games a price gives is decided by the 
 | `STRIPE_WEBHOOK_SECRET` | `Billing__Stripe__WebhookSecret` | The webhook's signing secret (`whsec_…`), from step 3. Mark it as a secret. |
 | `STRIPE_PRICE_MYSTERIES_MONTHLY`, `…_MYSTERIES_YEARLY` | `Billing__Prices__MysteriesMonthly`, `…MysteriesYearly` | price ids; leave a plan empty to not sell it |
 | `STRIPE_PRICE_ESCAPE_MONTHLY`, `…_ESCAPE_YEARLY` | `Billing__Prices__EscapeRoomsMonthly`, `…EscapeRoomsYearly` | |
-| `STRIPE_PRICE_BOTH_MONTHLY`, `…_BOTH_YEARLY` | `Billing__Prices__BothMonthly`, `…BothYearly` | |
-| `STRIPE_PRICE_MYSTERIES_PASS`, `…_ESCAPE_PASS`, `…_BOTH_PASS` | `Billing__Prices__MysteriesPass`, `…EscapeRoomsPass`, `…BothPass` | one-time price ids |
+| `STRIPE_PRICE_PARLOR_MONTHLY`, `…_PARLOR_YEARLY` | `Billing__Prices__ParlorMonthly`, `…ParlorYearly` | |
+| `STRIPE_PRICE_BOTH_MONTHLY`, `…_BOTH_YEARLY` | `Billing__Prices__BothMonthly`, `…BothYearly` | the bundle of every game |
+| `STRIPE_PRICE_MYSTERIES_PASS`, `…_ESCAPE_PASS`, `…_PARLOR_PASS`, `…_BOTH_PASS` | `Billing__Prices__MysteriesPass`, `…EscapeRoomsPass`, `…ParlorPass`, `…BothPass` | one-time price ids |
 | `PASS_HOURS` | `Billing__PassHours` | how long a pass lasts (72) |
 | `PAYMENT_GRACE_DAYS` | `Billing__GraceDays` | days of games after a failed renewal (7) |
 | `STRIPE_AUTOMATIC_TAX` | `Billing__AutomaticTax` | `true` to let Stripe Tax add sales tax or VAT; set Stripe Tax up in the dashboard first |
+
+**"Both" means every game.** The bundle was named when there were two games, and its settings keep that name so an existing site keeps working. Since parlor games came (#161), it gives all three, and so does every trial and free account. If you set Stripe up before then: rename the "Both games" product in Stripe to "All games" (hosts see its name on the payment page), and add the new prices to the products offered on the billing page (step 4).
 
 Set `PUBLIC_URL` too: Stripe sends hosts back to that address after paying.
 

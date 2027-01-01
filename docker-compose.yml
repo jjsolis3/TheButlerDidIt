@@ -19,7 +19,7 @@ services:
       # Set to false after you create your host account to make the server invite-only.
       Auth__AllowRegistration: "${ALLOW_REGISTRATION:-true}"
       Auth__RequireConfirmedEmail: "${REQUIRE_CONFIRMED_EMAIL:-false}"
-      # A new host's free trial of both games, in days (#100). Hosts from before plans keep both free.
+      # A new host's free trial of every game, in days (#100). Hosts from before plans keep them all free.
       Plans__TrialDays: "${TRIAL_DAYS:-14}"
       # Optional email (password reset and sign-up confirmation). Links in emails use PUBLIC_URL.
       App__PublicUrl: "${PUBLIC_URL:-}"
@@ -63,10 +63,13 @@ services:
       Billing__Prices__MysteriesYearly: "${STRIPE_PRICE_MYSTERIES_YEARLY:-}"
       Billing__Prices__EscapeRoomsMonthly: "${STRIPE_PRICE_ESCAPE_MONTHLY:-}"
       Billing__Prices__EscapeRoomsYearly: "${STRIPE_PRICE_ESCAPE_YEARLY:-}"
+      Billing__Prices__ParlorMonthly: "${STRIPE_PRICE_PARLOR_MONTHLY:-}"
+      Billing__Prices__ParlorYearly: "${STRIPE_PRICE_PARLOR_YEARLY:-}"
       Billing__Prices__BothMonthly: "${STRIPE_PRICE_BOTH_MONTHLY:-}"
       Billing__Prices__BothYearly: "${STRIPE_PRICE_BOTH_YEARLY:-}"
       Billing__Prices__MysteriesPass: "${STRIPE_PRICE_MYSTERIES_PASS:-}"
       Billing__Prices__EscapeRoomsPass: "${STRIPE_PRICE_ESCAPE_PASS:-}"
+      Billing__Prices__ParlorPass: "${STRIPE_PRICE_PARLOR_PASS:-}"
       Billing__Prices__BothPass: "${STRIPE_PRICE_BOTH_PASS:-}"
       Billing__PassHours: "${PASS_HOURS:-72}"
       Billing__GraceDays: "${PAYMENT_GRACE_DAYS:-7}"

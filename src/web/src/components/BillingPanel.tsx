@@ -12,7 +12,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const priceLine = (p: PlanOfferView) =>
   p.amount === null || !p.currency ? '' : `${formatPrice(p.amount, p.currency)}${p.interval ? ` a ${p.interval}` : ''}`
 
-const ICON = (p: Pick<PlanOfferView, 'mysteries' | 'escapeRooms'>) => (p.mysteries && p.escapeRooms ? '🔍🔐' : p.mysteries ? '🔍' : '🔐')
+const ICON = (p: PlanOfferView) => `${p.mysteries ? '🔍' : ''}${p.escapeRooms ? '🔐' : ''}${p.parlor ? '✏️' : ''}`
 
 /**
  * The account page's plans (#101): what the site sells, and the way to Stripe's own pages. Buying happens on Stripe's
@@ -59,7 +59,7 @@ export function BillingPanel({ access }: { access: AccessView }) {
   const subscriptions = view.plans.filter((p) => p.kind === 'subscription')
   const intervals = (['month', 'year'] as const).filter((i) => subscriptions.some((p) => p.interval === i))
   // A pass only for games the host can't already start: one for a game they have would add nothing.
-  const passes = view.plans.filter((p) => p.kind === 'pass' && ((p.mysteries && !access.mysteries) || (p.escapeRooms && !access.escapeRooms)))
+  const passes = view.plans.filter((p) => p.kind === 'pass' && ((p.mysteries && !access.mysteries) || (p.escapeRooms && !access.escapeRooms) || (p.parlor && !access.parlor)))
   // Free access from the admin covers everything already.
   const offerSubscriptions = !view.subscribed && access.plan !== 'free' && subscriptions.length > 0
 
@@ -97,7 +97,7 @@ export function BillingPanel({ access }: { access: AccessView }) {
               </div>
             )}
             {access.plan === 'trial' && <p className="text-sm text-muted">Subscribe now and your first payment waits until your free trial ends.</p>}
-            <ul className="grid gap-3 sm:grid-cols-3" aria-label="Subscriptions">
+            <ul className="grid gap-3 sm:grid-cols-2" aria-label="Subscriptions">
               {subscriptions
                 .filter((p) => p.interval === every)
                 .map((p) => (

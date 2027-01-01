@@ -18,13 +18,13 @@ public enum InviteStatus
 /// <summary>An invite on the admin's list. It never includes the link: only a hash of it is stored.</summary>
 public sealed record InviteView(Guid Id, string? Email, string? Note, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt,
     InviteStatus Status, string? UsedBy, DateTimeOffset? UsedAt,
-    /// <summary>The account gets both games free for good, instead of the free trial.</summary>
+    /// <summary>The account gets every game free for good, instead of the free trial.</summary>
     bool FreeAccess);
 
 /// <param name="Email">Optional: only this address can use the invite.</param>
 /// <param name="Days">How long the link works, 1 to <see cref="InviteEndpoints.MaxDays"/> days.</param>
 /// <param name="Send">Email the link to <paramref name="Email"/>. Needs email set up on the server.</param>
-/// <param name="FreeAccess">Both games free for good (family, friends), instead of the free trial.</param>
+/// <param name="FreeAccess">Every game free for good (family, friends), instead of the free trial.</param>
 public sealed record CreateInviteRequest(string? Email, string? Note, int Days = 7, bool Send = false, bool FreeAccess = false);
 
 /// <summary>A new invite and its link. This is the only time the server ever hands the link out.</summary>

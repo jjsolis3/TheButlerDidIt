@@ -73,7 +73,7 @@ public static class PaidAccess
             && s.Kind switch
             {
                 GameKind.EscapeRoom => g.Games.HasFlag(GameAccess.EscapeRooms),
-                GameKind.Parlor => g.Games != GameAccess.None, // any plan gives them (AccessView.Allows)
+                GameKind.Parlor => g.Games.HasFlag(GameAccess.Parlor),
                 _ => g.Games.HasFlag(GameAccess.Mysteries),
             });
         // Only money that's in counts: not a subscription's free days, a renewal that failed, or one already given back.

@@ -10,11 +10,14 @@ const PLAN_NAMES: Record<BillingPlan, string> = {
   mysteriesYearly: 'Murder mysteries, yearly',
   escapeRoomsMonthly: 'Escape rooms, monthly',
   escapeRoomsYearly: 'Escape rooms, yearly',
-  bothMonthly: 'Both games, monthly',
-  bothYearly: 'Both games, yearly',
+  parlorMonthly: 'Parlor games, monthly',
+  parlorYearly: 'Parlor games, yearly',
+  bothMonthly: 'All games, monthly',
+  bothYearly: 'All games, yearly',
   mysteriesPass: 'Party pass: murder mysteries',
   escapeRoomsPass: 'Party pass: escape rooms',
-  bothPass: 'Party pass: both games',
+  parlorPass: 'Party pass: parlor games',
+  bothPass: 'Party pass: all games',
 }
 
 const STATUS: Record<NonNullable<AdminPaidRow['status']>, string> = {

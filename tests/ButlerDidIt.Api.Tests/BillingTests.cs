@@ -37,6 +37,7 @@ public sealed class BillingFactory : ApiFactory
         // Every test here buys from the same in-memory address.
         ("RateLimits:BillingPerFiveMinutes", "10000"),
         ("Billing:Prices:MysteriesMonthly", "fake_mysteries_month_800"),
+        ("Billing:Prices:ParlorMonthly", "fake_parlor_month_500"),
         ("Billing:Prices:BothMonthly", "fake_both_month_1200"),
         ("Billing:Prices:BothYearly", "fake_both_year_12000"),
         ("Billing:Prices:EscapeRoomsPass", "fake_escapepass_once_500"),
@@ -135,7 +136,7 @@ public class BillingTests(BillingFactory app) : IClassFixture<BillingFactory>
         var (host, id) = await HostAsync();
         var view = await Read<BillingView>(await host.GetAsync("/api/billing"));
         Assert.True(view.Enabled);
-        Assert.Equal([BillingPlan.MysteriesMonthly, BillingPlan.BothMonthly, BillingPlan.BothYearly, BillingPlan.EscapeRoomsPass, BillingPlan.BothPass],
+        Assert.Equal([BillingPlan.MysteriesMonthly, BillingPlan.ParlorMonthly, BillingPlan.BothMonthly, BillingPlan.BothYearly, BillingPlan.EscapeRoomsPass, BillingPlan.BothPass],
             view.Plans.Select(p => p.Id)); // the misconfigured plan isn't offered
         Assert.Equal((1200L, "usd", PlanInterval.Month), view.Plans.Where(p => p.Id == BillingPlan.BothMonthly).Select(p => (p.Amount!.Value, p.Currency, p.Interval!.Value)).Single());
 

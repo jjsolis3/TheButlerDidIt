@@ -126,7 +126,7 @@ The hub accepts both identities at once (`AuthPolicies.PartyMember`), so the hos
 - **Download my data** is a JSON file of the account, its parties, mysteries, rooms, escapes and monthly AI use. It leaves out guests' names and notes, which belong to the guests.
 - **Deleting** an account first cancels any subscription at the payment provider (#101; if Stripe can't be reached, nothing is deleted), then removes its plans, its parties (with seats, notes and selfie files, via `RetentionWorker.DeletePartyAsync`), its own mysteries and rooms, and their art. Leaderboard times and AI costs are kept without the name. The admin account can't be deleted.
 
-**Plans and access** (`Plans/Access.cs`, #100). Hosts pay for murder mysteries, escape rooms or both. Access is a set of **grants** (`AccessGrants`), each with its games (`GameAccess` flags), kind, start and end:
+**Plans and access** (`Plans/Access.cs`, #100). Hosts pay for murder mysteries, escape rooms, parlor games, or the bundle of all three (`Both` in the code and the settings, from when there were two). Access is a set of **grants** (`AccessGrants`), each with its games (`GameAccess` flags), kind, start and end:
 
 | Kind | Games | Lasts | Comes from |
 |---|---|---|---|
@@ -636,4 +636,4 @@ Quick games for the whole room (#156). One party is a whole **evening**: people 
 - **Drawings are lines, not pictures** (`Drawing`): strokes on a 1000 × 1000 page, checked by `Drawing.Problem`. They're a few KB, so they live in the party's state. That means no uploads and no files to clean up, they're sharp on any screen, and the TV can draw them again in the order they were made. The phone takes out points that don't change a line (`simplify` in `ink.ts`). The hub's message limit is 64 KB, for the largest drawing allowed.
 - **Privacy is the game.** While the pads are passed, the TV gets only who's done, and a phone gets only the page it works from. Seats are listed as people joined, since the passing order would say whose drawing you're guessing. In the reveal, only the pages turned so far are sent. `DoodleRelayTests` walks a whole round and searches every screen after every page.
 - **The host can hide a page** from every screen: guests draw what they like, and children may be playing. Ending the evening deletes the last round's drawings.
-- **Access:** either plan gives them (`AccessView.Allows`) until they have one of their own (#161).
+- **Access:** parlor games are a plan of their own (`GameAccess.Parlor`), or part of the bundle of every game. The `ParlorAccess` migration gave them to everyone who had both of the other games.

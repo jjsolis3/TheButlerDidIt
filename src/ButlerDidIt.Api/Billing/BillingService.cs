@@ -43,7 +43,7 @@ public sealed class BillingService(
         var subscribed = (await db.AccessGrants.AsNoTracking().Where(g => g.UserId == user.Id && g.Kind == GrantKind.Subscription).ToListAsync(ct))
             .Any(g => PaidAccess.IsLiveSubscription(g, now));
         var plans = (await catalog.OffersAsync(ct)).Where(o => o.ForSale)
-            .Select(o => new PlanOfferView(o.Plan.Id, o.Plan.Games.HasFlag(GameAccess.Mysteries), o.Plan.Games.HasFlag(GameAccess.EscapeRooms),
+            .Select(o => new PlanOfferView(o.Plan.Id, o.Plan.Games.HasFlag(GameAccess.Mysteries), o.Plan.Games.HasFlag(GameAccess.EscapeRooms), o.Plan.Games.HasFlag(GameAccess.Parlor),
                 o.Plan.Kind, o.Plan.Interval, o.Price!.Amount, o.Price.Currency))
             .ToList();
         return new BillingView(true, user.BillingCustomerId is not null, subscribed, setup.Options.PassHours, plans);
@@ -83,7 +83,8 @@ public sealed class BillingService(
         else
         {
             var access = Access.From(false, grants, now);
-            var adds = (offer.Plan.Games.HasFlag(GameAccess.Mysteries) && !access.Mysteries) || (offer.Plan.Games.HasFlag(GameAccess.EscapeRooms) && !access.EscapeRooms);
+            var adds = (offer.Plan.Games.HasFlag(GameAccess.Mysteries) && !access.Mysteries) || (offer.Plan.Games.HasFlag(GameAccess.EscapeRooms) && !access.EscapeRooms)
+                || (offer.Plan.Games.HasFlag(GameAccess.Parlor) && !access.Parlor);
             if (!adds) throw new BillingException("You can already start those games, so a pass would add nothing. A pass starts the moment it's paid for.");
         }
 
@@ -365,4 +366,4 @@ public sealed class BillingService(
 public sealed record BillingView(bool Enabled, bool CanManage, bool Subscribed, int PassHours, IReadOnlyList<PlanOfferView> Plans);
 
 /// <param name="Amount">In the currency's smallest unit (cents).</param>
-public sealed record PlanOfferView(BillingPlan Id, bool Mysteries, bool EscapeRooms, PlanKind Kind, PlanInterval? Interval, long? Amount, string? Currency);
+public sealed record PlanOfferView(BillingPlan Id, bool Mysteries, bool EscapeRooms, bool Parlor, PlanKind Kind, PlanInterval? Interval, long? Amount, string? Currency);

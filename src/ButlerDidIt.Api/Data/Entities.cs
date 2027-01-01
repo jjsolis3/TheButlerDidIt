@@ -83,7 +83,7 @@ public sealed class InviteEntity
 
     public DateTimeOffset? UsedAt { get; set; }
 
-    /// <summary>The account gets free access to both games for good, instead of the free trial (#100).</summary>
+    /// <summary>The account gets free access to every game for good, instead of the free trial (#100).</summary>
     public bool FreeAccess { get; set; }
 }
 
@@ -94,12 +94,13 @@ public enum GameAccess
     None = 0,
     Mysteries = 1,
     EscapeRooms = 2,
-    Both = Mysteries | EscapeRooms,
+    Parlor = 4,
+    All = Mysteries | EscapeRooms | Parlor,
 }
 
 public enum GrantKind
 {
-    /// <summary>A new host's free trial of both games (Plans:TrialDays).</summary>
+    /// <summary>A new host's free trial of every game (Plans:TrialDays).</summary>
     Trial,
 
     /// <summary>Free access the admin gave, or an invite carried. Usually for good.</summary>

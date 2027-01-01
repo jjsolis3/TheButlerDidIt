@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using ButlerDidIt.Api.Data;
 using ButlerDidIt.Api.Endpoints;
 using ButlerDidIt.Api.Parlor;
-using ButlerDidIt.Api.Plans;
 using ButlerDidIt.Game;
 using ButlerDidIt.Game.Scenarios;
 using ButlerDidIt.Parlor;
@@ -170,17 +169,26 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task The_create_page_lists_the_games_and_either_plan_gives_them()
+    public async Task The_create_page_lists_the_games_and_starting_an_evening_needs_a_plan_with_parlor_games()
     {
         var games = GameJson.Deserialize<List<ParlorGameSummary>>(await app.CreateClient().GetStringAsync("/api/parlor-games"));
         Assert.Equal(ParlorGames.All.Select(g => (g.Id, g.Title)), games.Select(g => (g.Id, g.Title)));
 
-        var now = DateTimeOffset.UtcNow;
-        AccessView With(params GameAccess[] plans) =>
-            Access.From(false, plans.Select(p => new AccessGrantEntity { UserId = "h", Games = p, Kind = GrantKind.Pass, StartsAt = now.AddDays(-1) }).ToList(), now);
-        Assert.True(With(GameAccess.Mysteries).Allows(GameKind.Parlor));
-        Assert.True(With(GameAccess.EscapeRooms).Allows(GameKind.Parlor));
-        Assert.False(With().Allows(GameKind.Parlor));
-        Assert.True(Access.From(true, [], now).Allows(GameKind.Parlor));
+        // The other games' plans don't give them (#161): the host is told, and an evening already made carries on.
+        await app.CreateClient().PostAsJsonAsync("/api/auth/register", new RegisterRequest("owner@example.com", "password123", "Owner")); // the first account is the admin
+        var (host, _, party) = await EveningAsync();
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var me = await Read<MeResponse>(await host.GetAsync("/api/auth/me"));
+        Task Plan(GameAccess plan) => db.AccessGrants.Where(g => g.UserId == me.Id).ExecuteUpdateAsync(u => u.SetProperty(g => g.Games, plan));
+        Task<HttpResponseMessage> Start() => host.PostAsJsonAsync("/api/parties/parlor", new CreateParlorPartyRequest(ContentRating.Family, PartyMode.SharedScreen), GameJson.Options);
+
+        await Plan(GameAccess.Mysteries | GameAccess.EscapeRooms);
+        var refused = await Start();
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Contains("include parlor games", await refused.Content.ReadAsStringAsync());
+        await JoinAsync(party.Code, "Ada");
+        await Plan(GameAccess.Parlor);
+        Assert.Equal(HttpStatusCode.OK, (await Start()).StatusCode);
     }
 }

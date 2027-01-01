@@ -83,7 +83,7 @@ public class PaidAccessTests
 
     // ---------------------------------------------------------------- was a payment used? (#147)
 
-    private static AccessGrantEntity Paid(GrantKind kind, PaidStatus status, GameAccess games = GameAccess.Both, DateTimeOffset? ends = null) => new()
+    private static AccessGrantEntity Paid(GrantKind kind, PaidStatus status, GameAccess games = GameAccess.All, DateTimeOffset? ends = null) => new()
     {
         UserId = "host", Kind = kind, Status = status, Games = games, StartsAt = Now.AddDays(-3), PeriodStart = Now.AddDays(-3), EndsAt = ends,
     };

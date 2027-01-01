@@ -440,6 +440,7 @@ export type AccessPlan = 'admin' | 'free' | 'subscription' | 'pass' | 'trial' | 
 export interface AccessView {
   mysteries: boolean
   escapeRooms: boolean
+  parlor: boolean
   plan: AccessPlan
   /** When the plan shown ends; null when it doesn't */
   endsAt: string | null
@@ -458,10 +459,14 @@ export type BillingPlan =
   | 'mysteriesYearly'
   | 'escapeRoomsMonthly'
   | 'escapeRoomsYearly'
+  | 'parlorMonthly'
+  | 'parlorYearly'
+  /** Every game: it's called "both" from when there were two */
   | 'bothMonthly'
   | 'bothYearly'
   | 'mysteriesPass'
   | 'escapeRoomsPass'
+  | 'parlorPass'
   | 'bothPass'
 export type PlanKind = 'subscription' | 'pass'
 export type PlanInterval = 'month' | 'year'
@@ -471,6 +476,7 @@ export interface PlanOfferView {
   id: BillingPlan
   mysteries: boolean
   escapeRooms: boolean
+  parlor: boolean
   kind: PlanKind
   interval: PlanInterval | null
   /** In the currency's smallest unit (cents) */
@@ -533,6 +539,7 @@ export interface AdminPaidRow {
   kind: GrantKind
   mysteries: boolean
   escapeRooms: boolean
+  parlor: boolean
   status: PaidStatus | null
   startsAt: string
   endsAt: string | null
@@ -610,7 +617,7 @@ export interface InviteView {
   status: InviteStatus
   usedBy: string | null
   usedAt: string | null
-  /** The account gets both games free for good, instead of the free trial */
+  /** The account gets every game free for good, instead of the free trial */
   freeAccess: boolean
 }
 

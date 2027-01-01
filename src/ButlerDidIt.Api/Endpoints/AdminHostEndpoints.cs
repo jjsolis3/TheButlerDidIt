@@ -36,7 +36,7 @@ public static class AdminHostEndpoints
                 u.CreatedAt, parties.GetValueOrDefault(u.Id)?.Last));
         });
 
-        // ---- Free access (#100): both games for good, for family, friends and testers. Taking it away
+        // ---- Free access (#100): every game for good, for family, friends and testers. Taking it away
         // revokes the free grants only; a trial or pass still in effect keeps counting.
         admin.MapPost("/{id}/free-access", async (string id, UserManager<AppUser> users, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
         {

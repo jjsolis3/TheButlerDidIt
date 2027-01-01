@@ -56,6 +56,7 @@ public sealed record AdminPaidRow(
     GrantKind Kind,
     bool Mysteries,
     bool EscapeRooms,
+    bool Parlor,
     PaidStatus? Status,
     DateTimeOffset StartsAt,
     DateTimeOffset? EndsAt,
@@ -168,7 +169,7 @@ public static class BillingEndpoints
             {
                 var who = people.GetValueOrDefault(g.UserId);
                 var use = PaidAccess.UseOf(g, starts[g.UserId], legal.Value.RefundDays, now);
-                return new AdminPaidRow(g.UserId, who?.DisplayName, who?.Email, g.Kind, g.Games.HasFlag(GameAccess.Mysteries), g.Games.HasFlag(GameAccess.EscapeRooms),
+                return new AdminPaidRow(g.UserId, who?.DisplayName, who?.Email, g.Kind, g.Games.HasFlag(GameAccess.Mysteries), g.Games.HasFlag(GameAccess.EscapeRooms), g.Games.HasFlag(GameAccess.Parlor),
                     g.Status, g.StartsAt, g.EndsAt, g.RenewsAt, Access.InEffect(g, now), setup.Provider?.DashboardUrl(g.ExternalId, who?.BillingCustomerId),
                     g.PeriodStart, use?.GamesStarted, use?.RefundableUntil);
             }).ToList();

@@ -7,7 +7,7 @@ namespace ButlerDidIt.Api.Plans;
 
 public sealed class PlansOptions
 {
-    /// <summary>How long a new host's free trial of both games lasts.</summary>
+    /// <summary>How long a new host's free trial of every game lasts.</summary>
     public int TrialDays { get; set; } = 14;
 
     /// <summary>Each plan's own monthly AI allowance (#147); a plan left out uses <c>Ai:MonthlyBudgetUsd</c>.</summary>
@@ -83,14 +83,13 @@ public enum AccessPlan
 /// <param name="Status">For a paid plan (#101): renewing, cancelled, a payment failed…; null otherwise.</param>
 /// <param name="RenewsAt">For a subscription that renews: when.</param>
 /// <param name="Payments">True when the site sells plans, so pages can say "choose a plan" rather than "ask the admin".</param>
-public sealed record AccessView(bool Mysteries, bool EscapeRooms, AccessPlan Plan, DateTimeOffset? EndsAt,
+public sealed record AccessView(bool Mysteries, bool EscapeRooms, bool Parlor, AccessPlan Plan, DateTimeOffset? EndsAt,
     PaidStatus? Status = null, DateTimeOffset? RenewsAt = null, bool Payments = false)
 {
-    /// <summary>Parlor games come with access to either of the others, until they have a plan of their own (#161).</summary>
     public bool Allows(GameKind kind) => kind switch
     {
         GameKind.EscapeRoom => EscapeRooms,
-        GameKind.Parlor => EscapeRooms || Mysteries,
+        GameKind.Parlor => Parlor,
         _ => Mysteries,
     };
 }
@@ -110,7 +109,7 @@ public static class Access
     /// <summary>Puts a host's grants together. Pure, so it's tested without a database.</summary>
     public static AccessView From(bool isAdmin, IReadOnlyCollection<AccessGrantEntity> grants, DateTimeOffset now)
     {
-        if (isAdmin) return new(true, true, AccessPlan.Admin, null);
+        if (isAdmin) return new(true, true, true, AccessPlan.Admin, null);
         var current = grants.Where(g => InEffect(g, now)).ToList();
         var games = current.Aggregate(GameAccess.None, (all, g) => all | g.Games);
         // The plan shown is the most lasting grant in effect: free access, then a subscription, a pass, a trial.
@@ -123,7 +122,7 @@ public static class Access
             GrantKind.Trial => AccessPlan.Trial,
             _ => grants.Any(g => g.Kind == GrantKind.Trial) ? AccessPlan.TrialEnded : AccessPlan.None,
         };
-        return new(games.HasFlag(GameAccess.Mysteries), games.HasFlag(GameAccess.EscapeRooms), plan, shown?.EndsAt, shown?.Status, shown?.RenewsAt);
+        return new(games.HasFlag(GameAccess.Mysteries), games.HasFlag(GameAccess.EscapeRooms), games.HasFlag(GameAccess.Parlor), plan, shown?.EndsAt, shown?.Status, shown?.RenewsAt);
     }
 
     private static int Rank(GrantKind kind) => kind switch
@@ -178,13 +177,13 @@ public static class Access
 
     public static AccessGrantEntity Trial(string userId, DateTimeOffset now, int days) => new()
     {
-        Id = Guid.NewGuid(), UserId = userId, Games = GameAccess.Both, Kind = GrantKind.Trial,
+        Id = Guid.NewGuid(), UserId = userId, Games = GameAccess.All, Kind = GrantKind.Trial,
         StartsAt = now, EndsAt = now.AddDays(days), Note = "Free trial", CreatedAt = now,
     };
 
     public static AccessGrantEntity FreeAccess(string userId, DateTimeOffset now, string note) => new()
     {
-        Id = Guid.NewGuid(), UserId = userId, Games = GameAccess.Both, Kind = GrantKind.Comp,
+        Id = Guid.NewGuid(), UserId = userId, Games = GameAccess.All, Kind = GrantKind.Comp,
         StartsAt = now, EndsAt = null, Note = note, CreatedAt = now,
     };
 }

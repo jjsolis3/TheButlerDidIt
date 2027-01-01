@@ -55,12 +55,17 @@ public sealed class BillingPrices
     public string? MysteriesYearly { get; set; }
     public string? EscapeRoomsMonthly { get; set; }
     public string? EscapeRoomsYearly { get; set; }
+    public string? ParlorMonthly { get; set; }
+    public string? ParlorYearly { get; set; }
+
+    /// <summary>The bundle of every game. It's called "Both" from when there were two, so a site's settings keep working.</summary>
     public string? BothMonthly { get; set; }
     public string? BothYearly { get; set; }
 
-    /// <summary>One-time prices: a party pass of one game, or both.</summary>
+    /// <summary>One-time prices: a party pass of one kind of game, or (Both) of every game.</summary>
     public string? MysteriesPass { get; set; }
     public string? EscapeRoomsPass { get; set; }
+    public string? ParlorPass { get; set; }
     public string? BothPass { get; set; }
 }
 
@@ -71,10 +76,15 @@ public enum BillingPlan
     MysteriesYearly,
     EscapeRoomsMonthly,
     EscapeRoomsYearly,
+    ParlorMonthly,
+    ParlorYearly,
+
+    /// <summary>Every game, as are <see cref="BothYearly"/> and <see cref="BothPass"/> (named when there were two).</summary>
     BothMonthly,
     BothYearly,
     MysteriesPass,
     EscapeRoomsPass,
+    ParlorPass,
     BothPass,
 }
 
@@ -104,11 +114,14 @@ public static class BillingPlans
         new(BillingPlan.MysteriesYearly, GameAccess.Mysteries, PlanKind.Subscription, PlanInterval.Year),
         new(BillingPlan.EscapeRoomsMonthly, GameAccess.EscapeRooms, PlanKind.Subscription, PlanInterval.Month),
         new(BillingPlan.EscapeRoomsYearly, GameAccess.EscapeRooms, PlanKind.Subscription, PlanInterval.Year),
-        new(BillingPlan.BothMonthly, GameAccess.Both, PlanKind.Subscription, PlanInterval.Month),
-        new(BillingPlan.BothYearly, GameAccess.Both, PlanKind.Subscription, PlanInterval.Year),
+        new(BillingPlan.ParlorMonthly, GameAccess.Parlor, PlanKind.Subscription, PlanInterval.Month),
+        new(BillingPlan.ParlorYearly, GameAccess.Parlor, PlanKind.Subscription, PlanInterval.Year),
+        new(BillingPlan.BothMonthly, GameAccess.All, PlanKind.Subscription, PlanInterval.Month),
+        new(BillingPlan.BothYearly, GameAccess.All, PlanKind.Subscription, PlanInterval.Year),
         new(BillingPlan.MysteriesPass, GameAccess.Mysteries, PlanKind.Pass, null),
         new(BillingPlan.EscapeRoomsPass, GameAccess.EscapeRooms, PlanKind.Pass, null),
-        new(BillingPlan.BothPass, GameAccess.Both, PlanKind.Pass, null),
+        new(BillingPlan.ParlorPass, GameAccess.Parlor, PlanKind.Pass, null),
+        new(BillingPlan.BothPass, GameAccess.All, PlanKind.Pass, null),
     ];
 
     public static PlanDefinition Get(BillingPlan plan) => All.Single(p => p.Id == plan);
@@ -122,10 +135,13 @@ public static class BillingPlans
             BillingPlan.MysteriesYearly => prices.MysteriesYearly,
             BillingPlan.EscapeRoomsMonthly => prices.EscapeRoomsMonthly,
             BillingPlan.EscapeRoomsYearly => prices.EscapeRoomsYearly,
+            BillingPlan.ParlorMonthly => prices.ParlorMonthly,
+            BillingPlan.ParlorYearly => prices.ParlorYearly,
             BillingPlan.BothMonthly => prices.BothMonthly,
             BillingPlan.BothYearly => prices.BothYearly,
             BillingPlan.MysteriesPass => prices.MysteriesPass,
             BillingPlan.EscapeRoomsPass => prices.EscapeRoomsPass,
+            BillingPlan.ParlorPass => prices.ParlorPass,
             BillingPlan.BothPass => prices.BothPass,
             _ => null,
         };

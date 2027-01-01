@@ -36,7 +36,7 @@ export function InvitesPanel({ open }: { open?: boolean }) {
   const [email, setEmail] = useState('')
   const [days, setDays] = useState(7)
   const [send, setSend] = useState(true)
-  // Family and friends: both games free for good, instead of the free trial.
+  // Family and friends: every game free for good, instead of the free trial.
   const [freeAccess, setFreeAccess] = useState(false)
   const [made, setMade] = useState<Made | null>(null)
   const [error, setError] = useState<string | null>(null)

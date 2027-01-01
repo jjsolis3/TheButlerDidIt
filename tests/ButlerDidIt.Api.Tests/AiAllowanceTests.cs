@@ -17,7 +17,7 @@ public class AiAllowanceTests
     private static readonly PlanAiBudgets Plans = new() { Trial = 2, Pass = 5, Subscription = 20 };
 
     private static AccessGrantEntity Grant(GrantKind kind, DateTimeOffset? ends = null) =>
-        new() { UserId = "host", Kind = kind, Games = GameAccess.Both, StartsAt = Now.AddDays(-30), EndsAt = ends };
+        new() { UserId = "host", Kind = kind, Games = GameAccess.All, StartsAt = Now.AddDays(-30), EndsAt = ends };
 
     [Fact]
     public void Each_plan_has_its_own_allowance_and_the_rest_have_the_sites()
