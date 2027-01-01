@@ -80,6 +80,7 @@ public class ParlorDeckTests(FakeAiFactory app) : IClassFixture<FakeAiFactory>
 
         var card = Assert.Single((await ShelfAsync(host)).Decks);
         Assert.Equal((id, "The Fake Vacation", ContentRating.Family), (card.Id, card.Title, card.Rating));
+        Assert.Equal(30, card.Cards["mind-the-butler"]);
         Assert.Equal((26, 14, 5, 32), (card.Cards["doodle-relay"], card.Cards["flock-together"], card.Cards["blend-in"], card.Cards["slip-up"]));
         var deck = (await Read<ParlorDeckDetail>(await host.GetAsync($"/api/parlor-decks/{id}"))).Deck;
 

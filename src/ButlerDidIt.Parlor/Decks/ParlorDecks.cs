@@ -11,20 +11,20 @@ public interface IParlorDeck
 }
 
 /// <summary>Every game's prompts, written by us in content/parlor: one file per game.</summary>
-public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogether, TopicDeck BlendIn, SlipDeck SlipUp)
+public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogether, TopicDeck BlendIn, SlipDeck SlipUp, WordDeck MindTheButler)
 {
     public static ParlorDecks Load(string root)
     {
         T Deck<T>(ParlorGame game) => GameJson.Deserialize<T>(File.ReadAllText(Path.Combine(root, $"{game.Id}.json")));
-        return new(Deck<PromptDeck>(ParlorGames.DoodleRelay), Deck<PromptDeck>(ParlorGames.FlockTogether), Deck<TopicDeck>(ParlorGames.BlendIn), Deck<SlipDeck>(ParlorGames.SlipUp));
+        return new(Deck<PromptDeck>(ParlorGames.DoodleRelay), Deck<PromptDeck>(ParlorGames.FlockTogether), Deck<TopicDeck>(ParlorGames.BlendIn), Deck<SlipDeck>(ParlorGames.SlipUp), Deck<WordDeck>(ParlorGames.MindTheButler));
     }
 
     public IEnumerable<(ParlorGame Game, IParlorDeck Deck)> All =>
-        [(ParlorGames.DoodleRelay, DoodleRelay), (ParlorGames.FlockTogether, FlockTogether), (ParlorGames.BlendIn, BlendIn), (ParlorGames.SlipUp, SlipUp)];
+        [(ParlorGames.DoodleRelay, DoodleRelay), (ParlorGames.FlockTogether, FlockTogether), (ParlorGames.BlendIn, BlendIn), (ParlorGames.SlipUp, SlipUp), (ParlorGames.MindTheButler, MindTheButler)];
 
     /// <summary>Every card, board and rule a party of this kind can be dealt, by the text that remembers it's been seen.</summary>
     public IEnumerable<string> CardsFor(ContentRating rating) =>
-        [.. DoodleRelay.For(rating), .. FlockTogether.For(rating), .. BlendIn.For(rating).Select(b => b.Topic), .. SlipUp.For(rating), .. SlipUp.Rules];
+        [.. DoodleRelay.For(rating), .. FlockTogether.For(rating), .. BlendIn.For(rating).Select(b => b.Topic), .. SlipUp.For(rating), .. SlipUp.Rules, .. MindTheButler.For(rating)];
 
     /// <summary>Every problem with every deck. The app refuses to start with any, like a broken mystery or room.</summary>
     public List<string> Problems() => All.SelectMany(d => d.Deck.Problems().Select(p => $"{d.Game.Id}: {p}")).ToList();
@@ -47,6 +47,14 @@ internal static class DeckChecks
 
     public static IEnumerable<string> Twice(string where, IEnumerable<string> texts) => texts
         .GroupBy(p => p.ToLowerInvariant()).Where(g => g.Count() > 1).Select(g => $"“{g.First()}” is in {where} twice");
+
+    /// <summary>"Star" and "Stars" on one board couldn't be told apart when the clues are checked.</summary>
+    public static IEnumerable<string> SameWords(string where, IReadOnlyList<string> words)
+    {
+        for (var i = 0; i < words.Count; i++)
+            for (var j = i + 1; j < words.Count; j++)
+                if (LooseText.SameThing(words[i], words[j])) yield return $"“{words[i]}” and “{words[j]}” in {where} are the same word";
+    }
 }
 
 /// <summary>Short prompts, for a Family party and for a grown-up one: phrases to draw, or questions to answer.</summary>
@@ -104,10 +112,7 @@ public sealed record WordGrid(string Topic, IReadOnlyList<string> Words)
     {
         if (Words.Count != TopicDeck.WordsPerTopic) yield return $"“{Topic}” needs {TopicDeck.WordsPerTopic} words, and has {Words.Count}";
         foreach (var p in DeckChecks.Lengths(Words.Prepend(Topic), TopicDeck.MaxLength)) yield return p;
-        // "Star" and "Stars" on one board couldn't be told apart when the clues are checked.
-        for (var i = 0; i < Words.Count; i++)
-            for (var j = i + 1; j < Words.Count; j++)
-                if (LooseText.SameThing(Words[i], Words[j])) yield return $"“{Words[i]}” and “{Words[j]}” in “{Topic}” are the same word";
+        foreach (var p in DeckChecks.SameWords($"“{Topic}”", Words)) yield return p;
     }
 }
 
@@ -141,4 +146,35 @@ public sealed record SlipDeck : IParlorDeck
         .. deck.Count < min ? [$"the {name} deck needs at least {min}, and has {deck.Count}"] : Array.Empty<string>(),
         .. DeckChecks.Lengths(deck, max), .. DeckChecks.Twice($"the {name} deck", deck),
     ];
+}
+
+/// <summary>Mind the Butler's words, one for each door. A grown-up party is dealt both lists: a harmless word is as good there.</summary>
+public sealed record WordDeck : IParlorDeck
+{
+    public IReadOnlyList<string> Family { get; init; } = [];
+
+    /// <summary>Extra words for grown-ups.</summary>
+    public IReadOnlyList<string> Mature { get; init; } = [];
+
+    public const int WordsPerBoard = 20;
+
+    /// <summary>Fifteen boards before a word comes back.</summary>
+    public const int MinWords = 15 * WordsPerBoard;
+
+    /// <summary>It has to fit on a door, readable from the sofa.</summary>
+    public const int MaxLength = 16;
+
+    public int Count => Family.Count + Mature.Count;
+
+    public IReadOnlyList<string> For(ContentRating rating) => rating == ContentRating.Family ? Family : [.. Family, .. Mature];
+
+    public IEnumerable<string> Problems()
+    {
+        var all = For(ContentRating.Mature);
+        return
+        [
+            .. Family.Count < MinWords ? [$"the family deck needs at least {MinWords} words, and has {Family.Count}"] : Array.Empty<string>(),
+            .. DeckChecks.Lengths(all, MaxLength), .. DeckChecks.SameWords("the deck", all), .. DeckChecks.ForFamilies(Family),
+        ];
+    }
 }

@@ -221,7 +221,7 @@ public class PokerTests
         var show = new ShowCards(T0, raiser, s.Round, 1);
         Assert.True(Phone(s, raiser).CanShow);
         s = Do(s, show);
-        Assert.Equal(Poker.Find(s.Poker, raiser)!.Cards, ParlorProjector.Stage(s, T0).Poker!.Players.Single(p => p.SeatId == raiser).Cards);
+        Assert.Equal(Poker.Find(s.Poker!, raiser)!.Cards, ParlorProjector.Stage(s, T0).Poker!.Players.Single(p => p.SeatId == raiser).Cards);
         Assert.Same(s, Do(s, show));
         Assert.False(Phone(s, raiser).CanShow);
     }
@@ -316,7 +316,7 @@ public class PokerTests
             s = Next(Moves(s, PokerMove.Fold, PokerMove.Fold));
         }
         Assert.Equal([20, 20, 40, 40, 60, 60, 100, 100, 200, 200], blinds);
-        Assert.Equal(dealers.Take(3).Distinct().Count(), 3);
+        Assert.Equal(3, dealers.Take(3).Distinct().Count());
         Assert.Equal(dealers.Take(7), dealers.Skip(3));
     }
 

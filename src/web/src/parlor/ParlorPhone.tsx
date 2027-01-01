@@ -8,6 +8,8 @@ import { savedDraft, saveDraft } from './drafts'
 import { BlackjackPhone } from './BlackjackPhone'
 import { BlendResult } from './BlendPages'
 import { BlendPhone } from './BlendPhone'
+import { ButlerResult } from './ButlerPages'
+import { ButlerPhone } from './ButlerPhone'
 import { CardGameResult } from './CardPages'
 import { DrawingPad } from './DrawingPad'
 import { FlockPhone } from './FlockPhone'
@@ -26,7 +28,7 @@ type Invoke = <T = void>(method: string, ...args: unknown[]) => Promise<T>
  * A player's phone at an evening of parlor games (#156). In Doodle Relay it's the pad in front of them: something to draw
  * or a drawing to guess, and nothing else until the reveal. Then whoever's pad is on the TV turns its pages and picks a
  * favorite from here. The other games have a screen of their own:
- * {@link FlockPhone}, {@link BlendPhone}, {@link SlipPhone}, {@link BlackjackPhone}, {@link PokerPhone}.
+ * {@link FlockPhone}, {@link BlendPhone}, {@link SlipPhone}, {@link ButlerPhone}, {@link BlackjackPhone}, {@link PokerPhone}.
  */
 export function ParlorPhone({ code, token, onLeave }: { code: string; token: string; onLeave: () => void }) {
   usePalette(PARLOR_PALETTE)
@@ -67,6 +69,7 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
       {/* Keyed on the round, so a new card always starts face down. */}
       {stage.blend && player.card && <BlendPhone key={player.card.round} code={code} stage={stage} blend={stage.blend} card={player.card} me={player.seatId} invoke={invoke} />}
       {stage.slip && player.part && <SlipPhone stage={stage} slip={stage.slip} part={player.part} me={player.seatId} invoke={invoke} />}
+      {stage.butler && player.butler && <ButlerPhone key={player.butler.round} code={code} stage={stage} game={stage.butler} part={player.butler} me={player.seatId} invoke={invoke} />}
       {stage.blackjack && player.turn && <BlackjackPhone stage={stage} game={stage.blackjack} turn={player.turn} me={player.seatId} invoke={invoke} />}
       {stage.poker && player.cards && <PokerPhone stage={stage} game={stage.poker} cards={player.cards} me={player.seatId} invoke={invoke} />}
       {stage.phase === 'playing' && !stage.betweenRounds && !me.inRound && relay?.stage !== 'reveal' && (
@@ -77,6 +80,7 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
           {stage.flock && <FlockResult flock={stage.flock} me={player.seatId} />}
           {stage.blend && <BlendResult blend={stage.blend} me={player.seatId} />}
           {stage.slip && <SlipResult slip={stage.slip} me={player.seatId} />}
+          {stage.butler && <ButlerResult game={stage.butler} me={player.seatId} />}
           {cardGame && <CardGameResult game={cardGame} me={player.seatId} />}
           <h1 className="font-display text-3xl">{stage.phase === 'finished' ? 'Thanks for playing!' : 'Scores so far'}</h1>
           <Scoreboard players={stage.players} me={player.seatId} />

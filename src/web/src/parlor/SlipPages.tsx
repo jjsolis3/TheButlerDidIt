@@ -24,7 +24,7 @@ export function SlipCards({ cards }: { cards: SlipView['cards'] }) {
 const ICONS: Record<string, string> = { Foxes: '🦊', Owls: '🦉' }
 
 /** A team with its animal, or a player on their own. */
-export const SideName = ({ side }: { side: SlipSideView }) => (
+export const SideName = ({ side }: { side: Pick<SlipSideView, 'name' | 'team'> }) => (
   <>
     {side.team && <span aria-hidden>{ICONS[side.name]} </span>}
     {side.name}

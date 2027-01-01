@@ -16,7 +16,8 @@ public static partial class ParlorProjector
             InRound: s.Current?.Seats.Any(x => x.SeatId == p.SeatId) ?? false)).ToList(),
         s.Round, s.GameId is null ? null : ParlorGames.Find(s.GameId), s.Pace, s.BetweenRounds,
         s.Relay is null ? null : Relay(s, s.Relay), s.Flock is null ? null : Flock(s.Flock), s.Blend is null ? null : Blend(s.Blend),
-        s.Slip is null ? null : Slip(s.Slip), s.Blackjack is null ? null : Blackjack(s.Blackjack), s.Poker is null ? null : Poker(s.Poker), now);
+        s.Slip is null ? null : Slip(s.Slip), s.Butler is null ? null : Butler(s.Butler),
+        s.Blackjack is null ? null : Blackjack(s.Blackjack), s.Poker is null ? null : Poker(s.Poker), now);
 
     private static RelayView Relay(ParlorState s, RelayRound r) => new(
         r.Stage, r.Step, r.Steps, r.Deadline,
@@ -63,7 +64,7 @@ public static partial class ParlorProjector
     {
         if (s.FindPlayer(seatId) is null) throw new GameRuleException("You're not at this party.");
         return new(s.Version, Stage(s, now), seatId, Task(s, seatId), Answer(s, seatId), Card(s, seatId), Part(s, seatId),
-            BlackjackTurn(s, seatId), PokerCards(s, seatId));
+            ButlerPart(s, seatId), BlackjackTurn(s, seatId), PokerCards(s, seatId));
     }
 
     private static RelayTaskView? Task(ParlorState s, Guid seatId)

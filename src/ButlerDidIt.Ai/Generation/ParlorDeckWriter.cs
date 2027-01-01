@@ -35,6 +35,8 @@ public sealed class ParlorDeckWriter(AiGateway ai)
         new(ParlorGames.FlockTogether, "flockTogether", 24, 12, "questions", d => d.FlockTogether.Count),
         new(ParlorGames.BlendIn, "blendIn", 8, 4, "boards", d => d.BlendIn.Count),
         new(ParlorGames.SlipUp, "slipUp", 50, 30, "phrases to describe", d => d.SlipUp.Count),
+        // Ten go on each board, next to ten of ours.
+        new(ParlorGames.MindTheButler, "mindTheButler", 40, 20, "words for doors", d => d.MindTheButler.Count),
     ];
 
     public async Task<ParlorDeckResult> WriteAsync(ParlorDeckRequest request, AiCallContext context, IProgress<string>? progress, CancellationToken ct)
@@ -92,6 +94,7 @@ public sealed class ParlorDeckWriter(AiGateway ai)
         Title = deck.Title.Length > 0 ? deck.Title : more.Title,
         DoodleRelay = [.. deck.DoodleRelay, .. more.DoodleRelay ?? []], FlockTogether = [.. deck.FlockTogether, .. more.FlockTogether ?? []],
         BlendIn = [.. deck.BlendIn, .. more.BlendIn ?? []], SlipUp = [.. deck.SlipUp, .. more.SlipUp ?? []],
+        MindTheButler = [.. deck.MindTheButler, .. more.MindTheButler ?? []],
     }).Tidied();
 
     private static string TitleFrom(string about)
@@ -129,7 +132,8 @@ public sealed class ParlorDeckWriter(AiGateway ai)
           "doodleRelay": ["a phrase to draw, at most {{{PromptDeck.MaxLength}}} characters"],
           "flockTogether": ["a question, at most {{{PromptDeck.MaxLength}}} characters"],
           "blendIn": [{"topic": "at most {{{TopicDeck.MaxLength}}} characters", "words": ["exactly {{{TopicDeck.WordsPerTopic}}} words, at most {{{TopicDeck.MaxLength}}} characters each"]}],
-          "slipUp": ["a phrase to describe, at most {{{SlipDeck.MaxPhrase}}} characters"]
+          "slipUp": ["a phrase to describe, at most {{{SlipDeck.MaxPhrase}}} characters"],
+          "mindTheButler": ["a word for a door, at most {{{WordDeck.MaxLength}}} characters"]
         }
 
         - doodleRelay: people draw these badly, and others guess. Something you can see, and two things that don't belong
@@ -140,5 +144,7 @@ public sealed class ParlorDeckWriter(AiGateway ai)
           a clue fits several of them, and words everybody knows. All {{{TopicDeck.WordsPerTopic}}} different, one or two words each.
         - slipUp: people describe these out loud without saying them. Things that take a sentence or two: "Trampoline" works,
           "Blue" is over at once.
+        - mindTheButler: people give one-word clues that fit several of these at once. Things and places, one word each if you
+          can, and the more a word can mean the better: "Wave", "Key", "Port". All different things: "Beach" or "Seaside", not both.
         """;
 }

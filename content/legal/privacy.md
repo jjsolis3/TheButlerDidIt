@@ -32,7 +32,7 @@ The short version: we collect what the games need and little else. We don't sell
 **If you're a guest (no account)**
 
 - the name you type to join a party. A first name or a nickname is all the game needs;
-- what you do in the game: the character you play, your accusations and puzzle answers, any questions you ask the characters, and in the parlor games, what you draw and write, who you vote for, when you press the buzzer, and what you bet and play in the card games;
+- what you do in the game: the character you play, your accusations and puzzle answers, any questions you ask the characters, and in the parlor games, what you draw and write, who you vote for, which door you point at, when you press the buzzer, and what you bet and play in the card games;
 - your private notes, if you write any;
 - a costume selfie, only if you choose to add one (see below);
 - a rating of the game and, on Adults games only, a short comment. These are stored without your name.

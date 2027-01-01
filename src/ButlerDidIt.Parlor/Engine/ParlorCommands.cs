@@ -78,6 +78,26 @@ public sealed record GuessWord(DateTimeOffset Now, Guid SeatId, int Round, strin
 /// <summary>The host hides a clue from every screen, or shows it again.</summary>
 public sealed record HideClue(DateTimeOffset Now, int Round, int Turn, bool Hidden) : ParlorCommand(Now);
 
+// ---- Mind the Butler. Taps say which turn they're about, and how many doors were open in it.
+
+/// <summary>Someone who was asked to give the clues says yes. Only now do they see the floor plan.</summary>
+public sealed record TakeFloorPlan(DateTimeOffset Now, Guid SeatId, int Round) : ParlorCommand(Now);
+
+/// <summary>They'd rather guess: the next one in their team is asked. Said by themselves, or by the host for someone who isn't looking.</summary>
+public sealed record PassFloorPlan(DateTimeOffset Now, Guid SeatId, int Round) : ParlorCommand(Now);
+
+/// <summary>A clue: one word, and how many doors it's about.</summary>
+public sealed record GiveDoorClue(DateTimeOffset Now, Guid SeatId, int Round, int Turn, string? Text, int Count) : ParlorCommand(Now);
+
+/// <summary>A player points at a door, or at stopping here (<see cref="MindTheButler.Stop"/>), for everyone to see.</summary>
+public sealed record PointAtDoor(DateTimeOffset Now, Guid SeatId, int Round, int Turn, int Opened, int Door) : ParlorCommand(Now);
+
+/// <summary>One of those pointing at it opens the door, or stops here, once enough of them are.</summary>
+public sealed record OpenDoor(DateTimeOffset Now, Guid SeatId, int Round, int Turn, int Opened, int Door) : ParlorCommand(Now);
+
+/// <summary>The host hides a clue from every screen, or shows it again.</summary>
+public sealed record HideDoorClue(DateTimeOffset Now, int Round, int Turn, bool Hidden) : ParlorCommand(Now);
+
 // ---- The card games. Every tap says which hand it's for, and which move in it, so a double tap counts once.
 
 /// <summary>Blackjack: a player puts their chips down.</summary>

@@ -23,6 +23,10 @@ Blackjack and Poker (#165) play with ordinary cards, so they have no deck to wri
 { "family": ["Roller coaster", "…"],
   "mature": ["Passive-aggressive note", "…"],
   "rules": ["Never say “it”", "…"] }
+
+// content/parlor/mind-the-butler.json: one word for each door. An Adults party is dealt both lists
+{ "family": ["Bridge", "Honey", "…"],
+  "mature": ["Alibi", "Karaoke", "…"] }
 ```
 
 The app checks every deck when it starts, and won't start with a broken one:
@@ -30,6 +34,7 @@ The app checks every deck when it starts, and won't start with a broken one:
   - Doodle Relay and Flock Together: 60 prompts of up to 60 characters (five rounds of Doodle Relay with a full table, or ten of Flock Together);
   - Blend In: 20 topics, each with exactly 16 different words of up to 20 characters;
   - Slip-Up: 100 phrases of up to 30 characters, and 20 rules of up to 50;
+  - Mind the Butler: 300 words of up to 16 characters for everyone, which is fifteen boards, and no two the same ("Star" and "Stars" are). Adults get extra words on top;
 - nothing empty, no spaces around anything, and none twice;
 - nothing gruesome, rude or boozy in the Family deck (a short word list: still read them through yourself).
 
@@ -53,6 +58,11 @@ The app checks every deck when it starts, and won't start with a broken one:
 - **Rules you can hear or see being broken.** "Never say “it”" works; "Be interesting" starts an argument.
 - **Rules anyone can follow.** Nobody should have to stand, hop or see well to play.
 
+**Writing good words for Mind the Butler:**
+- **The more a word can mean, the better.** "Wave" goes with the sea, with hair and with saying goodbye, so a clue can join it to something unlikely.
+- **Things and places,** in one word if you can. They're on a door, read from the sofa.
+- **All sorts.** A board mixes twenty of them, and the fun is in joining two that have nothing to do with each other.
+
 **For all of them:**
 - **Our own, always.** No lines from other games' cards, and no brands, famous characters or real people.
 - **Adults means cheeky, not crude.** Nothing about hurting people, and nothing you'd be sorry to see on a TV in front of the in-laws.
@@ -69,8 +79,9 @@ A host can write a deck of their own, or have the AI write one about their eveni
 | Flock Together, questions | asks for 24, happy with 12 | up to 200 |
 | Blend In, boards of 16 words | asks for 8, happy with 4 | up to 30 |
 | Slip-Up, phrases to describe | asks for 50, happy with 30 | up to 200 |
+| Mind the Butler, words for doors | asks for 40, happy with 20 | up to 200 |
 
-The lengths are the same as above. Slip-Up's rules are always ours: they're about how people talk, not what about. To try the AI's side without a real one, the Fake provider always writes *The Fake Vacation* (`FakeParlorDeck.json`).
+The lengths are the same as above. Slip-Up's rules are always ours: they're about how people talk, not what about. In Mind the Butler at most ten of a board's twenty words are the host's, and the rest are ours. To try the AI's side without a real one, the Fake provider always writes *The Fake Vacation* (`FakeParlorDeck.json`).
 
 ## Names
 

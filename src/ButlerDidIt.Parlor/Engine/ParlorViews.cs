@@ -20,6 +20,7 @@ public sealed record ParlorStageView(
     FlockView? Flock,
     BlendView? Blend,
     SlipView? Slip,
+    ButlerView? Butler,
     BlackjackView? Blackjack,
     PokerView? Poker,
     DateTimeOffset ServerNow);
@@ -57,6 +58,8 @@ public sealed record RelayPageView(Guid SeatId, string Name, PageKind Kind, Draw
 /// <param name="Card">Blend In: what this player was told, and what they can do now; null when they aren't in the round.</param>
 /// <param name="Part">Slip-Up: this player's part in the turn, and what they can do now; null when they aren't in the round.</param>
 public sealed record ParlorPlayerScreen(int Version, ParlorStageView Stage, Guid SeatId, RelayTaskView? Task, FlockAnswerView? Answer, BlendCardView? Card, SlipPartView? Part,
+    /// <summary>Mind the Butler: this player's part in the turn, and the doors they know about; null when they aren't in the round.</summary>
+    ButlerPartView? Butler,
     /// <summary>Blackjack: what this player can do now; null when they aren't in the game.</summary>
     BlackjackTurnView? Turn,
     /// <summary>Poker: this player's own two cards, and what they can do now; null when they aren't in the game.</summary>
@@ -146,6 +149,43 @@ public sealed record SlipCardView(string Phrase, SlipCardResult Result);
 
 /// <param name="Phrase">For whoever describes it, and for the buzzers, who have to know which words are out. Never for a guesser.</param>
 public sealed record SlipPartView(int Round, SlipRole Role, string? Phrase, int SkipsLeft);
+
+/// <summary>
+/// A round of Mind the Butler on the TV, which everyone who's guessing is looking at: a door says what's behind it once
+/// it's open, or once the round is over.
+/// </summary>
+/// <param name="Turn">Which turn it is, from 0: sent back with every tap.</param>
+/// <param name="TurnsLeft">Playing together: this one and the ones to come.</param>
+/// <param name="Up">The side whose turn it is, by its place in <paramref name="Sides"/>.</param>
+/// <param name="Clues">This turn's is the last one while doors are being opened.</param>
+/// <param name="Opened">Doors opened this turn: sent back with every tap.</param>
+/// <param name="Needed">How many have to point at a door before it can be opened.</param>
+/// <param name="Winner">The team that won, once it's over. Playing together there isn't one.</param>
+public sealed record ButlerView(ButlerStage Stage, bool Together, int Turn, int? TurnsLeft, int Up, DateTimeOffset? Deadline,
+    IReadOnlyList<ButlerSideView> Sides, IReadOnlyList<DoorView> Doors, IReadOnlyList<ButlerClueView> Clues,
+    int Opened, int Needed, ButlerOutcome? Outcome, int? Winner);
+
+/// <param name="Ready">Who gives the clues has said yes.</param>
+/// <param name="Left">Doors it still has to find.</param>
+public sealed record ButlerSideView(string Name, Guid ClueGiver, bool Ready, int Left, IReadOnlyList<ButlerSeatView> Seats);
+
+/// <param name="Pointing">The number of the door they're pointing at, or -1 for stopping here.</param>
+/// <param name="Points">Once the round is over: what it gave them.</param>
+public sealed record ButlerSeatView(Guid SeatId, string Name, int? Pointing, int? Points);
+
+/// <param name="Kind">What's behind it, or null while nobody may know.</param>
+/// <param name="Side">Whose it is, under the same condition.</param>
+public sealed record DoorView(string Word, bool Open, DoorKind? Kind, int? Side);
+
+public sealed record ButlerClueView(int Turn, int Side, string? Text, int Count, int Found, bool Hidden);
+
+/// <param name="Asked">They're asked to give the clues, and the floor plan is theirs when they say yes.</param>
+/// <param name="Plan">The doors they know about: all of them for who gives a team's clues, and none for the others. Playing together, their own.</param>
+/// <param name="CanOpen">Enough people are pointing at what they're pointing at.</param>
+public sealed record ButlerPartView(int Round, ButlerRole Role, bool Asked, IReadOnlyList<KnownDoorView> Plan, bool CanOpen);
+
+/// <param name="Door">Its number on the board, from 0.</param>
+public sealed record KnownDoorView(int Door, DoorKind Kind, int? Side);
 
 /// <summary>A game of Blackjack. Everyone's cards are face up, except the house's second until the hand is settled.</summary>
 /// <param name="House">The house's cards: only the first while people are playing.</param>

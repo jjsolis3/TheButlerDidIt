@@ -169,7 +169,7 @@ public class PersonalDeckTests
     {
         // Trying a deck out before the party mustn't use it up: only ours are remembered, and the server says which those are.
         Assert.Empty(Decks.CardsFor(ContentRating.Family).Intersect(Mexico().DoodleRelay));
-        Assert.Equal(Decks.DoodleRelay.Family.Count + Decks.FlockTogether.Family.Count + Decks.BlendIn.Family.Count + Decks.SlipUp.Family.Count + Decks.SlipUp.Rules.Count,
+        Assert.Equal(Decks.DoodleRelay.Family.Count + Decks.FlockTogether.Family.Count + Decks.BlendIn.Family.Count + Decks.SlipUp.Family.Count + Decks.SlipUp.Rules.Count + Decks.MindTheButler.Family.Count,
             Decks.CardsFor(ContentRating.Family).Count());
     }
 
@@ -192,6 +192,7 @@ public class PersonalDeckTests
                 null!,
             ],
             SlipUp = ["Knitting", new string('y', 31), "Apple pie"],
+            MindTheButler = ["Garden", "The gardens", "Bingo.", new string('z', 17), "Beer"],
         }.Tidied();
 
         Assert.Equal("Grandma's 70th", deck.Title);
@@ -199,6 +200,7 @@ public class PersonalDeckTests
         Assert.Equal(["Name a flower in her garden", "What does she always say?", "Wait for it..."], deck.FlockTogether);
         Assert.Equal(("In her kitchen", 16), (Assert.Single(deck.BlendIn).Topic, deck.BlendIn[0].Words.Count));
         Assert.Equal(["Knitting", "Apple pie"], deck.SlipUp);
+        Assert.Equal(["Garden", "Bingo"], deck.MindTheButler);
         Assert.Empty(deck.Problems());
         // For grown-ups the beer stays.
         Assert.Contains("A beer fountain", (new PersonalDeck { Title = "x", Rating = ContentRating.Mature, DoodleRelay = ["A beer fountain"] }).Tidied().DoodleRelay);
@@ -218,13 +220,14 @@ public class PersonalDeckTests
         var problems = new PersonalDeck
         {
             Title = "", DoodleRelay = [new string('x', 61), "Twice", "twice"], BlendIn = [new("Too few", ["Rose"])],
-            SlipUp = Enumerable.Range(0, 201).Select(i => $"Card {i}").ToList(),
+            SlipUp = Enumerable.Range(0, 201).Select(i => $"Card {i}").ToList(), MindTheButler = ["Rose", "rose", "Roses"],
         }.Problems().ToList();
         Assert.Contains(problems, p => p.Contains("name of 1–60"));
         Assert.Contains(problems, p => p.Contains("must be 1–60 characters"));
         Assert.Contains(problems, p => p.Contains("“Twice” is in Doodle Relay twice"));
         Assert.Contains(problems, p => p.Contains("“Too few” needs 16 words, and has 1"));
         Assert.Contains(problems, p => p.Contains("Slip-Up: at most 200 cards"));
+        Assert.Equal(["“Rose” is in Mind the Butler twice", "“Rose” and “Roses” in Mind the Butler are the same word"], problems.Where(p => p.Contains("Mind the Butler")));
         Assert.Contains("the deck is empty", new PersonalDeck { Title = "Nothing" }.Problems());
         // A host may say what our own Family decks may not.
         Assert.Empty(new PersonalDeck { Title = "Mexico", DoodleRelay = ["The Day of the Dead parade"] }.Problems());

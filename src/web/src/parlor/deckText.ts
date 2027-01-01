@@ -7,6 +7,7 @@ export function deckContents(cards: ParlorDeckSummary['cards']) {
     ['flock-together', (n) => `${n} question${n === 1 ? '' : 's'}`],
     ['blend-in', (n) => `${n} word board${n === 1 ? '' : 's'}`],
     ['slip-up', (n) => `${n} to describe`],
+    ['mind-the-butler', (n) => `${n} door word${n === 1 ? '' : 's'}`],
   ]
   return parts.flatMap(([game, say]) => (cards[game] > 0 ? [say(cards[game])] : [])).join(' · ')
 }

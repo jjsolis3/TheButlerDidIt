@@ -13,6 +13,8 @@ import type { Pace, ParlorDeckSummary, ParlorGame, ParlorPlayerScreen, ParlorSta
 import { BlackjackTv } from './BlackjackTv'
 import { BlendResult } from './BlendPages'
 import { BlendTv } from './BlendTv'
+import { ButlerResult } from './ButlerPages'
+import { ButlerTv } from './ButlerTv'
 import { CardGameResult } from './CardPages'
 import { FlockResult } from './FlockPages'
 import { FlockTv } from './FlockTv'
@@ -88,6 +90,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
         {stage.flock && stage.flock.stage !== 'scores' && <FlockTv stage={stage} flock={stage.flock} act={act} />}
         {stage.blend && stage.blend.stage !== 'scores' && <BlendTv stage={stage} blend={stage.blend} act={act} />}
         {stage.slip && stage.slip.stage !== 'scores' && <SlipTv stage={stage} slip={stage.slip} act={act} />}
+        {stage.butler && stage.butler.stage !== 'scores' && <ButlerTv stage={stage} game={stage.butler} act={act} />}
         {stage.blackjack && stage.blackjack.stage !== 'scores' && <BlackjackTv stage={stage} game={stage.blackjack} act={act} />}
         {stage.poker && stage.poker.stage !== 'scores' && <PokerTv stage={stage} game={stage.poker} act={act} />}
         {stage.phase === 'playing' && stage.betweenRounds && (
@@ -96,6 +99,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
               {stage.flock && <FlockResult flock={stage.flock} />}
               {stage.blend && <BlendResult blend={stage.blend} />}
               {stage.slip && <SlipResult slip={stage.slip} />}
+              {stage.butler && <ButlerResult game={stage.butler} />}
               {cardGame && <CardGameResult game={cardGame} />}
               <h1 className="font-display mb-5 text-5xl">Scores so far</h1>
               <Scoreboard players={stage.players} large />

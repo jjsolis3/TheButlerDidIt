@@ -154,6 +154,56 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(party.Id, now => new HideClue(now, round, turn, hidden));
     }
 
+    // ------------------------------------------------------------------ Mind the Butler (#166)
+
+    /// <summary>Whoever was asked says yes, and sees the floor plan.</summary>
+    public async Task ButlerTakePlan(int round)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new TakeFloorPlan(now, seatId, round));
+    }
+
+    /// <summary>They'd rather guess.</summary>
+    public async Task ButlerPassPlan(int round)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new PassFloorPlan(now, seatId, round));
+    }
+
+    /// <summary>The host asks the next one, when the one who was asked isn't looking at their phone.</summary>
+    public async Task ButlerHostPassPlan(string code, int round, Guid seatId)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new PassFloorPlan(now, seatId, round));
+    }
+
+    public async Task ButlerClue(int round, int turn, string? text, int count)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new GiveDoorClue(now, seatId, round, turn, text, count));
+    }
+
+    /// <summary>A player points at a door, or at stopping here (-1).</summary>
+    public async Task ButlerPoint(int round, int turn, int opened, int door)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new PointAtDoor(now, seatId, round, turn, opened, door));
+    }
+
+    /// <summary>A player opens the door enough of them are pointing at, or stops here (-1).</summary>
+    public async Task ButlerOpen(int round, int turn, int opened, int door)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new OpenDoor(now, seatId, round, turn, opened, door));
+    }
+
+    /// <summary>The host hides a clue from every screen, or shows it again.</summary>
+    public async Task ButlerHide(string code, int round, int turn, bool hidden)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new HideDoorClue(now, round, turn, hidden));
+    }
+
     // ------------------------------------------------------------------ Blackjack and Poker (#165)
 
     public async Task BlackjackBet(int round, int hand, int chips)
