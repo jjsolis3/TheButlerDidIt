@@ -60,9 +60,18 @@ public sealed class ParlorState
     /// <summary>Flock Together's round.</summary>
     public FlockRound? Flock { get; set; }
 
+    /// <summary>Blend In's round.</summary>
+    public BlendRound? Blend { get; set; }
+
+    /// <summary>Slip-Up's round.</summary>
+    public SlipRound? Slip { get; set; }
+
     /// <summary>The round being played or just finished, whichever game it is.</summary>
     [JsonIgnore]
-    public IParlorRound? Current => (IParlorRound?)Relay ?? Flock;
+    public IParlorRound? Current => (IParlorRound?)Relay ?? (IParlorRound?)Flock ?? (IParlorRound?)Blend ?? Slip;
+
+    /// <summary>Puts the last round away. What people drew, wrote and voted has done its job, and nothing shows it any more.</summary>
+    public void ClearRound() => (Relay, Flock, Blend, Slip) = (null, null, null, null);
 
     public ParlorPlayer? FindPlayer(Guid seatId) => Players.FirstOrDefault(p => p.SeatId == seatId);
 
@@ -97,6 +106,9 @@ public interface IParlorRound
     DateTimeOffset? Deadline { get; set; }
 
     bool IsOver { get; }
+
+    /// <summary>How long after the deadline it still waits: by default, long enough for phones to hand in what they have.</summary>
+    TimeSpan Grace => ParlorEngine.Grace;
 }
 
 // ---------------------------------------------------------------- Doodle Relay

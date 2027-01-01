@@ -51,6 +51,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Media:Root", MediaRoot);
         // Tests register many hosts from the same in-memory "address"; SignUpRateLimitFactory tests the real limit.
         builder.UseSetting("RateLimits:RegisterPerHour", "10000");
+        builder.UseSetting("RateLimits:JoinPerMinute", "10000"); // and seat as many guests
         foreach (var (key, value) in ExtraSettings) builder.UseSetting(key, value);
     }
 

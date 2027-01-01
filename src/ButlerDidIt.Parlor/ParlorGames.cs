@@ -24,7 +24,15 @@ public static class ParlorGames
         "Everyone secretly answers the same question. Think like the others: the biggest flock earns a feather. Be the only odd one out, and you're stuck with the Odd Duck.",
         MinPlayers: 3, MaxPlayers: MaxPlayers);
 
-    public static readonly IReadOnlyList<ParlorGame> All = [DoodleRelay, FlockTogether];
+    public static readonly ParlorGame BlendIn = new("blend-in", "Blend In", "🕵️",
+        "Everyone knows the secret word except one: the impostor, who has to pretend. Give a one-word clue, listen hard, then vote for who's bluffing.",
+        MinPlayers: 3, MaxPlayers: MaxPlayers);
+
+    public static readonly ParlorGame SlipUp = new("slip-up", "Slip-Up", "🚨",
+        "Describe phrases for your team against the clock, without an “um” and without breaking the rule on the TV. Everyone else has a buzzer.",
+        MinPlayers: 3, MaxPlayers: MaxPlayers);
+
+    public static readonly IReadOnlyList<ParlorGame> All = [DoodleRelay, FlockTogether, BlendIn, SlipUp];
 
     public static ParlorGame? Find(string id) => All.FirstOrDefault(g => g.Id == id);
 }

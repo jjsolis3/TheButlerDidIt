@@ -10,11 +10,16 @@ import { PACES } from '../lib/partyOptions'
 import type { WatchingAs } from '../lib/seats'
 import { PARLOR_PALETTE, usePalette } from '../lib/theme'
 import type { Pace, ParlorGame, ParlorPlayerScreen, ParlorStageView, PartyInfo, RelayView } from '../lib/types'
+import { BlendResult } from './BlendPages'
+import { BlendTv } from './BlendTv'
 import { FlockResult } from './FlockPages'
 import { FlockTv } from './FlockTv'
 import { ParlorClock } from './ParlorClock'
 import { PageShown, Scoreboard } from './RelayPages'
 import { RemovePlayer, type Act } from './RemovePlayer'
+import { SlipResult } from './SlipPages'
+import { SlipTv } from './SlipTv'
+import { useBuzzerSound } from './useBuzzerSound'
 import { useStepSeconds } from './useStepSeconds'
 
 /** How long a drawing takes to draw itself again when its page is turned. */
@@ -37,6 +42,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
     onCheer: cheers.add,
     onAudience: info.isHost ? () => setAudience((n) => n + 1) : undefined,
   })
+  useBuzzerSound(stage?.slip ?? null)
   if (fatal) return <Centered>{fatal}</Centered>
   if (!stage) return <Centered>Sharpening the pencils…</Centered>
 
@@ -71,10 +77,14 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
         {relay?.stage === 'passing' && <Passing stage={stage} relay={relay} act={act} />}
         {relay?.stage === 'reveal' && <Reveal relay={relay} act={act} />}
         {stage.flock && stage.flock.stage !== 'scores' && <FlockTv stage={stage} flock={stage.flock} act={act} />}
+        {stage.blend && stage.blend.stage !== 'scores' && <BlendTv stage={stage} blend={stage.blend} act={act} />}
+        {stage.slip && stage.slip.stage !== 'scores' && <SlipTv stage={stage} slip={stage.slip} act={act} />}
         {stage.phase === 'playing' && stage.betweenRounds && (
           <div className="grid gap-8 lg:grid-cols-2">
             <section>
               {stage.flock && <FlockResult flock={stage.flock} />}
+              {stage.blend && <BlendResult blend={stage.blend} />}
+              {stage.slip && <SlipResult slip={stage.slip} />}
               <h1 className="font-display mb-5 text-5xl">Scores so far</h1>
               <Scoreboard players={stage.players} large />
             </section>

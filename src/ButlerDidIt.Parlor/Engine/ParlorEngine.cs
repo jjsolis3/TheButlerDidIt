@@ -11,7 +11,8 @@ namespace ButlerDidIt.Parlor.Engine;
 /// read, and one that changes nothing returns the same instance.
 ///
 /// This class has what every parlor game shares: who's here, starting a round and ending the evening. Each game's own
-/// rules are in their own class (<see cref="DoodleRelay"/>, <see cref="FlockTogether"/>), working on that game's round.
+/// rules are in their own class (<see cref="DoodleRelay"/>, <see cref="FlockTogether"/>, <see cref="BlendIn"/>,
+/// <see cref="SlipUp"/>), working on that game's round.
 /// </summary>
 public static class ParlorEngine
 {
@@ -25,7 +26,7 @@ public static class ParlorEngine
 
     /// <summary>When the ticker should look again, or null while nothing is on the clock.</summary>
     public static DateTimeOffset? NextDueAt(ParlorState s) =>
-        s.Phase == ParlorPhase.Playing && s.Current is { IsOpen: true, Deadline: { } deadline } ? deadline + Grace : null;
+        s.Phase == ParlorPhase.Playing && s.Current is { IsOpen: true, Deadline: { } deadline } round ? deadline + round.Grace : null;
 
     public static ParlorState Apply(ParlorState state, ParlorDecks decks, ParlorCommand command)
     {
@@ -50,6 +51,14 @@ public static class ParlorEngine
             case CountFlocks: FlockTogether.Count(Flock(s)); break;
             case NextQuestion c: FlockTogether.Next(Flock(s), s, c.Now); break;
             case HideFlock c: FlockTogether.Hide(Flock(s), c); break;
+            case GiveClue c: BlendIn.Give(Blend(s), s, c); break;
+            case CastVote c: BlendIn.Vote(Blend(s), s, c); break;
+            case GuessWord c: BlendIn.TakeGuess(Blend(s), s, c); break;
+            case HideClue c: BlendIn.Hide(Blend(s), c); break;
+            case BeginTurn c: SlipUp.Begin(Slip(s), s, decks, c); break;
+            case PhraseDone c: SlipUp.Done(Slip(s), s, decks, c); break;
+            case Buzz c: SlipUp.Press(Slip(s), c); break;
+            case SettleBuzz c: SlipUp.Settle(Slip(s), s, decks, c); break;
             default: throw new GameRuleException($"Unknown command {command.GetType().Name}.");
         }
         s.Version++;
@@ -73,17 +82,35 @@ public static class ParlorEngine
         CountFlocks c => s.Flock is not { Stage: FlockStage.Sorting } r || c.Question != r.Index,
         NextQuestion c => s.Flock is not { Stage: FlockStage.Counted } r || c.Question != r.Index,
         HideFlock c => s.Flock is not { Stage: FlockStage.Sorting or FlockStage.Counted } r || c.Question != r.Index,
+        GiveClue c => s.Blend is not { Stage: BlendStage.Clues } r || c.Round != s.Round || c.Turn != r.Turn || c.SeatId != r.Speaker,
+        CastVote c => s.Blend is not { Stage: BlendStage.Voting } r || c.Round != s.Round || r.Votes.ContainsKey(c.SeatId),
+        GuessWord c => s.Blend is not { Stage: BlendStage.Guessing } r || c.Round != s.Round || c.SeatId != r.Impostor,
+        HideClue c => s.Blend is null || c.Round != s.Round,
+        BeginTurn c => s.Slip is not { Stage: SlipStage.Ready } r || c.Round != s.Round || c.Turn != r.Turn,
+        PhraseDone c => s.Slip is not { Stage: SlipStage.Talking } || !SlipUp.IsAbout(s, c.Round, c.Turn, c.Card) || IsLate(s, c.Now),
+        Buzz c => s.Slip is not { Stage: SlipStage.Talking } || !SlipUp.IsAbout(s, c.Round, c.Turn, c.Card) || IsLate(s, c.Now),
+        SettleBuzz c => s.Slip is not { Stage: SlipStage.Buzzed } || !SlipUp.IsAbout(s, c.Round, c.Turn, c.Card),
         _ => false,
     };
 
     private static RelayRound Relay(ParlorState s) => s.Relay ?? throw NoRound();
     private static FlockRound Flock(ParlorState s) => s.Flock ?? throw NoRound();
+    private static BlendRound Blend(ParlorState s) => s.Blend ?? throw NoRound();
+    private static SlipRound Slip(ParlorState s) => s.Slip ?? throw NoRound();
     private static GameRuleException NoRound() => new("There's no round of that game going.");
+
+    /// <summary>Time was up, and the tick that says so just hasn't come round yet.</summary>
+    private static bool IsLate(ParlorState s, DateTimeOffset now) => NextDueAt(s) is { } due && now >= due;
 
     private static void TimeIsUp(ParlorState s, DateTimeOffset now)
     {
-        if (s.Relay is { } relay) DoodleRelay.CloseStep(relay, s, now);
-        else FlockTogether.Close(s.Flock!);
+        switch (s.Current)
+        {
+            case RelayRound r: DoodleRelay.CloseStep(r, s, now); break;
+            case FlockRound r: FlockTogether.Close(r); break;
+            case BlendRound r: BlendIn.TimeIsUp(r, s, now); break;
+            case SlipRound r: SlipUp.TimeIsUp(r, s); break;
+        }
     }
 
     /// <summary>Welcome at any time: someone who comes late plays from the next round.</summary>
@@ -101,8 +128,13 @@ public static class ParlorEngine
     {
         s.Players.RemoveAll(p => p.SeatId == c.SeatId);
         // The others shouldn't wait for someone who's gone.
-        if (s.Relay is { IsOpen: true } relay) DoodleRelay.SkipTheGone(relay, s, c.Now);
-        if (s.Flock is { } flock) FlockTogether.SomeoneLeft(flock, c.SeatId);
+        switch (s.Current)
+        {
+            case RelayRound { IsOpen: true } r: DoodleRelay.SkipTheGone(r, s, c.Now); break;
+            case FlockRound r: FlockTogether.SomeoneLeft(r, c.SeatId); break;
+            case BlendRound r: BlendIn.SomeoneLeft(r, s, c.SeatId, c.Now); break;
+            case SlipRound r: SlipUp.SomeoneLeft(r, s, c.SeatId, c.Now); break;
+        }
     }
 
     private static void Start(ParlorState s, ParlorDecks decks, StartRound c)
@@ -119,9 +151,12 @@ public static class ParlorEngine
         s.Round++;
         // Each round deals its own way, and always the same way for the same party: a reloaded game can't change its prompts.
         var rng = new SeededRandom(s.Seed + 7919L * s.Round);
-        (s.Relay, s.Flock) = (null, null);
-        if (game == ParlorGames.FlockTogether) s.Flock = FlockTogether.Deal(s, decks, rng, c.Now);
-        else s.Relay = DoodleRelay.Deal(s, decks, rng, c.Now);
+        s.ClearRound();
+        if (game == ParlorGames.DoodleRelay) s.Relay = DoodleRelay.Deal(s, decks, rng, c.Now);
+        else if (game == ParlorGames.FlockTogether) s.Flock = FlockTogether.Deal(s, decks, rng, c.Now);
+        else if (game == ParlorGames.BlendIn) s.Blend = BlendIn.Deal(s, decks, rng, c.Now);
+        else if (game == ParlorGames.SlipUp) s.Slip = SlipUp.Deal(s, decks, rng);
+        else throw new GameRuleException($"{game.Title} isn't ready to play yet.");
     }
 
     /// <summary>Prompts this evening hasn't had yet. When a deck runs out, it's shuffled and starts again.</summary>
@@ -142,6 +177,6 @@ public static class ParlorEngine
     {
         if (s.Phase == ParlorPhase.Finished) throw new GameRuleException("This evening is already over.");
         s.Phase = ParlorPhase.Finished;
-        (s.Relay, s.Flock) = (null, null); // what people drew and wrote has done its job, and nothing shows it any more
+        s.ClearRound();
     }
 }

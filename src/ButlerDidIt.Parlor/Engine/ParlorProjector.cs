@@ -8,14 +8,15 @@ namespace ButlerDidIt.Parlor.Engine;
 /// are being passed the TV gets who's done, and a phone gets the one page it works from. That's the whole game: anyone
 /// who could see another page would know too much.
 /// </summary>
-public static class ParlorProjector
+public static partial class ParlorProjector
 {
     public static ParlorStageView Stage(ParlorState s, DateTimeOffset now) => new(
         s.Version, s.Phase, s.Rating,
         s.Players.Select(p => new ParlorPlayerView(p.SeatId, p.Name, p.PhotoUrl, p.Score,
             InRound: s.Current?.Seats.Any(x => x.SeatId == p.SeatId) ?? false)).ToList(),
         s.Round, s.GameId is null ? null : ParlorGames.Find(s.GameId), s.Pace, s.BetweenRounds,
-        s.Relay is null ? null : Relay(s, s.Relay), s.Flock is null ? null : Flock(s.Flock), now);
+        s.Relay is null ? null : Relay(s, s.Relay), s.Flock is null ? null : Flock(s.Flock), s.Blend is null ? null : Blend(s.Blend),
+        s.Slip is null ? null : Slip(s.Slip), now);
 
     private static RelayView Relay(ParlorState s, RelayRound r) => new(
         r.Stage, r.Step, r.Steps, r.Deadline,
@@ -61,7 +62,7 @@ public static class ParlorProjector
     public static ParlorPlayerScreen Player(ParlorState s, Guid seatId, DateTimeOffset now)
     {
         if (s.FindPlayer(seatId) is null) throw new GameRuleException("You're not at this party.");
-        return new(s.Version, Stage(s, now), seatId, Task(s, seatId), Answer(s, seatId));
+        return new(s.Version, Stage(s, now), seatId, Task(s, seatId), Answer(s, seatId), Card(s, seatId), Part(s, seatId));
     }
 
     private static RelayTaskView? Task(ParlorState s, Guid seatId)

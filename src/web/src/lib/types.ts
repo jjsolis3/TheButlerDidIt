@@ -1570,6 +1570,8 @@ export interface ParlorStageView {
   betweenRounds: boolean
   relay: RelayView | null
   flock: FlockView | null
+  blend: BlendView | null
+  slip: SlipView | null
   serverNow: string
 }
 
@@ -1629,6 +1631,10 @@ export interface ParlorPlayerScreen {
   task: RelayTaskView | null
   /** Flock Together: their own answer to this question; null when they aren't in the round */
   answer: FlockAnswerView | null
+  /** Blend In: what this player was told, and what they can do now; null when they aren't in the round */
+  card: BlendCardView | null
+  /** Slip-Up: this player's part in the turn, and what they can do now; null when they aren't in the round */
+  part: SlipPartView | null
 }
 
 export interface RelayTaskView {
@@ -1692,4 +1698,105 @@ export interface FlockAnswerView {
   /** What this player said; null before they've answered */
   text: string | null
   canAnswer: boolean
+}
+
+export type BlendStageName = 'clues' | 'voting' | 'guessing' | 'scores'
+export type BlendOutcome = 'gotAway' | 'namedIt' | 'caught' | 'calledOff'
+
+/** A round of Blend In on the TV. Nothing in it says who the impostor is, or which word is the secret, until the result does. */
+export interface BlendView {
+  stage: BlendStageName
+  /** Sent back with every clue */
+  turn: number
+  deadline: string | null
+  topic: string
+  words: string[]
+  /** In the order they give clues. done: has voted. Never for whom */
+  seats: { seatId: string; name: string; done: boolean }[]
+  clues: BlendClueView[]
+  /** Whose turn it is to give a clue */
+  speaker: string | null
+  /** Clues still to come, this one included */
+  cluesLeft: number
+  /** Once the vote is in */
+  result: BlendResultView | null
+}
+
+export interface BlendClueView {
+  turn: number
+  seatId: string
+  name: string
+  /** Null when they ran out of time, or the host has hidden it */
+  text: string | null
+  hidden: boolean
+}
+
+export interface BlendResultView {
+  impostor: string
+  impostorName: string
+  votes: { from: string; for: string; forName: string }[]
+  /** Null while a caught impostor is having their one try at the word */
+  outcome: BlendOutcome | null
+  word: string | null
+  guess: string | null
+  /** What each seat took from the round; those who got nothing aren't in it */
+  points: Record<string, number>
+}
+
+export interface BlendCardView {
+  round: number
+  turn: number
+  impostor: boolean
+  /** The secret word, or null for the impostor */
+  word: string | null
+  canClue: boolean
+  canVote: boolean
+  canGuess: boolean
+  /** Who this player voted for, for their own phone only */
+  vote: string | null
+}
+
+export type SlipStageName = 'ready' | 'talking' | 'buzzed' | 'scores'
+export type SlipRole = 'describer' | 'guesser' | 'buzzer'
+export type SlipCardResult = 'guessed' | 'slipped' | 'skipped' | 'outOfTime'
+
+/** A round of Slip-Up on the TV, which the guessers are looking at: the phrase being described isn't in it. */
+export interface SlipView {
+  stage: SlipStageName
+  /** Which turn it is, from 0: sent back with every tap */
+  turn: number
+  turnCount: number
+  /** Which phrase of the turn it is, from 1: sent back with every tap */
+  card: number
+  deadline: string | null
+  /** What's left on the clock while it stands still */
+  pausedSeconds: number | null
+  /** This turn's, on top of no "um" */
+  rule: string | null
+  describer: { seatId: string; name: string } | null
+  buzzedBy: { seatId: string; name: string } | null
+  sides: SlipSideView[]
+  /** This turn's phrases that are done with. Between turns, the last one's */
+  cards: { phrase: string; result: SlipCardResult }[]
+  /** Who described those */
+  cardsBy: string | null
+  /** Too few people were left to play on */
+  cutShort: boolean
+}
+
+export interface SlipSideView {
+  name: string
+  /** It's a team, and not one player on their own */
+  team: boolean
+  points: number
+  /** role: in this turn, null once the round is over. points: once it's over, what it gave them */
+  seats: { seatId: string; name: string; role: SlipRole | null; points: number | null }[]
+}
+
+export interface SlipPartView {
+  round: number
+  role: SlipRole
+  /** For whoever describes it, and for the buzzers, who have to know which words are out. Never for a guesser */
+  phrase: string | null
+  skipsLeft: number
 }

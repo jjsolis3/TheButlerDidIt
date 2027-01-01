@@ -163,6 +163,101 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_round_of_blend_in_keeps_the_word_from_the_impostor_until_the_end()
+    {
+        var (_, cookie, party) = await EveningAsync();
+        await using var tv = await app.ConnectAsync(cookie: cookie);
+        var phones = new Dictionary<Guid, HubConnection>();
+        try
+        {
+            foreach (var name in new[] { "Ada", "Ben", "Cleo" }) { var seat = await JoinAsync(party.Code, name); phones[seat.SeatId] = await app.ConnectAsync(seat.Token); }
+            await tv.InvokeAsync("ParlorStart", party.Code, ParlorGames.BlendIn.Id, Pace.Quick);
+            async Task<BlendView> View() => (await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code)).Blend!;
+            async Task<BlendCardView> Card(Guid seat) => (await phones[seat].InvokeAsync<ParlorPlayerScreen>("JoinSeat")).Card!;
+
+            var cards = new Dictionary<Guid, BlendCardView>();
+            foreach (var seat in phones.Keys) cards[seat] = await Card(seat);
+            var (impostor, others) = (cards.Single(c => c.Value.Impostor).Key, cards.Where(c => !c.Value.Impostor).Select(c => c.Key).ToList());
+            var word = cards[others[0]].Word!;
+            Assert.Equal(((string?)null, word), (cards[impostor].Word, cards[others[1]].Word));
+
+            for (var turn = 0; turn < 6; turn++)
+            {
+                var view = await View();
+                Assert.Equal((BlendStage.Clues, turn, (BlendResultView?)null), (view.Stage, view.Turn, view.Result));
+                await phones[view.Speaker!.Value].InvokeAsync("BlendClue", 1, turn, $"clue{(char)('a' + turn)}{(char)('a' + turn)}");
+            }
+            await tv.InvokeAsync("BlendHide", party.Code, 1, 0, true);
+            Assert.Equal((null, true), ((await View()).Clues[0].Text, (await View()).Clues[0].Hidden));
+
+            foreach (var seat in others) await phones[seat].InvokeAsync("BlendVote", 1, impostor);
+            Assert.Equal((BlendStage.Voting, 2), ((await View()).Stage, (await View()).Seats.Count(s => s.Done)));
+            await phones[impostor].InvokeAsync("BlendVote", 1, others[0]);
+            Assert.Equal((BlendStage.Guessing, null), ((await View()).Stage, (await View()).Result!.Word));
+            await phones[impostor].InvokeAsync("BlendGuess", 1, word);
+
+            var over = await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code);
+            Assert.Equal((BlendOutcome.NamedIt, word, true), (over.Blend!.Result!.Outcome!.Value, over.Blend.Result.Word, over.BetweenRounds));
+            Assert.All(over.Players, p => Assert.Equal(p.SeatId == impostor ? 2 : 1, p.Score));
+        }
+        finally
+        {
+            foreach (var phone in phones.Values) await phone.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task A_round_of_slip_up_stops_the_clock_for_the_buzzer()
+    {
+        var (_, cookie, party) = await EveningAsync();
+        await using var tv = await app.ConnectAsync(cookie: cookie);
+        var phones = new Dictionary<Guid, HubConnection>();
+        try
+        {
+            foreach (var name in new[] { "Ada", "Ben", "Cleo", "Dev" }) { var seat = await JoinAsync(party.Code, name); phones[seat.SeatId] = await app.ConnectAsync(seat.Token); }
+            await tv.InvokeAsync("ParlorStart", party.Code, ParlorGames.SlipUp.Id, Pace.Normal);
+            async Task<SlipView> View() => (await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code)).Slip!;
+            async Task<HubConnection> Phone(SlipRole role) => phones[(await View()).Sides.SelectMany(s => s.Seats).First(s => s.Role == role).SeatId];
+            static async Task<SlipPartView> Part(HubConnection phone) => (await phone.InvokeAsync<ParlorPlayerScreen>("JoinSeat")).Part!;
+
+            await (await Phone(SlipRole.Describer)).InvokeAsync("SlipBegin", 1, 0);
+            var (describer, guesser, buzzer) = (await Phone(SlipRole.Describer), await Phone(SlipRole.Guesser), await Phone(SlipRole.Buzzer));
+            Assert.Null((await Part(guesser)).Phrase);
+            Assert.Equal((await Part(describer)).Phrase, (await Part(buzzer)).Phrase);
+            Assert.NotNull((await View()).Deadline);
+
+            // Guessed, a slip owned up to, a false alarm taken back, and one the host settles.
+            await describer.InvokeAsync("SlipDone", 1, 0, 1, true);
+            await buzzer.InvokeAsync("SlipBuzz", 1, 0, 2);
+            Assert.Equal((SlipStage.Buzzed, null), ((await View()).Stage, (await View()).Deadline));
+            Assert.InRange((await View()).PausedSeconds!.Value, 30, 60);
+            await describer.InvokeAsync("SlipSettle", 1, 0, 2, true);
+            await buzzer.InvokeAsync("SlipBuzz", 1, 0, 3);
+            await buzzer.InvokeAsync("SlipSettle", 1, 0, 3, false);
+            await buzzer.InvokeAsync("SlipBuzz", 1, 0, 3);
+            await tv.InvokeAsync("SlipHostSettle", party.Code, 1, 0, 3, true);
+            var view = await View();
+            Assert.Equal((SlipStage.Talking, 4, 1, 2), (view.Stage, view.Card, view.Sides[0].Points, view.Sides[1].Points));
+
+            // The host runs the other turns to the bell, which the ticker rings.
+            for (var turn = 0; turn < 4; turn++)
+            {
+                if (turn > 0) await tv.InvokeAsync("SlipHostBegin", party.Code, 1, turn);
+                await tv.InvokeAsync("ParlorCallTime", party.Code);
+                for (var i = 0; i < 100 && (await View()).Turn == turn; i++) await Task.Delay(100);
+                Assert.Equal(turn + 1, (await View()).Turn);
+            }
+            var over = await tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code);
+            Assert.Equal((SlipStage.Scores, true), (over.Slip!.Stage, over.BetweenRounds));
+            Assert.Equal([1, 1, 3, 3], over.Players.Select(p => p.Score).Order());
+        }
+        finally
+        {
+            foreach (var phone in phones.Values) await phone.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task Guests_cannot_run_the_evening_and_other_games_actions_are_refused()
     {
         var (host, cookie, party) = await EveningAsync();
@@ -176,6 +271,7 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
             ("ParlorHostTurn", [party.Code, 0, 0]), ("ParlorHide", [party.Code, 0, 0, true]),
             ("FlockMerge", [party.Code, 0, 1, 2]), ("FlockSplit", [party.Code, 0, 1]), ("FlockCount", [party.Code, 0]), ("FlockNext", [party.Code, 0]),
             ("FlockHide", [party.Code, 0, 1, true]),
+            ("BlendHide", [party.Code, 1, 0, true]), ("SlipHostBegin", [party.Code, 1, 0]), ("SlipHostSettle", [party.Code, 1, 0, 1, true]),
         })
             Assert.Contains("Only the host", (await Assert.ThrowsAsync<HubException>(() => phone.InvokeCoreAsync(method, typeof(object), args))).Message);
         Assert.Contains("isn't part", (await Assert.ThrowsAsync<HubException>(() => tv.InvokeAsync("EscapeStart", party.Code))).Message);

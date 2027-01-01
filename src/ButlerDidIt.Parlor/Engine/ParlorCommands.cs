@@ -58,3 +58,31 @@ public sealed record NextQuestion(DateTimeOffset Now, int Question) : ParlorComm
 
 /// <summary>The host hides a flock's answer from every screen, or shows it again. It still counts.</summary>
 public sealed record HideFlock(DateTimeOffset Now, int Question, int Flock, bool Hidden) : ParlorCommand(Now);
+
+// ---- Blend In. The turn goes up with every clue, so a tap that comes too late can't land on the next one.
+
+/// <summary>A player gives their one-word clue.</summary>
+public sealed record GiveClue(DateTimeOffset Now, Guid SeatId, int Round, int Turn, string? Text) : ParlorCommand(Now);
+
+/// <summary>A player votes for who they think the impostor is.</summary>
+public sealed record CastVote(DateTimeOffset Now, Guid SeatId, int Round, Guid For) : ParlorCommand(Now);
+
+/// <summary>A caught impostor's one try at the secret word.</summary>
+public sealed record GuessWord(DateTimeOffset Now, Guid SeatId, int Round, string Word) : ParlorCommand(Now);
+
+/// <summary>The host hides a clue from every screen, or shows it again.</summary>
+public sealed record HideClue(DateTimeOffset Now, int Round, int Turn, bool Hidden) : ParlorCommand(Now);
+
+// ---- Slip-Up. Taps say which turn and phrase they're about: a buzz that lands after "Got it" isn't about the next one.
+
+/// <summary>The clock starts: by whoever is up (a seat), or by the host from the TV (null).</summary>
+public sealed record BeginTurn(DateTimeOffset Now, Guid? SeatId, int Round, int Turn) : ParlorCommand(Now);
+
+/// <summary>Whoever is describing moves on: their team guessed it, or they'd rather skip it.</summary>
+public sealed record PhraseDone(DateTimeOffset Now, Guid SeatId, int Round, int Turn, int Card, bool Guessed) : ParlorCommand(Now);
+
+/// <summary>Someone heard a slip.</summary>
+public sealed record Buzz(DateTimeOffset Now, Guid SeatId, int Round, int Turn, int Card) : ParlorCommand(Now);
+
+/// <summary>Was it a slip? Settled by whoever described (yes), whoever buzzed (no), or the host (null: either).</summary>
+public sealed record SettleBuzz(DateTimeOffset Now, Guid? SeatId, int Round, int Turn, int Card, bool Slip) : ParlorCommand(Now);
