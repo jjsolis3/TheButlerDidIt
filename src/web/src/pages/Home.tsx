@@ -40,7 +40,8 @@ function GameDoor({ to, palette, icon, eyebrow, title, body, facts }: { to: stri
       <span className="mt-2 block text-sm opacity-80">{body}</span>
       <span className="mt-5 block text-sm font-semibold group-hover:underline" style={{ color: palette.accent }}>
         {facts}
-        {facts && ' · '}Explore →
+        {facts && ' · '}
+        <span className="whitespace-nowrap">Explore →</span>
       </span>
     </Link>
   )

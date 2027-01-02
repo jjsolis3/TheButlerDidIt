@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Stars } from '../components/Stars'
 import { ErrorText } from '../components/ui'
 import { api } from '../lib/api'
@@ -11,6 +11,7 @@ import type { RatedGame } from '../lib/types'
 export function RateGames({ token }: { token: string }) {
   const [games, setGames] = useState<RatedGame[]>([])
   const [error, setError] = useState<string | null>(null)
+  const sending = useRef<Promise<unknown>>(Promise.resolve())
 
   useEffect(() => {
     // The card is a nicety: if it can't load, the phone carries on without it.
@@ -25,8 +26,11 @@ export function RateGames({ token }: { token: string }) {
     const show = (stars: number | null) => setGames((all) => all.map((g) => (g.id === id ? { ...g, rating: stars } : g)))
     setError(null)
     show(rating)
+    // One after the other: sent together, an earlier tap could arrive last and be the one that's kept.
+    const answer = sending.current.then(() => api.rateParlorGame(token, id, rating))
+    sending.current = answer.catch(() => undefined)
     try {
-      await api.rateParlorGame(token, id, rating)
+      await answer
     } catch (e) {
       show(before)
       setError((e as Error).message)

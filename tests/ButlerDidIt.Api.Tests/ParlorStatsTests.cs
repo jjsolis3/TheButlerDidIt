@@ -108,7 +108,9 @@ public class ParlorStatsTests(AdminHubFactory app) : IClassFixture<AdminHubFacto
         Assert.Equal(HttpStatusCode.BadRequest, (await adas.PostAsJsonAsync("/api/seat/parlor-feedback", new RateGameRequest(ParlorGames.Poker.Id, 5))).StatusCode);
         foreach (var stars in new[] { 0, 6 })
             Assert.Equal(HttpStatusCode.BadRequest, (await adas.PostAsJsonAsync("/api/seat/parlor-feedback", new RateGameRequest(Game, stars))).StatusCode);
-        await adas.PostAsJsonAsync("/api/seat/parlor-feedback", new RateGameRequest(Game, 2));
+        // Every tap is sent at once, so quick ones arrive together: none of them fails, and it stays one answer.
+        var taps = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => adas.PostAsJsonAsync("/api/seat/parlor-feedback", new RateGameRequest(Game, 2))));
+        Assert.All(taps, tap => Assert.Equal(HttpStatusCode.OK, tap.StatusCode));
         var changed = await Read<ParlorFeedbackView>(await adas.PostAsJsonAsync("/api/seat/parlor-feedback", new RateGameRequest(Game, 5)));
         Assert.Equal(5, Assert.Single(changed.Games).Rating); // a second tap changes it
         await Read<ParlorFeedbackView>(await Seat(ben.Token).PostAsJsonAsync("/api/seat/parlor-feedback", new RateGameRequest(Game, 4)));

@@ -54,7 +54,8 @@ namespace ButlerDidIt.Api.Data.Migrations
                        CASE WHEN jsonb_typeof(p."State"->'players') = 'array' THEN jsonb_array_length(p."State"->'players') ELSE 0 END, 0, '{}'
                 FROM "Parties" p
                 CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p."State"->'notes') = 'array' THEN p."State"->'notes' ELSE '[]' END) AS note
-                WHERE p."Kind" = 2; -- GameKind.Parlor: this table has the number, where PlayRecords has the name
+                WHERE p."Kind" = 2 -- GameKind.Parlor: this table has the number, where PlayRecords has the name
+                ON CONFLICT DO NOTHING; -- an evening that's odd in some way mustn't keep the site from starting
                 """);
         }
 

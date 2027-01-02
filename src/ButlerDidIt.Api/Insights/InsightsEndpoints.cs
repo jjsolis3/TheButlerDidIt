@@ -140,15 +140,13 @@ public static class InsightsEndpoints
             if (req.Rating is < 1 or > 5) return Results.Problem("Give it one to five stars.", statusCode: 400);
             if (played.All(g => g.Id != req.GameId)) return Results.Problem("Rate a game you played tonight.", statusCode: 400);
 
-            var row = await db.PlayFeedback.FirstOrDefaultAsync(f => f.PartyId == partyId && f.SeatId == seatId && f.ContentId == req.GameId, ct);
-            if (row is null)
-            {
-                row = new PlayFeedback { PartyId = partyId, SeatId = seatId, Kind = GameKind.Parlor, ContentId = req.GameId, HostUserId = party.HostUserId };
-                db.PlayFeedback.Add(row);
-            }
-            row.Rating = req.Rating;
-            row.CreatedAt = clock.GetUtcNow();
-            await db.SaveChangesAsync(ct);
+            // In one step, because a tap is sent at once: of two quick ones, looking first and saving after would have both
+            // find nothing and both add a row, and the second would fail.
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO "PlayFeedback" ("PartyId", "SeatId", "ContentId", "Kind", "HostUserId", "Rating", "CreatedAt")
+                VALUES ({partyId}, {seatId}, {req.GameId}, {nameof(GameKind.Parlor)}, {party.HostUserId}, {req.Rating}, {clock.GetUtcNow()})
+                ON CONFLICT ("PartyId", "SeatId", "ContentId") DO UPDATE SET "Rating" = excluded."Rating", "CreatedAt" = excluded."CreatedAt"
+                """, ct);
             return Results.Ok(await ParlorFeedbackAsync(db, party, seatId, ct));
         }).RequireAuthorization(AuthPolicies.Seat);
 
