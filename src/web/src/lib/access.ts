@@ -22,6 +22,12 @@ const dayAndTime = (iso: string) =>
 /** Whole days until `iso`, rounded up, so the last day reads "1 day left" rather than "0". */
 export const daysLeft = (iso: string, now = Date.now()) => Math.max(0, Math.ceil((new Date(iso).getTime() - now) / DAY))
 
+/** What's left of a free trial, and what it's a trial of (an invite can leave games out, #194). */
+export const trialLeft = (access: AccessView) => {
+  const days = access.endsAt ? daysLeft(access.endsAt) : 0
+  return `${days} ${days === 1 ? 'day' : 'days'} left, with ${everyGame(access) ? 'every game included' : gamesIn(access).toLowerCase()}.`
+}
+
 /** How a host's access reads on their pages: a short name, and a line about what it means. */
 export function describeAccess(access: AccessView): { title: string; detail: string } {
   switch (access.plan) {
@@ -46,10 +52,8 @@ export function describeAccess(access: AccessView): { title: string; detail: str
       }
     case 'pass':
       return { title: 'Party pass', detail: access.endsAt ? `Until ${dayAndTime(access.endsAt)}.` : 'Active.' }
-    case 'trial': {
-      const days = access.endsAt ? daysLeft(access.endsAt) : 0
-      return { title: 'Free trial', detail: `${days} ${days === 1 ? 'day' : 'days'} left, with every game included.` }
-    }
+    case 'trial':
+      return { title: 'Free trial', detail: trialLeft(access) }
     case 'trialEnded':
       return {
         title: 'Trial ended',

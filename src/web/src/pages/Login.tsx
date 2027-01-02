@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Turnstile } from '../components/Turnstile'
 import { Button, Card, ErrorText, Field, Heading, inputClass, Shell } from '../components/ui'
+import { gamesIn } from '../lib/access'
 import { api } from '../lib/api'
 import type { AuthOptions, InviteInfo } from '../lib/types'
 
@@ -86,6 +87,9 @@ export default function Login() {
       {mode === 'register' && inviteInfo && (
         <p className="mb-4 rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-sm text-ink">
           {inviteInfo.invitedBy} invited you to host on The Butler Did It.
+          <span className="block text-muted">
+            {inviteInfo.freeAccess ? '🎁 Free for good' : '🎟️ Free to try'}: {gamesIn(inviteInfo.games).toLowerCase()}.
+          </span>
         </p>
       )}
       {inviteError && (

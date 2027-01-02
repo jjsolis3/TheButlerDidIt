@@ -182,15 +182,17 @@ public static class Access
         {
             (AccessPlan.TrialEnded, true) => $"Your free trial has ended. Choose a plan on your account page to start {game}.",
             (AccessPlan.TrialEnded, false) => $"Your free trial has ended. Ask the site's admin for access to {game}.",
+            (AccessPlan.Trial, true) => $"Your free trial doesn't include {game}. Choose a plan on your account page.",
+            (AccessPlan.Trial, false) => $"Your free trial doesn't include {game}. Ask the site's admin for access.",
             (_, true) => $"Your plan doesn't include {game}. Choose a plan on your account page.",
             _ => $"Your plan doesn't include {game}. Ask the site's admin for access.",
         };
         return Results.Problem(message, statusCode: StatusCodes.Status403Forbidden);
     };
 
-    public static AccessGrantEntity Trial(string userId, DateTimeOffset now, int days) => new()
+    public static AccessGrantEntity Trial(string userId, DateTimeOffset now, int days, GameAccess games = GameAccess.All) => new()
     {
-        Id = Guid.NewGuid(), UserId = userId, Games = GameAccess.All, Kind = GrantKind.Trial,
+        Id = Guid.NewGuid(), UserId = userId, Games = games, Kind = GrantKind.Trial,
         StartsAt = now, EndsAt = now.AddDays(days), Note = "Free trial", CreatedAt = now,
     };
 

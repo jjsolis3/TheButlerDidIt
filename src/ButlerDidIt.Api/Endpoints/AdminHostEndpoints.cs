@@ -51,7 +51,7 @@ public static class AdminHostEndpoints
             if (Access.FreeGames(grants, now) != games)
             {
                 // Grants are never edited: the old ones end now, and the new one says what it is from here on.
-                // A free trial is of every game, so "only parlor games" has to end that as well. What they pay for stays.
+                // A free trial can have more games than these, so "only parlor games" has to end that as well. What they pay for stays.
                 foreach (var old in grants.Where(g => g.Kind == GrantKind.Comp || (g.Kind == GrantKind.Trial && games != GameAccess.All)))
                     old.RevokedAt = now;
                 db.AccessGrants.Add(Access.FreeAccess(id, now, "Given by the admin", games));

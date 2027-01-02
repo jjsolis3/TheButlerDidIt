@@ -659,7 +659,7 @@ namespace ButlerDidIt.Api.Data.Migrations
                     b.Property<bool>("FreeAccess")
                         .HasColumnType("boolean");
 
-                    b.Property<int>("FreeGames")
+                    b.Property<int>("Games")
                         .HasColumnType("integer");
 
                     b.Property<string>("Note")

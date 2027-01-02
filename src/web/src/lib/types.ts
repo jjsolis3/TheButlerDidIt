@@ -705,8 +705,8 @@ export interface InviteView {
   usedAt: string | null
   /** The account gets its games free for good, instead of the free trial */
   freeAccess: boolean
-  /** With free access: which games (#189) */
-  freeGames: GameChoice
+  /** Which games they get, free for good (#189) or on their free trial (#194) */
+  games: GameChoice
 }
 
 /** A new invite and its link: the only time the server hands the link out. */
@@ -721,6 +721,10 @@ export interface InviteInfo {
   email: string | null
   invitedBy: string
   expiresAt: string
+  /** Free for good, instead of a free trial */
+  freeAccess: boolean
+  /** What they'll be able to host (#194) */
+  games: GameChoice
 }
 
 export interface HostView {

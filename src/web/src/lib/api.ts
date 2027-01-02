@@ -353,7 +353,7 @@ export const api = {
     giveFreeAccess: (id: string, games: GameChoice) => request<AccessView>('POST', `/api/admin/hosts/${encodeURIComponent(id)}/free-access`, games),
     removeFreeAccess: (id: string) => request<AccessView>('DELETE', `/api/admin/hosts/${encodeURIComponent(id)}/free-access`),
     invites: () => request<InviteView[]>('GET', '/api/admin/invites'),
-    createInvite: (i: { email: string | null; note: string | null; days: number; send: boolean; freeAccess: boolean; freeGames: GameChoice }) =>
+    createInvite: (i: { email: string | null; note: string | null; days: number; send: boolean; freeAccess: boolean; games: GameChoice }) =>
       request<CreatedInvite>('POST', '/api/admin/invites', i),
     deleteInvite: (id: string) => request<void>('DELETE', `/api/admin/invites/${encodeURIComponent(id)}`),
     providers: () => request<ProviderView[]>('GET', '/api/admin/ai/providers'),

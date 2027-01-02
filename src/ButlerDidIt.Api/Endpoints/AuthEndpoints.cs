@@ -122,12 +122,13 @@ public static class AuthEndpoints
             var result = await users.CreateAsync(user, req.Password);
             if (!result.Succeeded)
                 return Results.Problem(string.Join(" ", result.Errors.Select(e => e.Description)), statusCode: StatusCodes.Status400BadRequest);
-            // A free trial of every game, or free access for good if the invite carried it, to the games it names. The admin needs neither.
+            // A free trial, or free access for good if the invite says so, of the games it names: every game for whoever
+            // signed up without one. The admin needs neither.
             if (!isFirstUser)
             {
                 db.AccessGrants.Add(invite is { FreeAccess: true }
-                    ? Access.FreeAccess(user.Id, clock.GetUtcNow(), "From an invite", invite.FreeGames)
-                    : Access.Trial(user.Id, clock.GetUtcNow(), plans.Value.TrialDays));
+                    ? Access.FreeAccess(user.Id, clock.GetUtcNow(), "From an invite", invite.Games)
+                    : Access.Trial(user.Id, clock.GetUtcNow(), plans.Value.TrialDays, invite?.Games ?? GameAccess.All));
                 await db.SaveChangesAsync(ct);
             }
             await transaction.CommitAsync(ct);
