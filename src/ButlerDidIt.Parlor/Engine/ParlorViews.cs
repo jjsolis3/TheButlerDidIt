@@ -32,6 +32,18 @@ public sealed record ParlorStageView(
     BetweenView? Between,
     EightsView? Eights,
     CheatView? Cheat,
+    /// <summary>A card table is having a break, or is about to (#196).</summary>
+    TableBreakView? Break,
+    /// <summary>Who decides what's next (#196).</summary>
+    NextBy NextBy,
+    /// <summary>The vote for the next game, while it's on and once it's counted. Only between rounds.</summary>
+    VoteView? Vote,
+    /// <summary>The line-up for the evening, when there is one. Only between rounds.</summary>
+    PlanView? Plan,
+    /// <summary>A group's records that the last round has just broken; at the end, all of tonight's. Empty without a season.</summary>
+    IReadOnlyList<RecordView> Records,
+    /// <summary>What everybody goes home with, once the evening is over.</summary>
+    IReadOnlyList<EveningTitle> Titles,
     /// <summary>The standings of the host's season, tonight included. Only between rounds and at the end; null without a season.</summary>
     SeasonView? Season,
     /// <summary>There's something for the recap to tell.</summary>
@@ -39,6 +51,30 @@ public sealed record ParlorStageView(
     /// <summary>The butler, when it hosts the evening (#168).</summary>
     AiHostView? AiHost,
     DateTimeOffset ServerNow);
+
+/// <param name="On">It's going on. Otherwise it comes after this hand.</param>
+/// <param name="Nobody">Nobody called it: everybody has stepped away from the table.</param>
+public sealed record TableBreakView(bool On, bool Nobody);
+
+/// <param name="Number">Which vote it is: sent back with every tap.</param>
+/// <param name="Games">What can be played with these people. With their hearts once it's counted, and the most first.</param>
+/// <param name="Voters">Who has voted. Never for what.</param>
+public sealed record VoteView(int Number, IReadOnlyList<VoteGameView> Games, IReadOnlyList<VoterView> Voters, bool Counted, string? Winner);
+
+public sealed record VoteGameView(string Id, string Title, string Icon, int? Hearts);
+
+public sealed record VoterView(Guid SeatId, string Name, bool Voted);
+
+/// <param name="Left">About how many minutes what's still to come will take.</param>
+public sealed record PlanView(int Minutes, int Left, IReadOnlyList<PlannedGameView> Games);
+
+/// <param name="Id">Sent back when the host swaps it or takes it off.</param>
+/// <param name="Winners">Who won it. Null while it's still to come.</param>
+public sealed record PlannedGameView(int Id, string GameId, string Title, string Icon, int Minutes, IReadOnlyList<string>? Winners);
+
+/// <param name="Title">What it's a record of.</param>
+/// <param name="Was">What it was before tonight, and whose. Null for a record that stands.</param>
+public sealed record RecordView(string Icon, string Title, string Value, IReadOnlyList<string> Who, string? Was = null, IReadOnlyList<string>? WasWho = null, DateTimeOffset? On = null);
 
 /// <param name="Round">The round it's for: sent back with every tap.</param>
 /// <param name="Aim">What winning looks like, in a sentence.</param>
@@ -130,7 +166,21 @@ public sealed record ParlorPlayerScreen(int Version, ParlorStageView Stage, Guid
     /// <summary>Crazy Eights: this player's own cards, and what they can do now; null when they aren't in the game.</summary>
     EightsHandView? Eights,
     /// <summary>Cheat: the same.</summary>
-    CheatHandView? Cheat);
+    CheatHandView? Cheat,
+    /// <summary>A poker or blackjack night: whether this player can sit down, or step away. Null at any other time.</summary>
+    TableSeatView? Seat,
+    /// <summary>A vote for the next game: what this player gave their hearts to, or null while they haven't.</summary>
+    IReadOnlyList<string>? Hearts,
+    /// <summary>At the end: what they did better than on any evening before with this group.</summary>
+    IReadOnlyList<RecordView> Bests);
+
+/// <param name="Round">Sent back with every tap.</param>
+/// <param name="CanSitDown">There's a chair for them from the next hand: they came late, or they had stepped away.</param>
+/// <param name="AgainWith">They're out, and can come back once, with this many chips.</param>
+/// <param name="CanStepAway">They're at the table.</param>
+/// <param name="Coming">They've said so, and get cards with the next hand.</param>
+/// <param name="Place">They're out for good, and that's where they came in. It can still get better: those who are left may leave.</param>
+public sealed record TableSeatView(int Round, bool CanSitDown, int? AgainWith, bool CanStepAway, bool Coming, int? Place);
 
 /// <summary>The one page a player works from: nothing else about the pad, not even whose it is.</summary>
 /// <param name="Phrase">The words to draw.</param>
@@ -262,16 +312,23 @@ public sealed record KnownDoorView(int Door, DoorKind Kind, int? Side);
 /// <param name="House">The house's cards: only the first while people are playing.</param>
 /// <param name="HouseTotal">What they come to, once they're all there to see.</param>
 public sealed record BlackjackView(BlackjackStage Stage, int Hand, int? Hands, bool Last, bool Hints, int Decks, int CardsLeft, DateTimeOffset? Deadline,
-    IReadOnlyList<string> House, int? HouseTotal, IReadOnlyList<BlackjackSeatView> Players);
+    IReadOnlyList<string> House, int? HouseTotal, IReadOnlyList<BlackjackSeatView> Players, BlackjackNightView? Night);
+
+/// <summary>A blackjack night (#196), which is scored every so many hands.</summary>
+/// <param name="ToGo">Hands that still have to be settled before the next score.</param>
+/// <param name="JustScored">This hand was the last of them: how they went is in <paramref name="Last"/>.</param>
+public sealed record BlackjackNightView(int ToGo, bool JustScored, IReadOnlyList<BlackjackTen> Last);
 
 /// <param name="Bot">The app plays for this chair.</param>
 /// <param name="Chips">In front of them: what they've bet has left it.</param>
 /// <param name="Done">Has bet, or has played, depending on the stage. Once the hand is dealt, someone without a bet is sitting it out.</param>
 /// <param name="OnTheHouse">They had run out, and got a few chips to carry on with.</param>
 /// <param name="Change">What the hand won or cost them, once it's settled.</param>
-/// <param name="Points">Once the game is over: what it gave them.</param>
+/// <param name="Points">Once the game is over: what it gave them. At a night of it, what it has given them so far.</param>
+/// <param name="Resting">A night of it: they've stepped away.</param>
+/// <param name="SoFar">A night of it: what they've won, or lost, since the last score.</param>
 public sealed record BlackjackSeatView(Guid SeatId, string Name, bool Bot, int Chips, int? Bet, bool Done, bool OnTheHouse, int? Change,
-    IReadOnlyList<BlackjackHandView> Hands, int? Points);
+    IReadOnlyList<BlackjackHandView> Hands, int? Points, bool Resting, int? SoFar);
 
 /// <param name="Soft">An ace in it still counts as 11.</param>
 public sealed record BlackjackHandView(IReadOnlyList<string> Cards, int Total, bool Soft, int Bet, bool Done, BlackjackResult? Result);
@@ -290,7 +347,18 @@ public sealed record BlackjackTurnView(int Round, int Hand, int Step, bool CanBe
 /// <param name="Players">In the order they sit.</param>
 /// <param name="Pots">Who won what, once the hand is over.</param>
 public sealed record PokerView(PokerStage Stage, int Hand, int? Hands, bool Last, bool Hints, DateTimeOffset? Deadline, int SmallBlind, int BigBlind,
-    IReadOnlyList<string> Board, int Pot, Guid? Up, IReadOnlyList<PokerSeatView> Players, IReadOnlyList<PokerPotView> Pots);
+    IReadOnlyList<string> Board, int Pot, Guid? Up, IReadOnlyList<PokerSeatView> Players, IReadOnlyList<PokerPotView> Pots, PokerNightView? Night);
+
+/// <summary>A poker night (#196).</summary>
+/// <param name="LevelEnds">When the blinds go up, with the first hand after that. During a break the clock stands still, and it's null.</param>
+/// <param name="NextSmall">The small blind after that.</param>
+/// <param name="OpenFor">How many levels latecomers can still sit down in, this one included. 0: the doors are closed.</param>
+/// <param name="Arriving">Who gets cards with the next hand.</param>
+/// <param name="Knockouts">Who went out in the hand that has just been played.</param>
+/// <param name="Waiting">It's over, unless somebody who is out takes their second chance.</param>
+public sealed record PokerNightView(int Level, DateTimeOffset? LevelEnds, int NextSmall, int OpenFor, IReadOnlyList<string> Arriving, IReadOnlyList<PokerKnockoutView> Knockouts, bool Waiting);
+
+public sealed record PokerKnockoutView(string Name, IReadOnlyList<string> By);
 
 /// <param name="Bot">The app plays for this chair.</param>
 /// <param name="Bet">Put in during this betting round.</param>
@@ -299,8 +367,10 @@ public sealed record PokerView(PokerStage Stage, int Hand, int? Hands, bool Last
 /// <param name="Shows">What those cards make with the board.</param>
 /// <param name="Out">Has lost every chip.</param>
 /// <param name="Points">Once the game is over: what it gave them.</param>
+/// <param name="Resting">A poker night: they've stepped away, and their hands are folded for them.</param>
+/// <param name="Place">A poker night: where they came in, when they're out.</param>
 public sealed record PokerSeatView(Guid SeatId, string Name, bool Bot, int Chips, int Bet, bool Button, bool InHand, bool Folded, bool AllIn, bool Away,
-    PokerMove? LastMove, IReadOnlyList<string>? Cards, string? Shows, int Won, bool Out, int? Points);
+    PokerMove? LastMove, IReadOnlyList<string>? Cards, string? Shows, int Won, bool Out, int? Points, bool Resting, int? Place);
 
 /// <param name="Hand">What won it, or null when everyone else folded.</param>
 public sealed record PokerPotView(int Chips, IReadOnlyList<Guid> Winners, string? Hand);
@@ -525,7 +595,10 @@ public sealed record HouseFindingView(int Night, string Name, bool Culprit);
 /// <summary>The evening's recap (#167). No seats, no codes: nothing that leads back to the party.</summary>
 /// <param name="Players">Best first.</param>
 /// <param name="Keepsakes">What the host left on the page. Their own preview has the rest too, marked as not shown.</param>
-public sealed record ParlorRecapView(ContentRating Rating, IReadOnlyList<ParlorRecapPlayer> Players, IReadOnlyList<ParlorRecapRound> Rounds, IReadOnlyList<KeepsakeView> Keepsakes);
+public sealed record ParlorRecapView(ContentRating Rating, IReadOnlyList<ParlorRecapPlayer> Players, IReadOnlyList<ParlorRecapRound> Rounds, IReadOnlyList<KeepsakeView> Keepsakes, IReadOnlyList<RecapTitleView> Titles);
+
+/// <summary>What somebody went home with (#196).</summary>
+public sealed record RecapTitleView(string Name, string Icon, string Title, string Why);
 
 /// <param name="Place">From 1. Equal scores share one.</param>
 /// <param name="RoundsWon">Shared wins included.</param>

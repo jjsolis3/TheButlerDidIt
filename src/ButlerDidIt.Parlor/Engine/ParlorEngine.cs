@@ -47,8 +47,10 @@ public static class ParlorEngine
             case AddParlorPlayer c: AddPlayer(s, c); break;
             case RemoveParlorPlayer c:
                 s.Players.RemoveAll(p => p.SeatId == c.SeatId);
+                WhatsNext.CountIfAllIn(s);
                 GoOnWithout(s, decks, c.SeatId, c.Now);
                 break;
+            case SitOut c when CardGame(s) is { IsNight: true }: LeaveTheTable(s, new(c.Now, c.SeatId, s.Round)); break; // they keep their chair
             case SitOut c:
                 s.FindPlayer(c.SeatId)!.SatOut = s.Round;
                 GoOnWithout(s, decks, c.SeatId, c.Now);
@@ -59,6 +61,12 @@ public static class ParlorEngine
             case BeginAnyway c: BeginExplained(s, decks, c.Now); break;
             case PickAnotherGame: PutRulesAway(s); break;
             case UseDeck c: Use(s, c.Deck); break;
+            case PickNextBy c: WhatsNext.Set(s, c.By); break;
+            case GiveHearts c: WhatsNext.Give(s, c); break;
+            case CountHearts: WhatsNext.Count(s); break;
+            case PlanEvening c: WhatsNext.Plan(s, c); break;
+            case SwapPlanned c: WhatsNext.Swap(s, c); break;
+            case DropPlanned c: s.Plan!.Games.RemoveAll(g => g.Id == c.Id); break;
             case EndEvening c: End(s, c.Now); break;
             case UseSeason c: s.SeasonId = c.SeasonId; break;
             case KeepOnRecap c: Find(s, c.Id).Shown = c.Shown; break;
@@ -120,11 +128,25 @@ public static class ParlorEngine
             case PlaceMarker c: SomewhereBetween.Place(Between(s), s, c); break;
             case HidePointClue c: SomewhereBetween.Hide(Between(s), c); break;
             case GoOn c: OnToTheNext(s, c); break;
-            case LastHand: CardGame(s)!.LastCalled = true; break;
+            case LastHand c: CallLastHand(s, CardGame(s)!, c.Now); break;
+            case CallBreak c: TakeBreak(s, CardGame(s)!, c); break;
+            case SitDown c when s.Poker is { } table: Poker.SitDown(table, s, c); break;
+            case SitDown c: Blackjack.SitDown(Table(s), s, c); break;
+            case StepAway c: LeaveTheTable(s, c); break;
             case NextHand c: OnToTheNextHand(s, c); break;
             default: throw new GameRuleException($"Unknown command {command.GetType().Name}.");
         }
-        if (state.Current is not { IsOver: true } && s.Current is { IsOver: true } over && Diary.Write(s, over, command.Now) is { } note) EveningHost.TellsTheResult(s, note, command.Now);
+        if (CardGame(s) is { HandIsOver: true, Break: { Since: null } wanted } hand)
+        {
+            // Now it's time for it; unless there's nothing to come back for.
+            if (hand.IsLastHand) hand.Break = null;
+            else (wanted.Since, hand.Deadline) = (command.Now, null);
+        }
+        if (state.Current is not { IsOver: true } && s.Current is { IsOver: true } over)
+        {
+            if (Diary.Write(s, over, command.Now) is { } note) EveningHost.TellsTheResult(s, note, command.Now);
+            WhatsNext.OpenVote(s);
+        }
         s.Version++;
         return s;
     }
@@ -140,8 +162,13 @@ public static class ParlorEngine
         HaveReadRules c => s.Rules is not { } r || c.Round != s.Round + 1 || r.Ready.Contains(c.SeatId) || s.FindPlayer(c.SeatId) is null,
         BeginAnyway c => s.Rules is null || c.Round != s.Round + 1,
         PickAnotherGame c => s.Rules is null || c.Round != s.Round + 1,
-        SitOut c => s.Current is not { IsOver: false } r || s.FindPlaying(c.SeatId) is null || r.Seats.All(x => x.SeatId != c.SeatId),
+        SitOut c => s.Current is not { IsOver: false } r || s.FindPlaying(c.SeatId) is null || r.Seats.All(x => x.SeatId != c.SeatId) || r is ICardGame game && game.IsResting(c.SeatId),
         UseSeason c => c.SeasonId == s.SeasonId,
+        PickNextBy c => c.By == s.NextBy && (c.By != NextBy.Vote || s.Vote is { Count: null } || !s.BetweenRounds), // asked again once it's counted: another vote
+        GiveHearts c => s.Vote is not { Count: null } v || c.Number != v.Number || v.Hearts.ContainsKey(c.SeatId) || !s.BetweenRounds,
+        CountHearts c => s.Vote is not { Count: null } v || c.Number != v.Number,
+        SwapPlanned c => s.Plan?.Games.Find(g => g.Id == c.Id) is not { Round: null },
+        DropPlanned c => s.Plan?.Games.Find(g => g.Id == c.Id) is not { Round: null },
         UseAiHost c => c.On == s.AiHost.On && (c.On && c.Voice) == s.AiHost.Voice,
         SayLine c => EveningHost.Waiting(s, c.CueId) is null,
         SkipCues c => !s.Cues.Any(x => x.Id < c.BeforeCueId && x is { Text: null, Skipped: false }),
@@ -198,7 +225,11 @@ public static class ParlorEngine
         HidePointClue c => s.Between is not { Stage: BetweenStage.Placing or BetweenStage.Shown } r || c.Round != s.Round || c.Turn != r.Index,
         GoOn c => c.Round != s.Round || c.Number != ResultUp(s),
         LastHand c => CardGame(s) is not { IsOver: false } r || c.Round != s.Round || r.IsLastHand,
-        NextHand c => c.Round != s.Round || CardGame(s) is not { HandIsOver: true } r || c.Hand != r.Hand,
+        CallBreak c => CardGame(s) is not { IsOver: false } r || c.Round != s.Round || c.On == r.Break is not null || c.On && r.IsLastHand,
+        SitDown c => CardGame(s) is not { IsNight: true, IsOver: false } || c.Round != s.Round || HasAChair(s, c.SeatId),
+        StepAway c => CardGame(s) is not { IsNight: true, IsOver: false } r || c.Round != s.Round || r.Seats.All(x => x.SeatId != c.SeatId) || r.IsResting(c.SeatId),
+        // Only the host ends a break, or a poker night while somebody can still come back to it.
+        NextHand c => c.Round != s.Round || CardGame(s) is not { HandIsOver: true } r || c.Hand != r.Hand || c.SeatId is not null && (r.Break is not null || r is PokerRound p && Poker.IsWaiting(p)),
         _ => false,
     };
 
@@ -281,13 +312,56 @@ public static class ParlorEngine
     private static void OnToTheNextHand(ParlorState s, NextHand c)
     {
         if (c.SeatId is { } seat && s.Current!.Seats.All(x => x.SeatId != seat)) throw new GameRuleException("You're in from the next round.");
+        if (CardGame(s) is { Break: not null } game) EndBreak(game, s, c.Now);
+        else DealNext(s, c.Now);
+    }
+
+    private static void DealNext(ParlorState s, DateTimeOffset now)
+    {
         switch (s.Current)
         {
-            case BlackjackRound r: Blackjack.Next(r, s, c.Now); break;
-            case PokerRound r: Poker.Next(r, s, c.Now); break;
-            case EightsRound r: CrazyEights.Next(r, s, c.Now); break;
-            case CheatRound r: Cheat.Next(r, s, c.Now); break;
+            case BlackjackRound r: Blackjack.Next(r, s, now); break;
+            case PokerRound r: Poker.Next(r, s, now); break;
+            case EightsRound r: CrazyEights.Next(r, s, now); break;
+            case CheatRound r: Cheat.Next(r, s, now); break;
         }
+    }
+
+    // ------------------------------------------------------------------ breaks, and nights that people come and go at (#196)
+
+    private static void TakeBreak(ParlorState s, ICardGame game, CallBreak c)
+    {
+        if (c.On) game.Break = new();
+        else if (game.Break!.Since is null) game.Break = null; // it hadn't begun
+        else EndBreak(game, s, c.Now);
+    }
+
+    /// <summary>Everybody is back: on with the next hand. The blinds of a poker night didn't go up in the meantime.</summary>
+    internal static void EndBreak(ICardGame game, ParlorState s, DateTimeOffset now)
+    {
+        if (game is PokerRound { Night: { } night } && game.Break?.Since is { } since) night.LevelEnds += now - since;
+        game.Break = null;
+        DealNext(s, now);
+    }
+
+    private static void CallLastHand(ParlorState s, ICardGame game, DateTimeOffset now)
+    {
+        game.LastCalled = true;
+        if (game.Break is { Since: not null }) EndBreak(game, s, now); // the last hand has been played
+    }
+
+    /// <summary>They don't need another: they're at the table, or about to be.</summary>
+    private static bool HasAChair(ParlorState s, Guid seatId) => s.Current switch
+    {
+        PokerRound r => r.Night!.Arriving.Contains(seatId) || Poker.Find(r, seatId) is { Gone: false, Resting: false, OutIn: null },
+        BlackjackRound r => Blackjack.Find(r, seatId) is { Resting: false },
+        _ => true,
+    };
+
+    private static void LeaveTheTable(ParlorState s, StepAway c)
+    {
+        if (s.Poker is { } table) Poker.StepAway(table, s, c);
+        else Blackjack.StepAway(Table(s), s, c);
     }
 
     /// <summary>Welcome at any time: someone who comes late plays from the next round.</summary>
@@ -349,10 +423,15 @@ public static class ParlorEngine
         var people = s.Players.Count - left.Count;
         if (people == 0) throw new GameRuleException("Somebody has to play.");
         if (!Enough(game, people, c.Table)) throw new GameRuleException($"{game.Title} needs at least {game.MinPlayers} players.");
+        if (c.Table is { Night: true } night)
+        {
+            if (!game.HasNights) throw new GameRuleException($"{game.Title} is played by the hand.");
+            if (!PokerNight.MinutesToChoose.Contains(night.Minutes)) throw new GameRuleException("Pick how long the poker night should take.");
+        }
         if (c.Table is { Hands: < 1 or > CardTable.MaxHands }) throw new GameRuleException($"Play 1 to {CardTable.MaxHands} hands, or as many as you like.");
         if (c.Table is { } table && !Blackjack.DecksToChoose.Contains(table.Decks)) throw new GameRuleException($"Play with {string.Join(", ", Blackjack.DecksToChoose.SkipLast(1))} or {Blackjack.DecksToChoose[^1]} decks.");
 
-        if (c.Explain && HowItGoes.For(game, people, c.Bells) is { } rules && !s.Explained.Contains(rules.Key))
+        if (c.Explain && HowItGoes.For(game, people, c.Bells, c.Table?.Night ?? false) is { } rules && !s.Explained.Contains(rules.Key))
         {
             s.Rules = new() { GameId = game.Id, Pace = c.Pace, Table = c.Table, Bells = c.Bells, Without = left };
             EveningHost.Opens(s, c.Now);
@@ -397,12 +476,14 @@ public static class ParlorEngine
         s.Pace = pace;
         s.Round++;
         s.BeganAt = now;
-        if (HowItGoes.For(game, s.Players.Count - without.Count, bells) is { } rules && !s.Explained.Contains(rules.Key)) s.Explained.Add(rules.Key);
+        if (HowItGoes.For(game, s.Players.Count - without.Count, bells, table?.Night ?? false) is { } rules && !s.Explained.Contains(rules.Key)) s.Explained.Add(rules.Key);
         foreach (var p in s.Players) p.ScoreBefore = p.Score;
         foreach (var x in without) s.FindPlayer(x)!.SatOut = s.Round;
         // Each round deals its own way, and always the same way for the same party: a reloaded game can't change its prompts.
         var rng = new SeededRandom(s.Seed + 7919L * s.Round);
         s.ClearRound();
+        s.Tally = new();
+        WhatsNext.Played(s, game);
         if (game == ParlorGames.DoodleRelay) s.Relay = DoodleRelay.Deal(s, decks, rng, now);
         else if (game == ParlorGames.FlockTogether) s.Flock = FlockTogether.Deal(s, decks, rng, now);
         else if (game == ParlorGames.BlendIn) s.Blend = BlendIn.Deal(s, decks, rng, now);
@@ -476,8 +557,10 @@ public static class ParlorEngine
     {
         if (s.Phase == ParlorPhase.Finished) throw new GameRuleException("This evening is already over.");
         s.Phase = ParlorPhase.Finished;
+        s.Vote = null;
         PutRulesAway(s);
         s.ClearRound();
+        s.Titles = Awards.Give(s);
         // Nothing will be dealt any more, and a personal deck has its host's own words in it.
         (s.Deck, s.UsedPrompts, s.Dealt) = (null, [], 0);
         EveningHost.SaysGoodbye(s, now);

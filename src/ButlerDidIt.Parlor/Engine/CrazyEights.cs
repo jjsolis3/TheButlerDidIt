@@ -203,6 +203,7 @@ public static class CrazyEights
             p.Against += p.Added.Value;
         }
         r.Deadline = now + TimeToLook(s.Pace);
+        if (wentOut is { } first) s.Tally.Add(Feats.WentOut, first);
     }
 
     internal static void Next(EightsRound r, ParlorState s, DateTimeOffset now)

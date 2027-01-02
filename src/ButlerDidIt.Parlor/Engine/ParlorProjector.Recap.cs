@@ -19,7 +19,8 @@ public static partial class ParlorProjector
                 p.Score, 1 + ranked.Count(x => x.Score > p.Score), s.Notes.Count(n => n.Winners.Any(w => w.SeatId == p.SeatId)))).ToList(),
             s.Notes.Select(n => new ParlorRecapRound(n.Round, Title(n.GameId), Icon(n.GameId), n.Winners.Select(w => w.Name).ToList(), n.Moments)).ToList(),
             s.Keepsakes.Where(k => k.Shown || forHost)
-                .Select(k => new KeepsakeView(k.Id, k.Round, Title(k.GameId), Icon(k.GameId), k.By, k.Title, k.Drawing, k.Text, k.Foot, k.Shown)).ToList());
+                .Select(k => new KeepsakeView(k.Id, k.Round, Title(k.GameId), Icon(k.GameId), k.By, k.Title, k.Drawing, k.Text, k.Foot, k.Shown)).ToList(),
+            s.Titles.Select(t => new RecapTitleView(t.Name, t.Icon, t.Title, t.Why)).ToList());
     }
 
     // A game we've since dropped still has its evenings.

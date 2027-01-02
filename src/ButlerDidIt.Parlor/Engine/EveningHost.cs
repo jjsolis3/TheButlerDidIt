@@ -126,6 +126,8 @@ public static class EveningHost
         var close = ranked.Where(p => p.Score > 0 && p.Score < ranked[0].Score).Take(2).ToList();
         if (close.Count > 0) facts.Add($"Close behind: {Names(close.Select(p => $"{p.Name} ({p.Score})"))}.");
         facts.Add($"Everyone who played: {Names(s.Players.Select(p => p.Name))}.");
+        // One or two to play with. They're all on the TV, so there's no need to read them out.
+        if (s.Titles.Count > 0) facts.Add($"Titles that are on the TV: {string.Join("; ", s.Titles.Select(t => $"{t.Name}, “{t.Title}” ({t.Why})"))}.");
         Note(s, HostCueKind.Farewell, now, facts);
     }
 

@@ -32,6 +32,24 @@ public sealed record PickAnotherGame(DateTimeOffset Now, int Round) : ParlorComm
 /// <summary>The host goes on without somebody who's gone quiet, for the rest of this round. Unlike leaving, it costs them nothing else.</summary>
 public sealed record SitOut(DateTimeOffset Now, Guid SeatId) : ParlorCommand(Now);
 
+/// <summary>The host lets the room vote for the next game (#196), follows the programme, or picks it themselves. Asked for a vote again: another one.</summary>
+public sealed record PickNextBy(DateTimeOffset Now, NextBy By) : ParlorCommand(Now);
+
+/// <summary>A player's hearts for the games they'd like next. None at all: they don't mind.</summary>
+public sealed record GiveHearts(DateTimeOffset Now, Guid SeatId, int Number, IReadOnlyList<string> Games) : ParlorCommand(Now);
+
+/// <summary>The host doesn't wait for the last votes.</summary>
+public sealed record CountHearts(DateTimeOffset Now, int Number) : ParlorCommand(Now);
+
+/// <summary>The host says how long there is, and gets a line-up for it. Asked again: another one, for what's still to come.</summary>
+public sealed record PlanEvening(DateTimeOffset Now, int Minutes, Pace Pace) : ParlorCommand(Now);
+
+/// <summary>Another game instead of this one.</summary>
+public sealed record SwapPlanned(DateTimeOffset Now, int Id, Pace Pace) : ParlorCommand(Now);
+
+/// <summary>The host takes this one off the programme.</summary>
+public sealed record DropPlanned(DateTimeOffset Now, int Id) : ParlorCommand(Now);
+
 /// <summary>The host changes which of their own decks is dealt first, or goes back to ours (null), between rounds.</summary>
 public sealed record UseDeck(DateTimeOffset Now, PersonalDeck? Deck) : ParlorCommand(Now);
 
@@ -167,6 +185,15 @@ public sealed record DoubtIt(DateTimeOffset Now, Guid SeatId, int Round, int Tur
 
 /// <summary>All of them: the host makes this hand the last one.</summary>
 public sealed record LastHand(DateTimeOffset Now, int Round) : ParlorCommand(Now);
+
+/// <summary>All of them: the host wants a break after this hand (#196), or changes their mind, or calls everybody back.</summary>
+public sealed record CallBreak(DateTimeOffset Now, int Round, bool On) : ParlorCommand(Now);
+
+/// <summary>A poker or blackjack night: a player sits down with the next hand, late, or back from a break of their own, or with their second chance.</summary>
+public sealed record SitDown(DateTimeOffset Now, Guid SeatId, int Round) : ParlorCommand(Now);
+
+/// <summary>A poker or blackjack night: a player steps away from the table for a while. Nobody waits for them, and their chips stay.</summary>
+public sealed record StepAway(DateTimeOffset Now, Guid SeatId, int Round) : ParlorCommand(Now);
 
 /// <summary>All of them: everyone has seen how the hand went, on to the next. By a player (a seat), or by the host from the TV (null).</summary>
 public sealed record NextHand(DateTimeOffset Now, Guid? SeatId, int Round, int Hand) : ParlorCommand(Now);

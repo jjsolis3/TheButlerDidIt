@@ -18,6 +18,7 @@ namespace ButlerDidIt.Parlor.Engine;
 ///   quarter of it is left. So a card that has been played won't come again for a while, and counting them works.
 /// - Whoever runs out gets a few chips on the house: they're only a score, and nobody should have to sit and watch.
 /// - Bots (#181) bet when everybody else has, and play their hand as soon as they have it. Nobody ever waits for one.
+/// - It can also go on all night (#196), with a few rules of its own: <see cref="BlackjackNight"/>.
 /// </summary>
 public static class Blackjack
 {
@@ -68,7 +69,8 @@ public static class Blackjack
         var seats = Bots.Table(s, choice);
         return new()
         {
-            Hands = choice is null ? UsualHands : choice.Hands,
+            Hands = choice is null ? UsualHands : choice.Night ? null : choice.Hands,
+            Night = choice is { Night: true } ? new() : null,
             Decks = choice?.Decks ?? UsualDecks,
             Hints = choice?.Hints ?? true,
             Seats = seats,
@@ -120,14 +122,17 @@ public static class Blackjack
         if (c.Chips > p.Chips) throw new GameRuleException($"You have {p.Chips} chips.");
         p.Bet = c.Chips;
         p.Chips -= c.Chips;
+        p.Missed = 0;
         if (EveryoneHasBet(r)) CloseBets(r, s, c.Now);
     }
 
-    private static bool EveryoneHasBet(BlackjackRound r) => r.Players.All(p => p.Bet is not null || Bots.IsBot(r, p.SeatId));
+    private static bool EveryoneHasBet(BlackjackRound r) => r.Players.All(p => p.Bet is not null || p.Resting || Bots.IsBot(r, p.SeatId));
 
     /// <summary>The cards go out to everyone who bet.</summary>
     private static void CloseBets(BlackjackRound r, ParlorState s, DateTimeOffset now)
     {
+        if (r.Night is not null)
+            foreach (var p in r.Players.Where(p => p is { Bet: null, Resting: false } && !Bots.IsBot(r, p.SeatId))) p.Resting = ++p.Missed >= BlackjackNight.MissedBets;
         if (r.Players.All(p => p.Bet is null)) { Next(r, s, now); return; }
         foreach (var bot in r.Players.Where(p => Bots.IsBot(r, p.SeatId)))
         {
@@ -224,6 +229,7 @@ public static class Blackjack
             while (Count(r.House).Total < HouseStandsOn) r.House.Add(Draw(r, s));
         var house = Count(r.House).Total;
 
+        if (r.Night is not null) r.Night.Played++;
         foreach (var p in r.Players.Where(p => p.Hands.Count > 0))
         {
             var back = 0;
@@ -246,16 +252,101 @@ public static class Blackjack
                 };
             }
             p.Chips += back;
-            p.Change = back - p.Hands.Sum(h => h.Bet);
+            var change = back - p.Hands.Sum(h => h.Bet);
+            p.Change = change;
+            p.SoFar += change;
+            p.InARow = change > 0 ? p.InARow + 1 : change < 0 ? 0 : p.InARow;
+            s.Tally.Add(Feats.Chips, p.SeatId, p.Chips);
+            if (change > 0) s.Tally.Add(Feats.BestHandAtBlackjack, p.SeatId, change);
+            if (p.InARow > 1) s.Tally.Add(Feats.HandsInARow, p.SeatId, p.InARow);
+            if (p.Hands[0].Result == BlackjackResult.Blackjack) s.Tally.Add(Feats.Naturals, p.SeatId);
         }
         r.Stage = BlackjackStage.Settled;
         r.Deadline = now + TimeToLook(s.Pace);
+        if (r.Night is { Played: BlackjackNight.HandsToScore })
+        {
+            Score(r, s);
+            r.Deadline += BlackjackNight.MoreTimeToLook;
+        }
+    }
+
+    /// <summary>A blackjack night: the last ten hands are worth something, and the next ten start from nothing.</summary>
+    private static void Score(BlackjackRound r, ParlorState s)
+    {
+        var night = r.Night!;
+        var worth = new Dictionary<Guid, int>();
+        // No last place to leave out, as in an ordinary game: whoever has won nothing gets nothing anyway.
+        foreach (var (place, points) in r.Players.Where(p => p.SoFar > 0).GroupBy(p => p.SoFar).OrderByDescending(g => g.Key).Zip(CardPlaces.Usual))
+            foreach (var p in place)
+            {
+                worth[p.SeatId] = points;
+                CardPlaces.Give(s, r.Points, p.SeatId, points);
+                if (points == CardPlaces.Usual[0]) s.Tally.Add(Feats.TensWon, p.SeatId);
+            }
+        night.Last = r.Players.Where(p => p.SoFar != 0).OrderByDescending(p => p.SoFar)
+            .Select(p => new BlackjackTen(p.SeatId, r.Seats.First(x => x.SeatId == p.SeatId).Name, p.SoFar, worth.GetValueOrDefault(p.SeatId))).ToList();
+        foreach (var p in r.Players) p.SoFar = 0;
+        (night.Played, night.Scored, night.JustScored) = (0, night.Scored + 1, true);
+    }
+
+    // ------------------------------------------------------------------ a blackjack night: people who come and go (#196)
+
+    /// <summary>A bot gives up its chair when there's no other: it was only keeping it warm.</summary>
+    public static bool CanSitDown(BlackjackRound r, Guid seatId) =>
+        r is { Night: not null, IsOver: false, LastCalled: false } && Find(r, seatId) is null && (r.Players.Count < ParlorGames.MaxPlayers || r.Players.Any(p => Bots.IsBot(r, p.SeatId)));
+
+    internal static void SitDown(BlackjackRound r, ParlorState s, SitDown c)
+    {
+        if (Find(r, c.SeatId) is { } back) (back.Resting, back.Missed) = (false, 0);
+        else
+        {
+            if (!CanSitDown(r, c.SeatId)) throw new GameRuleException("It's too late to join this one. You're in from the next round.");
+            if (r.Players.Count >= ParlorGames.MaxPlayers)
+            {
+                var bot = r.Players.Last(p => Bots.IsBot(r, p.SeatId)).SeatId;
+                r.Players.RemoveAll(p => p.SeatId == bot);
+                r.Seats.RemoveAll(x => x.SeatId == bot);
+            }
+            var player = s.FindPlayer(c.SeatId)!;
+            player.SatOut = 0; // the host may have started without them
+            r.Seats.Add(new(player.SeatId, player.Name));
+            r.Players.Add(new() { SeatId = player.SeatId, Chips = StartWith });
+        }
+        if (r.Break is { Nobody: true }) ParlorEngine.EndBreak(r, s, c.Now);
+    }
+
+    /// <summary>They keep their chair and their chips. A bet that hasn't been played for comes back; a hand that has cards stands.</summary>
+    internal static void StepAway(BlackjackRound r, ParlorState s, StepAway c)
+    {
+        var p = Find(r, c.SeatId)!;
+        p.Resting = true;
+        if (r.Stage == BlackjackStage.Betting)
+        {
+            p.Chips += p.Bet ?? 0;
+            p.Bet = null;
+            if (EveryoneHasBet(r)) CloseBets(r, s, c.Now);
+        }
+        else if (r.Stage == BlackjackStage.Playing)
+        {
+            foreach (var h in p.Hands) h.Done = true;
+            SettleIfDone(r, s, c.Now);
+        }
     }
 
     /// <summary>The next hand, or the scores after the last.</summary>
     internal static void Next(BlackjackRound r, ParlorState s, DateTimeOffset now)
     {
         if (r.IsLastHand) { Finish(r, s); return; }
+        if (r.Night is not null)
+        {
+            // Everybody has stepped away. It can wait.
+            if (r.Players.All(p => p.Resting || Bots.IsBot(r, p.SeatId)))
+            {
+                (r.Stage, r.Break, r.Deadline) = (BlackjackStage.Settled, new() { Since = now, Nobody = true }, null);
+                return;
+            }
+            r.Night.JustScored = false;
+        }
         r.Hand++;
         r.House = [];
         foreach (var p in r.Players)
@@ -272,7 +363,9 @@ public static class Blackjack
     {
         r.Stage = BlackjackStage.Scores;
         r.Deadline = null;
-        CardPlaces.Award(s, r.Points, r.Players.Select(p => (p.SeatId, p.Chips)));
+        if (r.Night is null) CardPlaces.Award(s, r.Points, r.Players.Select(p => (p.SeatId, p.Chips)));
+        // The hands since the last score count when there are enough of them, or when they're all there has been.
+        else if (r.Night.Played >= BlackjackNight.EnoughToScore || r.Night is { Scored: 0, Played: > 0 }) Score(r, s);
     }
 
     private static string Draw(BlackjackRound r, ParlorState s)

@@ -100,7 +100,11 @@ public static class SlipUp
     {
         if (RoleOf(r, c.SeatId) != SlipRole.Describer) throw new GameRuleException("Only whoever is describing can do that.");
         if (!c.Guessed && SkipsLeft(r) <= 0) throw new GameRuleException("No skips left this turn.");
-        if (c.Guessed) Score(r, SlipRole.Describer, SlipRole.Guesser);
+        if (c.Guessed)
+        {
+            Score(r, SlipRole.Describer, SlipRole.Guesser);
+            s.Tally.Add(Feats.Explained, c.SeatId);
+        }
         Close(r, s, decks, c.Guessed ? SlipCardResult.Guessed : SlipCardResult.Skipped);
     }
 
@@ -142,6 +146,7 @@ public static class SlipUp
         // Against yourself you can always rule. The rest is for the host.
         if (c.SeatId is { } seat && !(c.Slip ? RoleOf(r, seat) == SlipRole.Describer : seat == r.BuzzedBy))
             throw new GameRuleException(c.Slip ? "Only whoever is describing can own up." : "Only whoever buzzed can take it back.");
+        if (c.Slip) s.Tally.Add(Feats.Heard, r.BuzzedBy!.Value);
         Resume(r, c.Now, c.Slip ? TimeSpan.Zero : FalseAlarm);
         if (!c.Slip) return;
         Score(r, SlipRole.Buzzer);
