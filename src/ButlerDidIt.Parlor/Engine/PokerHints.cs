@@ -13,6 +13,10 @@ public sealed record PokerSeen(
     IReadOnlyList<string> Cards, IReadOnlyList<string> Board, int Others, int Chips, int Bet, int Pot,
     int ToCall, (int Least, int Most)? Raise, int IfAllCall, bool SomeoneBet);
 
+/// <summary>What to do in Poker, and how to say it to someone who's learning.</summary>
+/// <param name="To">What to raise the bet to.</param>
+public sealed record PokerAdvice(PokerMove Move, int To, CardHint Hint);
+
 /// <summary>
 /// A sensible next move in Poker (#175), by the two numbers a beginner should learn to weigh: how often this hand wins, and
 /// what it costs to find out.
@@ -27,7 +31,7 @@ public static class PokerHints
     /// <summary>How many hands to look at, all players together. The number of times it wins is then right to within 2 in 100 or so.</summary>
     private const int HandsToLookAt = 12_000;
 
-    public static CardHint For(PokerSeen t)
+    public static PokerAdvice For(PokerSeen t)
     {
         var chance = WinChance(t.Cards, t.Board, t.Others);
         var needed = t.ToCall == 0 ? 0 : (double)t.ToCall / t.IfAllCall;
@@ -44,11 +48,12 @@ public static class PokerHints
         };
 
         string title;
+        var (move, to) = (PokerMove.Check, 0);
         if (t.Raise is { } range && chance >= (t.SomeoneBet ? farAhead : ahead))
         {
             // Before the board, and when it's far ahead, as much as is in the pot; otherwise half. The phone has a button for each.
             var whole = t.Board.Count == 0 || chance >= farAhead;
-            var to = Math.Clamp(t.Bet + t.ToCall + (int)Math.Round((t.Pot + t.ToCall) * (whole ? 1 : 0.5), MidpointRounding.AwayFromZero), range.Least, range.Most);
+            (move, to) = (PokerMove.Raise, Math.Clamp(t.Bet + t.ToCall + (int)Math.Round((t.Pot + t.ToCall) * (whole ? 1 : 0.5), MidpointRounding.AwayFromZero), range.Least, range.Most));
             title = to == range.Most ? "All in" : $"{(t.Bet + t.ToCall > 0 ? "Raise to" : "Bet")} {Count(to)}";
             reasons.Add(t.Others == 1 ? "You're ahead more often than not, so make it cost something to stay in." : "That's well above everybody's fair share, so make it cost something to stay in.");
         }
@@ -63,17 +68,19 @@ public static class PokerHints
             reasons.Add($"It costs {Count(t.ToCall)} for a share in up to {Count(t.IfAllCall)}, so it has to win more than {price} times in 100.");
             if (chance >= needed + careful)
             {
+                move = PokerMove.Call;
                 title = t.ToCall == t.Chips ? "Call, all in" : "Call";
                 reasons.Add("It does, so it's worth the price.");
             }
             else
             {
+                move = PokerMove.Fold;
                 title = "Fold";
                 reasons.Add(chance < needed ? "It doesn't. Save your chips for a better hand." : "That's too close: whoever bets usually has something better than random cards.");
             }
         }
         if (Draw(t, has) is { } draw) reasons.Add(draw);
-        return new(title, string.Join(" ", reasons), wins);
+        return new(move, to, new(title, string.Join(" ", reasons), wins));
     }
 
     /// <summary>The way the screens write it, whatever language the server speaks.</summary>

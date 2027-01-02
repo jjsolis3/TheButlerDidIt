@@ -4,8 +4,8 @@ import type { ParlorStageView, TimerView } from '../lib/types'
 
 /** Seconds left for what people are doing now, in the server's time, or null without a clock. */
 export function useStepSeconds(stage: ParlorStageView): number | null {
-  const { serverNow, relay, flock, blend, slip, butler, blackjack, poker } = stage
-  const deadline = relay?.stage === 'passing' ? relay.deadline : flock?.stage === 'answering' ? flock.deadline : (blend ?? slip ?? butler ?? blackjack ?? poker)?.deadline ?? null
+  const { serverNow, relay, flock, blend, slip, butler, blackjack, poker, ring, wit, house, pinch, between, eights, cheat } = stage
+  const deadline = relay?.stage === 'passing' ? relay.deadline : flock?.stage === 'answering' ? flock.deadline : (blend ?? slip ?? butler ?? blackjack ?? poker ?? ring ?? wit ?? house ?? pinch ?? between ?? eights ?? cheat)?.deadline ?? null
   // Slip-Up's clock stands still while a buzz is being settled.
   const left = slip?.pausedSeconds ?? null
   const timer = useMemo<TimerView | null>(() => {

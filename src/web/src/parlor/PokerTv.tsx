@@ -1,6 +1,6 @@
 import { Button } from '../components/ui'
 import type { ParlorStageView, PokerSeatView, PokerView } from '../lib/types'
-import { ChipCount, LastHandButton } from './CardPages'
+import { BotMark, ChipCount, LastHandButton } from './CardPages'
 import { handTitle, pokerOutcome, pokerStatus } from './cardText'
 import { ParlorClock } from './ParlorClock'
 import { CardSlot, PlayingCard } from './PlayingCard'
@@ -65,8 +65,8 @@ export function PokerTv({ stage, game, act }: { stage: ParlorStageView; game: Po
               {game.last ? 'See the scores' : 'Next hand'}
             </Button>
           ) : (
-            <Button variant="ghost" onClick={() => act('ParlorCallTime')} disabled={seconds === 0}>
-              {seconds === 0 ? 'Time’s up…' : `Time's up for ${up?.name}`}
+            <Button variant="ghost" onClick={() => act('ParlorCallTime')} disabled={seconds === 0 || up?.bot}>
+              {seconds === 0 ? 'Time’s up…' : up?.bot ? `${up.name} is thinking…` : `Time's up for ${up?.name}`}
             </Button>
           )}
           {!game.last && <LastHandButton round={stage.round} act={act} />}
@@ -89,12 +89,13 @@ function Seat({ p, up, over, few, act }: { p: PokerSeatView; up: boolean; over: 
       <div className="min-w-0">
         <p className="flex items-baseline gap-2 text-xl">
           <span className="truncate">{p.name}</span>
+          {p.bot && <BotMark />}
           {p.button && (
             <span className="shrink-0 self-center rounded-full bg-ink px-2 text-sm font-bold text-bg" title="The dealer button">
               D<span className="sr-only">ealer</span>
             </span>
           )}
-          <RemovePlayer name={p.name} seatId={p.seatId} act={act} />
+          {!p.bot && <RemovePlayer name={p.name} seatId={p.seatId} act={act} />}
         </p>
         <p className="text-lg text-muted">
           <ChipCount n={p.chips} />

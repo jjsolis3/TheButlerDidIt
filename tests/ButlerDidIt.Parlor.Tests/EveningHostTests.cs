@@ -150,7 +150,8 @@ public class EveningHostTests
         foreach (var game in ParlorGames.All)
         {
             var dealt = Enumerable.Range(1, 20).Select(seed => Start(With(evening, x => x.Seed = seed), game)).ToList();
-            Assert.Single(dealt.Select(Told).Distinct());
+            // (Which house Nobody Leaves This House is set in is dealt too, but it's on the TV.)
+            Assert.Single(dealt.Select(x => x.House is { } r ? Told(x).Replace(r.House, "the house").Replace(r.Why, "a storm") : Told(x)).Distinct());
         }
         var relays = Enumerable.Range(1, 20).Select(seed => Start(With(evening, x => x.Seed = seed), ParlorGames.DoodleRelay));
         Assert.True(relays.Select(x => string.Join(",", x.Relay!.Seats.Select(r => r.Name))).Distinct().Count() > 5); // the seeds do deal differently

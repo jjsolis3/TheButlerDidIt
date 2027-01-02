@@ -137,11 +137,84 @@ public sealed record MakePokerMove(DateTimeOffset Now, Guid SeatId, int Round, i
 /// <summary>Poker: a player shows their cards once the hand is over, though nobody made them.</summary>
 public sealed record ShowCards(DateTimeOffset Now, Guid SeatId, int Round, int Hand) : ParlorCommand(Now);
 
-/// <summary>Both: the host makes this hand the last one.</summary>
+/// <summary>Crazy Eights: whoever is up lays a card. With an eight, <paramref name="Suit"/> is what they ask for.</summary>
+public sealed record LayCard(DateTimeOffset Now, Guid SeatId, int Round, int Turn, string Card, char? Suit = null) : ParlorCommand(Now);
+
+/// <summary>Crazy Eights: whoever is up draws a card; or leaves it at that, after drawing one.</summary>
+public sealed record DrawOrPass(DateTimeOffset Now, Guid SeatId, int Round, int Turn) : ParlorCommand(Now);
+
+/// <summary>Cheat: whoever is up puts these face down, and it's as if they'd said what they're supposed to be.</summary>
+public sealed record PutDown(DateTimeOffset Now, Guid SeatId, int Round, int Turn, IReadOnlyList<string> Cards) : ParlorCommand(Now);
+
+/// <summary>Cheat: somebody says "Cheat!", or lets it go.</summary>
+public sealed record DoubtIt(DateTimeOffset Now, Guid SeatId, int Round, int Turn, bool Cheat) : ParlorCommand(Now);
+
+/// <summary>All of them: the host makes this hand the last one.</summary>
 public sealed record LastHand(DateTimeOffset Now, int Round) : ParlorCommand(Now);
 
-/// <summary>Both: everyone has seen how the hand went, on to the next. By a player (a seat), or by the host from the TV (null).</summary>
+/// <summary>All of them: everyone has seen how the hand went, on to the next. By a player (a seat), or by the host from the TV (null).</summary>
 public sealed record NextHand(DateTimeOffset Now, Guid? SeatId, int Round, int Hand) : ParlorCommand(Now);
+
+// ---- Ring for Service. Everything says which question it's about, and a ring how many tries there have been.
+
+/// <summary>A player rings their bell.</summary>
+public sealed record RingBell(DateTimeOffset Now, Guid SeatId, int Round, int Question, int Try) : ParlorCommand(Now);
+
+/// <summary>Whoever rang picks one of the answers.</summary>
+public sealed record AnswerRing(DateTimeOffset Now, Guid SeatId, int Round, int Question, int Choice) : ParlorCommand(Now);
+
+/// <summary>A player doesn't know it. When nobody else can ring either, there's nothing to wait for.</summary>
+public sealed record PassQuestion(DateTimeOffset Now, Guid SeatId, int Round, int Question) : ParlorCommand(Now);
+
+// ---- Best Served Witty. A course is one prompt with its answers.
+
+/// <summary>A player answers one of their prompts. Empty: nothing came to mind.</summary>
+public sealed record ServeWit(DateTimeOffset Now, Guid SeatId, int Round, int Course, string? Text) : ParlorCommand(Now);
+
+/// <summary>A player votes for the answer that made them laugh.</summary>
+public sealed record LaughAt(DateTimeOffset Now, Guid SeatId, int Round, int Course, int Answer) : ParlorCommand(Now);
+
+/// <summary>The host takes an answer off every screen, or puts it back.</summary>
+public sealed record HideWit(DateTimeOffset Now, int Round, int Course, int Answer, bool Hidden) : ParlorCommand(Now);
+
+// ---- A Pinch of Truth. Everything says which question it's about.
+
+/// <summary>A player makes up an answer. Nothing in it: nothing came to mind.</summary>
+public sealed record MakeUp(DateTimeOffset Now, Guid SeatId, int Round, int Question, string? Text) : ParlorCommand(Now);
+
+/// <summary>A player picks the answer they believe.</summary>
+public sealed record Believe(DateTimeOffset Now, Guid SeatId, int Round, int Question, int Option) : ParlorCommand(Now);
+
+/// <summary>The host takes an answer off every screen, or puts it back.</summary>
+public sealed record HideFib(DateTimeOffset Now, int Round, int Question, int Option, bool Hidden) : ParlorCommand(Now);
+
+// ---- Somewhere Between. A turn is one line with its clue.
+
+/// <summary>A player's clue for one of their own lines. Nothing in it: nothing came to mind.</summary>
+public sealed record DescribePoint(DateTimeOffset Now, Guid SeatId, int Round, int Turn, string? Text) : ParlorCommand(Now);
+
+/// <summary>A player puts their marker on the line, from 0 to 100.</summary>
+public sealed record PlaceMarker(DateTimeOffset Now, Guid SeatId, int Round, int Turn, int At) : ParlorCommand(Now);
+
+/// <summary>The host takes the clue off every screen, or puts it back.</summary>
+public sealed record HidePointClue(DateTimeOffset Now, int Round, int Turn, bool Hidden) : ParlorCommand(Now);
+
+// ---- Nobody Leaves This House. Everything says which night it's about, or the day after it.
+
+/// <summary>A player taps a name at night. What it does depends on their part.</summary>
+public sealed record TapName(DateTimeOffset Now, Guid SeatId, int Round, int Night, Guid Target) : ParlorCommand(Now);
+
+/// <summary>A player votes for who goes to the cellar. Null: nobody, today.</summary>
+public sealed record VoteToCellar(DateTimeOffset Now, Guid SeatId, int Round, int Night, Guid? Target) : ParlorCommand(Now);
+
+/// <summary>Somebody in the cellar says who they suspect.</summary>
+public sealed record KnockFor(DateTimeOffset Now, Guid SeatId, int Round, int Night, Guid Target) : ParlorCommand(Now);
+
+// ---- Shared by the games that go from one question to the next by themselves.
+
+/// <summary>On from the result that's on the TV: by the host (null), or without a clock by any player (a seat).</summary>
+/// <param name="Number">Which question, course or clue it's the result of.</param>
+public sealed record GoOn(DateTimeOffset Now, Guid? SeatId, int Round, int Number) : ParlorCommand(Now);
 
 // ---- Slip-Up. Taps say which turn and phrase they're about: a buzz that lands after "Got it" isn't about the next one.
 

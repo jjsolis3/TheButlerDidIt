@@ -22,12 +22,15 @@ async function evening(browser: Parameters<typeof newEvening>[0], names: string[
 
 const words = (page: Page, title: string | RegExp) => page.getByTestId('floor-plan').getByRole('list', { name: title }).getByRole('listitem').allInnerTexts()
 
+const choice = (page: Page, door: string) => page.getByRole('group', { name: 'The doors' }).getByRole('button', { name: new RegExp(`^${door}`) })
+
 /** Points at a door, or at stopping. */
-const point = (page: Page, door: string) => page.getByRole('group', { name: 'The doors' }).getByRole('button', { name: new RegExp(`^${door}`) }).click()
+const point = (page: Page, door: string) => choice(page, door).click()
 
 async function open(page: Page, door: string) {
   await point(page, door)
   await page.getByRole('button', { name: door === '✋' ? 'Stop here' : `Open “${door}”`, exact: true }).click()
+  await expect(choice(page, door)).toHaveCount(0) // their phone has heard that it's open: what they point at before that doesn't count
 }
 
 async function clue(page: Page, word: string, count: number) {

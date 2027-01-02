@@ -18,21 +18,33 @@ import { ButlerLine } from './ButlerLine'
 import { ButlerResult } from './ButlerPages'
 import { ButlerTv } from './ButlerTv'
 import { CardGameResult } from './CardPages'
+import { CheatTv } from './CheatTv'
 import { USUAL_TABLES, type CardTable } from './cardText'
+import { EightsTv } from './EightsTv'
 import { FlockResult } from './FlockPages'
 import { FlockTv } from './FlockTv'
+import { HouseResult } from './HousePages'
+import { HouseTv } from './HouseTv'
+import { BetweenResult } from './BetweenPages'
+import { BetweenTv } from './BetweenTv'
+import { PinchResult } from './PinchPages'
+import { PinchTv } from './PinchTv'
 import { Keepsakes } from './Keepsakes'
 import { ParlorClock } from './ParlorClock'
 import { PokerTv } from './PokerTv'
 import { PadStars, PageShown, RelayResult, Scoreboard } from './RelayPages'
 import { RemovePlayer, type Act } from './RemovePlayer'
+import { RingResult } from './RingPages'
+import { RingTv } from './RingTv'
 import { SeasonChoice } from './SeasonChoice'
 import { SeasonTable } from './SeasonTable'
 import { SlipResult } from './SlipPages'
 import { SlipTv } from './SlipTv'
 import { TableChoice } from './TableChoice'
-import { useBuzzerSound } from './useBuzzerSound'
+import { useGameSounds } from './useGameSounds'
 import { useStepSeconds } from './useStepSeconds'
+import { WitResult } from './WitPages'
+import { WitTv } from './WitTv'
 import { whoWon } from './whoWon'
 
 /** How long a drawing takes to draw itself again when its page is turned. */
@@ -66,7 +78,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
     onCheer: cheers.add,
     onAudience: info.isHost ? () => setAudience((n) => n + 1) : undefined,
   })
-  useBuzzerSound(stage?.slip ?? null)
+  useGameSounds(stage, muted)
   if (fatal) return <Centered>{fatal}</Centered>
   if (!stage) return <Centered>Sharpening the pencils…</Centered>
 
@@ -78,7 +90,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
       }
     : undefined
   const relay = stage.relay
-  const cardGame = stage.blackjack ?? stage.poker
+  const cardGame = stage.blackjack ?? stage.poker ?? stage.eights ?? stage.cheat
   const joining = stage.phase === 'lobby'
 
   return (
@@ -98,7 +110,8 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
                 Late? Join at {window.location.host}/join with <span className="font-mono text-ink">{info.code}</span>
               </p>
             )}
-            {stage.aiHost && (
+            {/* Some games are read out loud by the browser, with or without an AI. */}
+            {(stage.aiHost || ((stage.ring || stage.wit || stage.house || stage.pinch || stage.between) && !stage.betweenRounds)) && (
               <button className="min-h-11 text-xl text-muted hover:text-ink" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Unmute the butler' : 'Mute the butler'}>
                 🎩{muted ? '🔇' : '🔊'}
               </button>
@@ -116,6 +129,13 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
         {stage.butler && stage.butler.stage !== 'scores' && <ButlerTv stage={stage} game={stage.butler} act={act} />}
         {stage.blackjack && stage.blackjack.stage !== 'scores' && <BlackjackTv stage={stage} game={stage.blackjack} act={act} />}
         {stage.poker && stage.poker.stage !== 'scores' && <PokerTv stage={stage} game={stage.poker} act={act} />}
+        {stage.eights && stage.eights.stage !== 'scores' && <EightsTv stage={stage} game={stage.eights} act={act} />}
+        {stage.cheat && stage.cheat.stage !== 'scores' && <CheatTv stage={stage} game={stage.cheat} act={act} />}
+        {stage.ring && stage.ring.stage !== 'scores' && <RingTv stage={stage} ring={stage.ring} act={act} />}
+        {stage.wit && stage.wit.stage !== 'scores' && <WitTv stage={stage} wit={stage.wit} act={act} />}
+        {stage.house && stage.house.stage !== 'scores' && <HouseTv stage={stage} house={stage.house} act={act} />}
+        {stage.pinch && stage.pinch.stage !== 'scores' && <PinchTv stage={stage} pinch={stage.pinch} act={act} />}
+        {stage.between && stage.between.stage !== 'scores' && <BetweenTv stage={stage} between={stage.between} act={act} />}
         {stage.phase === 'playing' && stage.betweenRounds && (
           <div className="grid gap-8 lg:grid-cols-2">
             <section>
@@ -125,6 +145,11 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
               {stage.slip && <SlipResult slip={stage.slip} />}
               {stage.butler && <ButlerResult game={stage.butler} />}
               {cardGame && <CardGameResult game={cardGame} />}
+              {stage.ring && <RingResult ring={stage.ring} />}
+              {stage.wit && <WitResult wit={stage.wit} />}
+              {stage.house && <HouseResult house={stage.house} />}
+              {stage.pinch && <PinchResult pinch={stage.pinch} />}
+              {stage.between && <BetweenResult between={stage.between} />}
               <h1 className="font-display mb-5 text-5xl">Scores so far</h1>
               <Scoreboard players={stage.players} large />
             </section>
@@ -222,33 +247,42 @@ function StartRound({ stage, act, again = false, children }: { stage: ParlorStag
   const [picked, setPicked] = useState<string | null>(stage.game?.id ?? null)
   const [pace, setPace] = useState<Pace>(stage.round > 0 ? stage.pace : 'normal')
   // The card games have a table to choose (#173). Another game of the same starts from the last one's.
-  const [tables, setTables] = useState<Record<string, CardTable>>(() => ({
-    blackjack: stage.blackjack ? { hands: stage.blackjack.hands, decks: stage.blackjack.decks, hints: stage.blackjack.hints } : USUAL_TABLES.blackjack,
-    poker: stage.poker ? { ...USUAL_TABLES.poker, hands: stage.poker.hands, hints: stage.poker.hints } : USUAL_TABLES.poker,
-  }))
+  const [tables, setTables] = useState(() => {
+    const played = stage.blackjack ?? stage.poker ?? stage.eights ?? stage.cheat
+    if (!played || !stage.game) return USUAL_TABLES
+    const { hands, hints, players } = played
+    return { ...USUAL_TABLES, [stage.game.id]: { hands, hints, decks: stage.blackjack?.decks ?? 6, bots: players.filter((p) => p.bot).length } }
+  })
   useEffect(() => {
-    // The card games are for grown-ups (#165): a Family party doesn't get to see them.
+    // Blackjack and Poker are for grown-ups (#165): a Family party doesn't get to see them.
     api.parlorGames().then((all) => setGames(all.filter((g) => !g.adultsOnly || stage.rating === 'mature')), () => {})
   }, [stage.rating])
   const game = games.find((g) => g.id === picked) ?? games[0]
   if (!game) return null
-  const missing = game.minPlayers - stage.players.length
+  const people = stage.players.length
   const table: CardTable | undefined = tables[game.id]
-  const start = () => (table ? act('ParlorStartCards', game.id, pace, table.hands, table.decks, table.hints) : act('ParlorStart', game.id, pace))
+  const chairs = game.hasBots ? Math.max(game.maxPlayers - Math.max(people, 1), 0) : 0
+  const bots = table ? Math.min(table.bots, chairs) : 0
+  // Bots don't play by themselves.
+  const missing = Math.max(game.minPlayers - people - bots, people === 0 ? 1 : 0)
+  const start = () => (table ? act('ParlorStartCards', game.id, pace, table.hands, table.decks, table.hints, bots) : act('ParlorStart', game.id, pace))
 
   return (
     <div className="max-w-5xl space-y-5">
-      {/* As many beside each other as fit, so that the start button is still on the TV without scrolling. */}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-3" role="radiogroup" aria-label="Game">
+      {/* Names only, and how the picked one plays below: with all the games there are, the start button has to stay on the TV. */}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-2" role="radiogroup" aria-label="Game">
         {games.map((g) => (
-          <label key={g.id} className={`cursor-pointer rounded-xl border p-4 ${g.id === game.id ? 'border-accent bg-accent/10' : 'border-line bg-surface'}`}>
+          <label key={g.id} className={`font-display flex cursor-pointer items-center rounded-xl border px-4 py-3 text-xl ${g.id === game.id ? 'border-accent bg-accent/10' : 'border-line bg-surface'}`}>
             <input type="radio" name="parlor-game" className="sr-only" checked={g.id === game.id} onChange={() => setPicked(g.id)} />
-            <span className="font-display text-2xl">
-              {g.icon} {g.title}
-            </span>
-            <span className="mt-1 block text-sm text-muted">{g.summary}</span>
+            {g.icon} {g.title}
           </label>
         ))}
+      </div>
+      <div className="min-h-24 rounded-xl border border-accent/50 bg-accent/5 px-5 py-4" data-testid="how-it-plays" role="status">
+        <p className="text-lg">{game.summary}</p>
+        <p className="mt-1 text-sm text-muted">
+          {game.minPlayers} to {game.maxPlayers} players
+        </p>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="How long everyone gets">
         {PACES.map((p) => (
@@ -259,7 +293,7 @@ function StartRound({ stage, act, again = false, children }: { stage: ParlorStag
           </label>
         ))}
       </div>
-      {table && <TableChoice game={game.id} table={table} onChange={(t) => setTables({ ...tables, [game.id]: t })} />}
+      {table && <TableChoice game={game} table={table} chairs={chairs} onChange={(t) => setTables({ ...tables, [game.id]: t })} />}
       <DeckChoice stage={stage} act={act} />
       <SeasonChoice stage={stage} act={act} />
       <ButlerChoice stage={stage} act={act} />
@@ -272,6 +306,7 @@ function StartRound({ stage, act, again = false, children }: { stage: ParlorStag
       {missing > 0 && (
         <p className="text-sm text-muted">
           {game.title} needs at least {game.minPlayers} players: {missing} more to go.
+          {game.hasBots && people > 0 && ' Or let bots have the empty chairs.'}
         </p>
       )}
     </div>

@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { buttonClass } from '../components/buttonClass'
 import { EditorCard, Lines, Select, Text } from '../components/EditorFields'
+import { TriviaEditor } from '../parlor/TriviaEditor'
+import { TRIVIA_WRONG } from '../parlor/deckText'
 import { Button, ErrorText, Eyebrow, Heading, Shell } from '../components/ui'
 import { api } from '../lib/api'
 import { PARLOR_PALETTE, usePalette } from '../lib/theme'
 import type { ContentRating, ParlorGame, PersonalDeck } from '../lib/types'
 import { useMe } from '../lib/useMe'
 
-const EMPTY: PersonalDeck = { title: '', rating: 'family', doodleRelay: [], flockTogether: [], blendIn: [], slipUp: [], mindTheButler: [] }
+const EMPTY: PersonalDeck = { title: '', rating: 'family', doodleRelay: [], flockTogether: [], blendIn: [], slipUp: [], mindTheButler: [], ringForService: [], bestServedWitty: [], nobodyLeaves: [], pinchOfTruth: [], somewhereBetween: [] }
 
 /** The words on a Blend In board (TopicDeck.WordsPerTopic). */
 const WORDS = 16
@@ -19,6 +21,9 @@ const LINES = [
   { game: 'flock-together', key: 'flockTogether', label: 'A question everyone answers, hoping to match', example: 'Name something we forgot to pack' },
   { game: 'slip-up', key: 'slipUp', label: 'Something to describe without slipping up', example: 'The rental car' },
   { game: 'mind-the-butler', key: 'mindTheButler', label: 'A word for a door, the more meanings the better', example: 'Wave' },
+  { game: 'best-served-witty', key: 'bestServedWitty', label: 'A setup for a joke, without the punch line', example: 'The worst thing to hear from your tour guide' },
+  { game: 'nobody-leaves-this-house', key: 'nobodyLeaves', label: 'Something that goes missing in the night', example: 'the last clean beach towel' },
+  { game: 'somewhere-between', key: 'somewhereBetween', label: 'Two opposites, with a slash between them', example: 'Dad would hate it / Dad would love it' },
 ] as const
 
 const filled = (lines: string[]) => lines.filter((l) => l.trim() !== '').length
@@ -126,6 +131,22 @@ export default function DeckEditor() {
             <Button variant="ghost" onClick={() => change({ blendIn: [...deck.blendIn, { topic: '', words: [] }] })}>
               + Add a board
             </Button>
+          </EditorCard>
+          <EditorCard>
+            <h2 className="font-display text-xl">
+              {name('ring-for-service')} <span className="text-sm text-muted">{count(deck.ringForService.length, 'question')}</span>
+            </h2>
+            <TriviaEditor game={name('ring-for-service')} cards={deck.ringForService} onChange={(ringForService) => change({ ringForService })}>
+              A question with one right answer, and {TRIVIA_WRONG} wrong ones that somebody might believe.
+            </TriviaEditor>
+          </EditorCard>
+          <EditorCard>
+            <h2 className="font-display text-xl">
+              {name('a-pinch-of-truth')} <span className="text-sm text-muted">{count(deck.pinchOfTruth.length, 'question')}</span>
+            </h2>
+            <TriviaEditor game={name('a-pinch-of-truth')} cards={deck.pinchOfTruth} onChange={(pinchOfTruth) => change({ pinchOfTruth })}>
+              A question with a true answer that nobody would believe: “What did Dad leave at the gas station?” The {TRIVIA_WRONG} wrong ones help out when your guests have no ideas.
+            </TriviaEditor>
           </EditorCard>
         </div>
       )}

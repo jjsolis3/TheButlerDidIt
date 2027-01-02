@@ -32,6 +32,26 @@ export async function joinAs(browser: Browser, code: string, name: string) {
   return page
 }
 
+/** An evening under way: the TV in the lobby with this game picked, at this pace, and a phone for everybody. */
+export async function gathered(browser: Browser, game: string, pace: string, names: string[], adults = false) {
+  const tv = await newEvening(browser)
+  if (adults) await tv.getByRole('radiogroup', { name: "Who's playing?" }).getByText(/Adults/).click()
+  await tv.getByRole('button', { name: 'Start the evening and get the invite code' }).click()
+  await tv.waitForURL(/\/stage\/[A-Z0-9]{6}$/)
+  const code = tv.url().split('/').pop()!
+  const phones: Page[] = []
+  for (const name of names) phones.push(await joinAs(browser, code, name))
+  await tv.getByRole('radiogroup', { name: 'Game' }).getByText(game).click()
+  await tv.getByRole('radiogroup', { name: 'How long everyone gets' }).getByText(pace).click()
+  return { tv, phones, code }
+}
+
+/** Whoever's pad it is turns the page, once their phone is on this one: a tap from before that is for a page that's been turned already. */
+export async function turnPage(owner: Page, from: number) {
+  await expect(owner.getByTestId('phone-reveal')).toHaveAttribute('data-page', String(from))
+  await owner.getByRole('button', { name: 'Turn the page' }).click()
+}
+
 /** Draws with the pointer: each line is a list of points, as fractions of the page. */
 export async function draw(page: Page, lines: [number, number][][]) {
   const box = (await page.getByTestId('paper').boundingBox())!

@@ -75,6 +75,9 @@ public static class EveningHost
             s.Notes.Any(n => n.GameId == game.Id) ? "They've played it before tonight." : $"It's the first time tonight. How it goes: {game.Summary}",
             // In the order they joined. The round's own order can be a secret: in Doodle Relay it says whose drawing you're guessing.
             $"Playing: {Names(s.Players.Where(p => s.Current!.Seats.Any(x => x.SeatId == p.SeatId)).Select(p => p.Name))}.",
+            .. s.Current!.Seats.Where(x => x.IsBot).Select(x => x.Name).ToList() is { Count: > 0 } bots ? [$"The app plays for the empty chairs: {Names(bots)}."] : Array.Empty<string>(),
+            // A scene to set, out of our own deck. Who did it isn't known to anybody yet, and the butler isn't told either.
+            .. s.House is { } house ? [$"It's set at {house.House}. Nobody can leave, because: {house.Why}"] : Array.Empty<string>(),
             .. InFront(s),
         ]);
     }
@@ -136,11 +139,15 @@ public static class EveningHost
 
     /// <summary>
     /// What it's about is still what's on the TV. A line that comes later than that is never heard: an opening once the
-    /// round is over, a result once the next game has begun, or anything at all while somebody is describing in Slip-Up.
+    /// round is over, a result once the next game has begun, or anything at all while somebody is describing in Slip-Up or
+    /// the TV is reading questions and answers.
     /// </summary>
     public static bool Fits(ParlorState s, HostCue cue) => s.AiHost.On && cue.Round == s.Round && cue.Kind switch
     {
-        HostCueKind.Opening => s.Phase == ParlorPhase.Playing && s.Current is { IsOver: false } && s.Slip is null or { Turn: 0, Stage: SlipStage.Ready },
+        HostCueKind.Opening => s.Phase == ParlorPhase.Playing && s.Current is { IsOver: false } && s.Slip is null or { Turn: 0, Stage: SlipStage.Ready }
+            && s.Ring is null or { Stage: RingStage.Ready } && s.Wit is null or { Stage: WitStage.Writing }
+            && s.House is null or { Stage: HouseStage.Night, Night: 1 } && s.Pinch is null or { Stage: PinchStage.Writing, Index: 0 }
+            && s.Between is null or { Stage: BetweenStage.Writing },
         HostCueKind.Result => s.BetweenRounds,
         _ => s.Phase == ParlorPhase.Finished,
     };

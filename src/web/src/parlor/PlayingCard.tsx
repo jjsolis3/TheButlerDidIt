@@ -1,5 +1,5 @@
-import type { CardCode } from '../lib/types'
-import { cardFace } from './cardText'
+import type { CardCode, SuitCode } from '../lib/types'
+import { cardFace, suitFace } from './cardText'
 
 /** Sizes follow the font size, so a card fits wherever it's put: 2.5em by 3.5em. */
 const SHAPE = 'relative inline-block h-[3.5em] w-[2.5em] shrink-0 rounded-[0.3em] shadow-md select-none'
@@ -25,6 +25,16 @@ export function PlayingCard({ card, className = '' }: { card: CardCode | null; c
         <path d={shape} />
       </svg>
     </span>
+  )
+}
+
+/** A suit on its own, as large as the letters around it. */
+export function SuitMark({ suit, className = '' }: { suit: SuitCode; className?: string }) {
+  const { shape, name, red } = suitFace(suit)
+  return (
+    <svg role="img" aria-label={name} viewBox="0 0 20 20" className={`inline-block size-[1em] fill-current ${red ? 'text-[#ff8a80]' : ''} ${className}`}>
+      <path d={shape} />
+    </svg>
   )
 }
 

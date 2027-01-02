@@ -216,5 +216,63 @@
     "Delay",
     "Bunk bed",
     "Sandal"
+  ],
+  "ringForService": [
+    {"question": "What do you call the line where the sea meets the sky?", "answer": "The horizon", "wrong": ["The equator", "The tideline", "The skyline"], "note": "From the beach it's only about three miles away."},
+    {"question": "Which fruit floats, has a hairy brown shell and milk inside?", "answer": "A coconut", "wrong": ["A pineapple", "A mango", "A melon"], "note": "It can cross an ocean and still grow into a palm tree."},
+    {"question": "What makes the sea rise and fall twice a day?", "answer": "The pull of the Moon", "wrong": ["The wind", "The whales", "The rivers"]},
+    {"question": "Which way does a crab usually walk?", "answer": "Sideways", "wrong": ["Backward", "In circles", "On two legs"], "note": "Its knees bend out to the side, so it's quicker that way."},
+    {"question": "What is guacamole made of?", "answer": "Avocados", "wrong": ["Green beans", "Limes", "Cucumbers"]},
+    {"question": "What is sand on a tropical beach mostly made of?", "answer": "Tiny bits of shell and coral", "wrong": ["Crushed glass", "Dried salt", "Old lava"], "note": "Some of it has been through a parrotfish first."},
+    {"question": "Which animal carries its house to the beach, and moves into a bigger one when it grows?", "answer": "A hermit crab", "wrong": ["A turtle", "A starfish", "A seagull"], "note": "They sometimes line up by size and all swap at once."},
+    {"question": "What is a bed that hangs between two trees called?", "answer": "A hammock", "wrong": ["A bunk", "A futon", "A swing"]},
+    {"question": "Why does an airplane window have a tiny hole in it?", "answer": "It lets the pressure even out", "wrong": ["To let fresh air in", "So it can be opened", "It's for the fireworks"], "note": "It keeps the window from fogging up, too."},
+    {"question": "What does a passport photo not let you do?", "answer": "Smile with your teeth", "wrong": ["Wear a shirt", "Have a beard", "Look at the camera"]},
+    {"question": "How many sides does a pyramid in Egypt have, with the bottom?", "answer": "Five", "wrong": ["Three", "Four", "Six"]},
+    {"question": "What is the time difference called that makes you wide awake at night after a long flight?", "answer": "Jet lag", "wrong": ["Night fever", "Cloud sleep", "Time sickness"], "note": "Going west is easier on you than going east."}
+  ],
+  "bestServedWitty": [
+    "The worst thing to hear from your fake tour guide",
+    "What the suitcase says when nobody's listening",
+    "A bad name for a hotel that doesn't exist",
+    "What the seagull did with the sandwich",
+    "The worst song for a very long drive",
+    "A postcard that should never have been sent",
+    "What the lighthouse keeper does all winter",
+    "The least useful thing to bring to the beach",
+    "An excuse for losing the car keys twice",
+    "What the map was trying to tell you"
+  ],
+  "nobodyLeaves": [
+    "the last clean beach towel",
+    "the car keys, again",
+    "the inflatable flamingo",
+    "the good sunglasses",
+    "the picnic basket",
+    "the biggest seashell",
+    "the left flip-flop",
+    "the lighthouse lamp"
+  ],
+  "pinchOfTruth": [
+    {"question": "What do sea otters hold while they sleep?", "answer": "Each other's paws", "wrong": ["A lucky stone", "Their breath", "A starfish"], "note": "That way nobody floats off in the night."},
+    {"question": "What do some beaches in Hawaii have that nobody expects?", "answer": "Green sand", "wrong": ["An escalator", "Square pebbles", "Warm snow"], "note": "It's from a green mineral in the lava."},
+    {"question": "What is a coconut crab strong enough to do?", "answer": "Open a coconut", "wrong": ["Carry a suitcase", "Turn over a car", "Ring a church bell"]},
+    {"question": "What grew on the old lighthouse in the story Grandpa always tells?", "answer": "A single tomato", "wrong": ["A beard of moss", "A second lighthouse", "A very small palm tree"]},
+    {"question": "What do seahorses do every morning?", "answer": "Dance with their partner", "wrong": ["Race the tide", "Brush their manes", "Count their children"], "note": "It can take a few minutes, and they change color."},
+    {"question": "How do parrotfish get ready for bed?", "answer": "They blow a bubble around themselves", "wrong": ["They brush each other's teeth", "They hide their shoes", "They read to their young"]}
+  ],
+  "somewhereBetween": [
+    "Useless on a beach / Vital on a beach",
+    "Dad would hate it / Dad would love it",
+    "A bad souvenir / A great souvenir",
+    "Stays in the suitcase / Worn every day",
+    "For a rainy day / For a sunny day",
+    "A nap / An adventure",
+    "Left at the airport / Never let go of",
+    "Not worth a postcard / Worth a postcard",
+    "Sinks like a stone / Floats all day",
+    "A snack on the sand / A dinner by the sea",
+    "Calm as a lagoon / Wild as a storm",
+    "Nobody would steal it / Gone in a minute"
   ]
 }

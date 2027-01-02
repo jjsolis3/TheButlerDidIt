@@ -11,18 +11,30 @@ import { BlendPhone } from './BlendPhone'
 import { ButlerResult } from './ButlerPages'
 import { ButlerPhone } from './ButlerPhone'
 import { CardGameResult } from './CardPages'
+import { CheatPhone } from './CheatPhone'
+import { EightsPhone } from './EightsPhone'
 import { DrawingPad } from './DrawingPad'
 import { FlockPhone } from './FlockPhone'
+import { HouseResult } from './HousePages'
+import { HousePhone } from './HousePhone'
+import { BetweenResult } from './BetweenPages'
+import { BetweenPhone } from './BetweenPhone'
+import { PinchResult } from './PinchPages'
+import { PinchPhone } from './PinchPhone'
 import { ParlorClock } from './ParlorClock'
 import { FlockResult } from './FlockPages'
 import { PokerPhone } from './PokerPhone'
 import { PadStars, PageShown, RelayResult, Scoreboard } from './RelayPages'
 import { RelayVote } from './RelayVote'
+import { RingResult } from './RingPages'
+import { RingPhone } from './RingPhone'
 import { Sketch } from './Sketch'
 import { SeasonTable } from './SeasonTable'
 import { SlipResult } from './SlipPages'
 import { SlipPhone } from './SlipPhone'
 import { useHandInOnTime, useStepSeconds } from './useStepSeconds'
+import { WitResult } from './WitPages'
+import { WitPhone } from './WitPhone'
 
 type Invoke = <T = void>(method: string, ...args: unknown[]) => Promise<T>
 
@@ -30,7 +42,8 @@ type Invoke = <T = void>(method: string, ...args: unknown[]) => Promise<T>
  * A player's phone at an evening of parlor games (#156). In Doodle Relay it's the pad in front of them: something to draw
  * or a drawing to guess, and nothing else until the reveal. Then whoever's pad is on the TV turns its pages and picks a
  * favorite from here. The other games have a screen of their own:
- * {@link FlockPhone}, {@link BlendPhone}, {@link SlipPhone}, {@link ButlerPhone}, {@link BlackjackPhone}, {@link PokerPhone}.
+ * {@link FlockPhone}, {@link BlendPhone}, {@link SlipPhone}, {@link ButlerPhone}, {@link BlackjackPhone}, {@link PokerPhone},
+ * {@link RingPhone}, {@link WitPhone}, {@link HousePhone}, {@link PinchPhone}, {@link BetweenPhone}.
  */
 export function ParlorPhone({ code, token, onLeave }: { code: string; token: string; onLeave: () => void }) {
   usePalette(PARLOR_PALETTE)
@@ -49,7 +62,7 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
   if (!player || !me) return <p className="p-8 text-center text-muted">Finding your seat…</p>
   const { stage, task } = player
   const relay = stage.relay
-  const cardGame = stage.blackjack ?? stage.poker
+  const cardGame = stage.blackjack ?? stage.poker ?? stage.eights ?? stage.cheat
 
   return (
     <div className="mx-auto max-w-md space-y-5 px-4 py-5">
@@ -76,6 +89,13 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
       {stage.butler && player.butler && <ButlerPhone key={player.butler.round} code={code} stage={stage} game={stage.butler} part={player.butler} me={player.seatId} invoke={invoke} />}
       {stage.blackjack && player.turn && <BlackjackPhone stage={stage} game={stage.blackjack} turn={player.turn} me={player.seatId} invoke={invoke} />}
       {stage.poker && player.cards && <PokerPhone stage={stage} game={stage.poker} cards={player.cards} me={player.seatId} invoke={invoke} />}
+      {stage.eights && player.eights && <EightsPhone stage={stage} game={stage.eights} hand={player.eights} me={player.seatId} invoke={invoke} />}
+      {stage.cheat && player.cheat && <CheatPhone stage={stage} game={stage.cheat} hand={player.cheat} me={player.seatId} invoke={invoke} />}
+      {stage.ring && player.bell && <RingPhone stage={stage} ring={stage.ring} bell={player.bell} me={player.seatId} invoke={invoke} />}
+      {stage.house && player.house && <HousePhone key={`${stage.round}-${stage.house.night}`} stage={stage} house={stage.house} part={player.house} me={player.seatId} invoke={invoke} />}
+      {stage.pinch && player.pinch && <PinchPhone key={`${stage.round}-${stage.pinch.number}`} code={code} stage={stage} pinch={stage.pinch} part={player.pinch} me={player.seatId} invoke={invoke} />}
+      {stage.between && player.between && <BetweenPhone key={`${stage.round}-${stage.between.number}`} code={code} stage={stage} between={stage.between} part={player.between} me={player.seatId} invoke={invoke} />}
+      {stage.wit && player.wit && <WitPhone code={code} stage={stage} wit={stage.wit} part={player.wit} invoke={invoke} />}
       {stage.phase === 'playing' && !stage.betweenRounds && !me.inRound && relay?.stage !== 'reveal' && (
         <Note title={`You're in, ${me.name}.`}>They're in the middle of a round. You'll play from the next one.</Note>
       )}
@@ -87,6 +107,11 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
           {stage.slip && <SlipResult slip={stage.slip} me={player.seatId} />}
           {stage.butler && <ButlerResult game={stage.butler} me={player.seatId} />}
           {cardGame && <CardGameResult game={cardGame} me={player.seatId} />}
+          {stage.ring && <RingResult ring={stage.ring} me={player.seatId} />}
+          {stage.wit && <WitResult wit={stage.wit} me={player.seatId} />}
+          {stage.house && <HouseResult house={stage.house} me={player.seatId} />}
+          {stage.pinch && <PinchResult pinch={stage.pinch} me={player.seatId} />}
+          {stage.between && <BetweenResult between={stage.between} me={player.seatId} />}
           <h1 className="font-display text-3xl">{stage.phase === 'finished' ? 'Thanks for playing!' : 'Scores so far'}</h1>
           <Scoreboard players={stage.players} me={player.seatId} />
           {stage.phase === 'finished' && stage.season && <SeasonTable season={stage.season} me={me.name} />}
@@ -230,7 +255,7 @@ function Reveal({ round, pad, toJudge, mine, padCount, invoke }: { round: number
   const waiting = !more && !vote && pad.voting.length > 0
 
   return (
-    <section className="space-y-4" data-testid="phone-reveal">
+    <section className="space-y-4" data-testid="phone-reveal" data-page={pad.pages.length}>
       <div>
         <p className="text-xs font-semibold tracking-widest text-accent uppercase">{mine ? 'Your pad is on the TV' : `${pad.ownerName}'s pad`}</p>
         <h1 className="font-display text-2xl">It started as “{pad.phrase}”</h1>

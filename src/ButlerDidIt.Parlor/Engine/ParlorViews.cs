@@ -23,6 +23,13 @@ public sealed record ParlorStageView(
     ButlerView? Butler,
     BlackjackView? Blackjack,
     PokerView? Poker,
+    RingView? Ring,
+    WitView? Wit,
+    HouseView? House,
+    PinchView? Pinch,
+    BetweenView? Between,
+    EightsView? Eights,
+    CheatView? Cheat,
     /// <summary>The standings of the host's season, tonight included. Only between rounds and at the end; null without a season.</summary>
     SeasonView? Season,
     /// <summary>There's something for the recap to tell.</summary>
@@ -99,7 +106,21 @@ public sealed record ParlorPlayerScreen(int Version, ParlorStageView Stage, Guid
     /// <summary>Poker: this player's own two cards, and what they can do now; null when they aren't in the game.</summary>
     PokerCardsView? Cards,
     /// <summary>Doodle Relay: the guesses on the open pad that this player still has to vote on. Empty when there's nothing to vote on.</summary>
-    IReadOnlyList<RelayGuessView> ToJudge);
+    IReadOnlyList<RelayGuessView> ToJudge,
+    /// <summary>Ring for Service: this player's bell, and the answers once they've rung it; null when they aren't in the round.</summary>
+    RingBellView? Bell,
+    /// <summary>Best Served Witty: what this player still has to write, and their vote; null when they aren't in the round.</summary>
+    WitPartView? Wit,
+    /// <summary>Nobody Leaves This House: who this player is, and what they can do now; null when they aren't in the round.</summary>
+    HousePartView? House,
+    /// <summary>A Pinch of Truth: what this player made up, and what they believe; null when they aren't in the round.</summary>
+    PinchPartView? Pinch,
+    /// <summary>Somewhere Between: this player's lines with their hidden points, and their marker; null when they aren't in the round.</summary>
+    BetweenPartView? Between,
+    /// <summary>Crazy Eights: this player's own cards, and what they can do now; null when they aren't in the game.</summary>
+    EightsHandView? Eights,
+    /// <summary>Cheat: the same.</summary>
+    CheatHandView? Cheat);
 
 /// <summary>The one page a player works from: nothing else about the pad, not even whose it is.</summary>
 /// <param name="Phrase">The words to draw.</param>
@@ -233,12 +254,13 @@ public sealed record KnownDoorView(int Door, DoorKind Kind, int? Side);
 public sealed record BlackjackView(BlackjackStage Stage, int Hand, int? Hands, bool Last, bool Hints, int Decks, int CardsLeft, DateTimeOffset? Deadline,
     IReadOnlyList<string> House, int? HouseTotal, IReadOnlyList<BlackjackSeatView> Players);
 
+/// <param name="Bot">The app plays for this chair.</param>
 /// <param name="Chips">In front of them: what they've bet has left it.</param>
 /// <param name="Done">Has bet, or has played, depending on the stage. Once the hand is dealt, someone without a bet is sitting it out.</param>
 /// <param name="OnTheHouse">They had run out, and got a few chips to carry on with.</param>
 /// <param name="Change">What the hand won or cost them, once it's settled.</param>
 /// <param name="Points">Once the game is over: what it gave them.</param>
-public sealed record BlackjackSeatView(Guid SeatId, string Name, int Chips, int? Bet, bool Done, bool OnTheHouse, int? Change,
+public sealed record BlackjackSeatView(Guid SeatId, string Name, bool Bot, int Chips, int? Bet, bool Done, bool OnTheHouse, int? Change,
     IReadOnlyList<BlackjackHandView> Hands, int? Points);
 
 /// <param name="Soft">An ace in it still counts as 11.</param>
@@ -260,13 +282,14 @@ public sealed record BlackjackTurnView(int Round, int Hand, int Step, bool CanBe
 public sealed record PokerView(PokerStage Stage, int Hand, int? Hands, bool Last, bool Hints, DateTimeOffset? Deadline, int SmallBlind, int BigBlind,
     IReadOnlyList<string> Board, int Pot, Guid? Up, IReadOnlyList<PokerSeatView> Players, IReadOnlyList<PokerPotView> Pots);
 
+/// <param name="Bot">The app plays for this chair.</param>
 /// <param name="Bet">Put in during this betting round.</param>
 /// <param name="InHand">Was dealt cards for this hand.</param>
 /// <param name="Cards">Only once they're on the table.</param>
 /// <param name="Shows">What those cards make with the board.</param>
 /// <param name="Out">Has lost every chip.</param>
 /// <param name="Points">Once the game is over: what it gave them.</param>
-public sealed record PokerSeatView(Guid SeatId, string Name, int Chips, int Bet, bool Button, bool InHand, bool Folded, bool AllIn, bool Away,
+public sealed record PokerSeatView(Guid SeatId, string Name, bool Bot, int Chips, int Bet, bool Button, bool InHand, bool Folded, bool AllIn, bool Away,
     PokerMove? LastMove, IReadOnlyList<string>? Cards, string? Shows, int Won, bool Out, int? Points);
 
 /// <param name="Hand">What won it, or null when everyone else folded.</param>
@@ -280,6 +303,200 @@ public sealed record PokerPotView(int Chips, IReadOnlyList<Guid> Winners, string
 /// <param name="CanShow">The hand is over, and nobody has seen their cards.</param>
 public sealed record PokerCardsView(int Round, int Hand, int Turn, IReadOnlyList<string> Cards, string? Makes, bool IsUp, int ToCall, int? RaiseFrom, int? RaiseTo,
     bool CanShow, bool CanGoOn);
+
+/// <summary>Somebody at the table in Crazy Eights or Cheat.</summary>
+/// <param name="Bot">The app plays for this chair.</param>
+/// <param name="Count">How many cards they have. Which ones is their own business.</param>
+/// <param name="Done">Cheat: they've let it go, or nobody waits for them.</param>
+/// <param name="Against">What they've been left with so far in this game: the fewest wins.</param>
+/// <param name="Added">What this hand added to it, once it's over.</param>
+/// <param name="Cards">What they have left, once the hand is over.</param>
+/// <param name="Points">Once the game is over: what it gave them.</param>
+public sealed record CardHolderView(Guid SeatId, string Name, bool Bot, int Count, bool Done, bool Away, int Against, int? Added, IReadOnlyList<string>? Cards, int? Points);
+
+/// <summary>A game of Crazy Eights. Nobody's cards are in it until the hand is over, nor what anybody has drawn.</summary>
+/// <param name="Top">The card on the pile.</param>
+/// <param name="Asked">The suit that was asked for with an eight, or null when the card on top speaks for itself.</param>
+/// <param name="Stock">How many cards are left to draw.</param>
+/// <param name="HasDrawn">Whoever is up has drawn a card, and can still lay one.</param>
+/// <param name="WentOut">Who got rid of everything, once the hand is over; null when nobody could go on.</param>
+/// <param name="Players">In the order they sit.</param>
+public sealed record EightsView(EightsStage Stage, int Hand, int? Hands, bool Last, bool Hints, DateTimeOffset? Deadline, string Top, char? Asked, int Stock,
+    Guid? Up, bool HasDrawn, EightsPlay? LastPlay, Guid? WentOut, IReadOnlyList<CardHolderView> Players);
+
+/// <summary>For this player's own phone only.</summary>
+/// <param name="Turn">Sent back with the next move.</param>
+/// <param name="Fits">Which of their cards they can lay, when it's their turn.</param>
+/// <param name="CanDraw">When it's their turn and they can't draw (any more), they can leave it at that.</param>
+/// <param name="Drawn">What they've just drawn.</param>
+public sealed record EightsHandView(int Round, int Hand, int Turn, IReadOnlyList<string> Cards, bool IsUp, IReadOnlyList<string> Fits, bool CanDraw, string? Drawn, bool CanGoOn);
+
+/// <summary>A game of Cheat. What's in the pile is in nobody's view, and what was put down only once it's been turned over.</summary>
+/// <param name="Turn">Sent back to go on from the turned cards.</param>
+/// <param name="Rank">What the cards are supposed to be this turn, as it's printed on a card: "K".</param>
+/// <param name="Pile">How many cards are on the table, without the ones that were just put down.</param>
+/// <param name="Claim">What was just put down, while it can be doubted and when it has been.</param>
+/// <param name="WentOut">Who got rid of everything, once the hand is over; null when it had gone on for long enough.</param>
+/// <param name="Players">In the order they sit.</param>
+public sealed record CheatView(CheatStage Stage, int Hand, int? Hands, bool Last, bool Hints, DateTimeOffset? Deadline, int Turn, string Rank, int Pile, Guid? Up, CheatClaimView? Claim,
+    Guid? WentOut, IReadOnlyList<CardHolderView> Players);
+
+/// <param name="Rank">What they say it is.</param>
+/// <param name="Cards">What it is, and <paramref name="True"/> whether that's the same. Null until somebody doubts it.</param>
+/// <param name="By">Who doubted it.</param>
+/// <param name="Took">Who was wrong, and took this many cards.</param>
+public sealed record CheatClaimView(Guid SeatId, string Name, string Rank, int Count, IReadOnlyList<string>? Cards, bool? True, string? By, string? Took, int TookCards);
+
+/// <summary>For this player's own phone only.</summary>
+/// <param name="Turn">Sent back with the next move.</param>
+/// <param name="Rank">What they have to put down when it's their turn: now, or the next time.</param>
+/// <param name="Most">How many they can put down at once.</param>
+/// <param name="CanDoubt">There's something on the table they can still doubt or let go.</param>
+/// <param name="CanGoOn">The cards have been turned, and they don't need to look at them any longer.</param>
+public sealed record CheatHandView(int Round, int Hand, int Turn, IReadOnlyList<string> Cards, bool IsUp, string? Rank, int Most, bool CanDoubt, bool CanGoOn, bool CanStartNext);
+
+/// <summary>A round of Ring for Service on the TV.</summary>
+/// <param name="Number">Which question it is, from 0 (-1 before the first): sent back with every tap.</param>
+/// <param name="Question">All of it while it's going up, since every screen shows the words in step by itself. Once somebody rings early, only as far as it got.</param>
+/// <param name="Cut">There's more to come: somebody rang before the end.</param>
+/// <param name="AskedAt">When its first word went up; null when it's all there, or has stopped.</param>
+/// <param name="MsPerWord">How fast the words go up.</param>
+/// <param name="RangBy">Who's answering. The answers are on their phone only.</param>
+/// <param name="Tries">What it isn't, and who thought so.</param>
+/// <param name="Answer">The right one, once it's told, with a line about it.</param>
+/// <param name="GotBy">Who got it, once it's told.</param>
+public sealed record RingView(RingStage Stage, int Number, int Count, string? Question, bool Cut, DateTimeOffset? AskedAt, int MsPerWord, DateTimeOffset? Deadline,
+    Guid? RangBy, string? RangByName, IReadOnlyList<RingTryView> Tries, string? Answer, string? Note, Guid? GotBy, string? GotByName,
+    IReadOnlyList<RingSeatView> Seats, bool CutShort);
+
+/// <param name="Answer">Null when they ran out of time.</param>
+public sealed record RingTryView(string Name, string? Answer);
+
+/// <param name="Out">Has had their try at this question, or doesn't know it.</param>
+/// <param name="Points">Once the round is over: what it gave them.</param>
+public sealed record RingSeatView(Guid SeatId, string Name, int Tips, bool Out, int? Points);
+
+/// <param name="Try">How many tries there have been: sent back with the ring.</param>
+/// <param name="Choices">The answers to pick from, for whoever rang. Empty for everyone else.</param>
+/// <param name="CanGoOn">Anyone can go on to the next question, since there's no clock to do it.</param>
+public sealed record RingBellView(int Round, int Question, int Try, bool CanRing, IReadOnlyList<RingChoiceView> Choices, bool CanGoOn);
+
+public sealed record RingChoiceView(int Number, string Text);
+
+/// <summary>A round of Best Served Witty on the TV.</summary>
+/// <param name="Number">Which course is being served, from 0 (-1 while everyone writes): sent back with every tap.</param>
+/// <param name="Answers">To the prompt on the TV, in an order that says nothing.</param>
+/// <param name="Uncontested">Only one of them had an answer, so there was no vote.</param>
+/// <param name="VotesIn">How many of the voters have voted. Never who: whoever isn't a voter wrote one of the answers.</param>
+public sealed record WitView(WitStage Stage, int Number, int Count, DateTimeOffset? Deadline, string? Prompt, IReadOnlyList<WitAnswerView> Answers, bool Uncontested,
+    int VotesIn, int Voters, IReadOnlyList<WitSeatView> Seats, bool CutShort);
+
+/// <param name="Text">Null when the host has hidden it, or they had nothing to say.</param>
+/// <param name="Blank">They had nothing to say. Only told with the names.</param>
+/// <param name="By">Who wrote it, and what it got, once the votes are counted.</param>
+public sealed record WitAnswerView(int Number, string? Text, bool Hidden, bool Blank, string? By, int? Laughs);
+
+/// <param name="Done">While everyone is writing: they've answered all of theirs.</param>
+/// <param name="Points">Once the round is over: what it gave them.</param>
+public sealed record WitSeatView(Guid SeatId, string Name, bool Done, int Laughs, int? Points);
+
+/// <param name="ToWrite">This player's prompts without an answer yet. Nobody else knows who got which.</param>
+/// <param name="Prompts">How many they got in all.</param>
+/// <param name="Mine">Which answer on the TV is theirs.</param>
+/// <param name="Vote">What they voted for.</param>
+/// <param name="CanGoOn">Anyone can go on from the result, since there's no clock to do it.</param>
+public sealed record WitPartView(int Round, IReadOnlyList<WitPromptView> ToWrite, int Prompts, int? Mine, bool CanVote, int? Vote, bool CanGoOn);
+
+public sealed record WitPromptView(int Course, string Prompt);
+
+/// <summary>A round of A Pinch of Truth on the TV.</summary>
+/// <param name="Number">Which question it is, from 0: sent back with every tap.</param>
+/// <param name="Options">Once everyone has written: what there is to pick from.</param>
+/// <param name="Note">Once it's told: one more true thing about it.</param>
+/// <param name="CutShort">It stopped early, because there weren't two people left.</param>
+public sealed record PinchView(PinchStage Stage, int Number, int Count, DateTimeOffset? Deadline, string? Question, IReadOnlyList<PinchOptionView> Options, string? Note,
+    IReadOnlyList<PinchSeatView> Seats, bool CutShort);
+
+/// <param name="Text">Null while the host has it hidden.</param>
+/// <param name="True">Only once it's told.</param>
+/// <param name="By">Once it's told: who made it up. Empty for the truth, and for the house's own.</param>
+/// <param name="Believers">Once it's told: who picked it.</param>
+public sealed record PinchOptionView(int Number, string? Text, bool Hidden, bool? True, IReadOnlyList<string> By, IReadOnlyList<string> Believers);
+
+/// <param name="Done">They've written, or picked.</param>
+/// <param name="Pinches">What they've collected so far.</param>
+/// <param name="Points">Once the round is over: what it gave them.</param>
+public sealed record PinchSeatView(Guid SeatId, string Name, bool Done, int Pinches, int? Points);
+
+/// <param name="Wrote">What they made up for this question.</param>
+/// <param name="Mine">Which of the options is theirs, and so can't be picked.</param>
+/// <param name="CanGoOn">Anyone can go on once it's told, since there's no clock to do it.</param>
+public sealed record PinchPartView(int Round, bool CanWrite, string? Wrote, int? Mine, bool CanPick, int? Pick, bool CanGoOn);
+
+/// <summary>A round of Somewhere Between on the TV.</summary>
+/// <param name="Number">Which turn it is, from 0 (-1 while everyone writes): sent back with every tap.</param>
+/// <param name="Near">How far from the point a marker can be for 4 marks, 3, 2 and 1.</param>
+/// <param name="Best">For two, who play together: all the marks there were to get.</param>
+/// <param name="CutShort">It stopped early, because there weren't two people left.</param>
+public sealed record BetweenView(BetweenStage Stage, int Number, int Count, DateTimeOffset? Deadline, BetweenTurnView? Turn, IReadOnlyList<int> Near,
+    IReadOnlyList<BetweenSeatView> Seats, int? Best, bool CutShort);
+
+/// <param name="Clue">Null while the host has it hidden.</param>
+/// <param name="Point">Where it was, from 0 to 100: only once it's shown, like everything after it.</param>
+/// <param name="ForClue">What the clue was worth to whoever gave it.</param>
+public sealed record BetweenTurnView(Guid SeatId, string Name, string Left, string Right, string? Clue, bool Hidden, int? Point, int? ForClue, IReadOnlyList<BetweenMarkerView> Markers);
+
+public sealed record BetweenMarkerView(Guid SeatId, string Name, int At, int Marks);
+
+/// <param name="Done">They've written all of theirs, or put their marker down.</param>
+/// <param name="Marks">What they've collected so far.</param>
+/// <param name="Points">Once the round is over: what it gave them.</param>
+public sealed record BetweenSeatView(Guid SeatId, string Name, bool Done, int Marks, int? Points);
+
+/// <param name="ToWrite">This player's lines without a clue yet.</param>
+/// <param name="Lines">How many they got in all.</param>
+/// <param name="Point">While their own clue is on the TV: where its point is.</param>
+/// <param name="Marker">Where they put theirs.</param>
+/// <param name="CanGoOn">Anyone can go on once it's shown, since there's no clock to do it.</param>
+public sealed record BetweenPartView(int Round, IReadOnlyList<BetweenLineView> ToWrite, int Lines, int? Point, bool CanPlace, int? Marker, bool CanGoOn);
+
+public sealed record BetweenLineView(int Turn, string Left, string Right, int Point);
+
+/// <summary>A game of Nobody Leaves This House on the TV: only what everybody in the room may know.</summary>
+/// <param name="Night">Which night it is, or the day after it, from 1: sent back with every tap.</param>
+/// <param name="Nights">How many the storm lasts.</param>
+/// <param name="Loot">What has gone missing so far.</param>
+/// <param name="Culprits">How many there were at the start.</param>
+/// <param name="Tapped">How many have tapped a name tonight, out of everyone upstairs. Never who.</param>
+/// <param name="News">What the last night brought. By day, until the next night.</param>
+/// <param name="Sent">Who the vote sent to the cellar, with the verdict. Null when they couldn't agree.</param>
+public sealed record HouseView(HouseStage Stage, string House, string Why, int Night, int Nights, DateTimeOffset? Deadline, IReadOnlyList<string> Loot, int Culprits,
+    int Tapped, int Upstairs, HouseNewsView? News, IReadOnlyList<HouseSeatView> Seats, HouseSentView? Sent, HouseOutcome? Outcome);
+
+/// <param name="Taken">Who was found in the cellar, and what they were.</param>
+/// <param name="Suspects">Whom the guests suspected most.</param>
+public sealed record HouseNewsView(string Line, string? Taken, HousePart? Part, IReadOnlyList<string> Suspects);
+
+/// <param name="Part">What they were. Only for somebody in the cellar, and for everyone once it's over.</param>
+/// <param name="Voted">By day: they've voted. For whom comes with the verdict.</param>
+/// <param name="Vote">With the verdict: the name they voted for, or "nobody".</param>
+/// <param name="Knock">From the cellar: whom they suspect.</param>
+/// <param name="Points">Once the round is over: what it gave them.</param>
+public sealed record HouseSeatView(Guid SeatId, string Name, HousePart? Part, bool InCellar, bool Voted, string? Vote, string? Knock, int? Points);
+
+public sealed record HouseSentView(string Name, HousePart Part);
+
+/// <param name="Practice">What they tap tonight does nothing yet.</param>
+/// <param name="Partners">For a culprit: who's in it with them.</param>
+/// <param name="Findings">For the inspector: what they've found out.</param>
+/// <param name="Saved">For the housekeeper: who'd be in the cellar without them.</param>
+/// <param name="Tapped">Whom they tapped tonight.</param>
+/// <param name="NotTonight">For the housekeeper: whom they can't sit with again.</param>
+/// <param name="CanGoOn">Anyone can go on from the verdict, since there's no clock to do it.</param>
+public sealed record HousePartView(int Round, int Night, HousePart Part, bool Practice, IReadOnlyList<string> Partners, IReadOnlyList<HouseFindingView> Findings, IReadOnlyList<string> Saved,
+    bool CanTap, Guid? Tapped, Guid? NotTonight, bool CanVote, bool CanKnock, Guid? Knock, bool CanGoOn);
+
+public sealed record HouseFindingView(int Night, string Name, bool Culprit);
 
 /// <summary>The evening's recap (#167). No seats, no codes: nothing that leads back to the party.</summary>
 /// <param name="Players">Best first.</param>

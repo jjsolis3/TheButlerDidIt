@@ -42,9 +42,21 @@ test('parlor decks: one written about the evening is dealt, and one by hand take
   await expect(tv.getByRole('alert')).toContainText('“Cousins” needs 16 words, and has 2')
   await tv.screenshot({ path: `${SHOTS}/99-decks-editor-phone.png`, fullPage: true })
   await tv.getByRole('button', { name: 'Remove this board' }).click()
+
+  // Trivia needs its three wrong answers (#176).
+  const trivia = tv.getByRole('group', { name: 'Ring for Service' })
+  await trivia.getByRole('button', { name: '+ Add a question' }).click()
+  await tv.getByLabel('Question', { exact: true }).fill('Where did Grandma learn to drive?')
+  await tv.getByLabel('The right answer').fill('In a tractor')
+  await tv.getByLabel(/Wrong answers: 0 of 3/).fill('In a taxi\nIn a car park')
+  await tv.getByRole('button', { name: 'Save' }).click()
+  await expect(tv.getByRole('alert')).toContainText('needs 3 wrong answers')
+  await tv.getByLabel(/Wrong answers: 2 of 3/).fill('In a taxi\nIn a car park\nShe never did')
+  await trivia.scrollIntoViewIfNeeded()
+  await tv.screenshot({ path: `${SHOTS}/99-decks-trivia-phone.png` })
   await tv.getByRole('button', { name: 'Save' }).click()
   await tv.waitForURL('**/parlor/decks')
-  await expect(tv.getByRole('list', { name: 'Your decks' }).getByRole('listitem').first()).toContainText('2 to draw')
+  await expect(tv.getByRole('list', { name: 'Your decks' }).getByRole('listitem').first()).toContainText('2 to draw · 1 trivia question')
   await tv.screenshot({ path: `${SHOTS}/99-decks-mine-phone.png`, fullPage: true })
 
   // "Play it" opens the party page with that deck picked. The TV names it, and the host changes it before the first round.

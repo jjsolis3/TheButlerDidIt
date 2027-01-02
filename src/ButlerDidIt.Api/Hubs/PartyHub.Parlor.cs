@@ -19,11 +19,14 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(party.Id, now => new StartRound(now, gameId, pace));
     }
 
-    /// <summary>The host starts a card game (#173): how many hands, or null to keep playing, how many decks, and whether phones give hints.</summary>
-    public async Task ParlorStartCards(string code, string gameId, Pace pace, int? hands, int decks, bool hints)
+    /// <summary>
+    /// The host starts a card game (#173): how many hands, or null to keep playing, how many decks, whether phones give
+    /// hints, and how many empty chairs the app plays for (#181).
+    /// </summary>
+    public async Task ParlorStartCards(string code, string gameId, Pace pace, int? hands, int decks, bool hints, int bots)
     {
         var party = await RequireHostParty(code);
-        await parlor.ExecuteAsync(party.Id, now => new StartRound(now, gameId, pace, new CardTable(hands, decks, hints)));
+        await parlor.ExecuteAsync(party.Id, now => new StartRound(now, gameId, pace, new CardTable(hands, decks, hints, bots)));
     }
 
     /// <summary>Between rounds, the host deals from another of their own decks (#164), or from ours alone (null).</summary>
@@ -239,7 +242,7 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(party.Id, now => new HideDoorClue(now, round, turn, hidden));
     }
 
-    // ------------------------------------------------------------------ Blackjack and Poker (#165)
+    // ------------------------------------------------------------------ Blackjack and Poker (#165), Crazy Eights and Cheat (#181)
 
     public async Task BlackjackBet(int round, int hand, int chips)
     {
@@ -265,6 +268,34 @@ public sealed partial class PartyHub
     {
         var (seatId, partyId) = RequireSeat();
         await parlor.ExecuteAsync(partyId, now => new ShowCards(now, seatId, round, hand));
+    }
+
+    /// <summary>Crazy Eights: a player lays a card. With an eight, <paramref name="suit"/> is the one they ask for ("H"), and otherwise null.</summary>
+    public async Task EightsLay(int round, int turn, string card, char? suit)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new LayCard(now, seatId, round, turn, card, suit));
+    }
+
+    /// <summary>A player draws a card; or has drawn one, and leaves it at that.</summary>
+    public async Task EightsDraw(int round, int turn)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new DrawOrPass(now, seatId, round, turn));
+    }
+
+    /// <summary>Cheat: a player puts these face down. What they're said to be follows from whose turn it is.</summary>
+    public async Task CheatPutDown(int round, int turn, List<string> cards)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new PutDown(now, seatId, round, turn, cards));
+    }
+
+    /// <summary>A player says "Cheat!", or lets it go.</summary>
+    public async Task CheatDoubt(int round, int turn, bool cheat)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new DoubtIt(now, seatId, round, turn, cheat));
     }
 
     /// <summary>
@@ -296,6 +327,135 @@ public sealed partial class PartyHub
     {
         var party = await RequireHostParty(code);
         await parlor.ExecuteAsync(party.Id, now => new NextHand(now, null, round, hand));
+    }
+
+    // ------------------------------------------------------------------ Ring for Service (#176)
+
+    /// <summary>A player rings. <paramref name="tries"/> is how many wrong answers they've seen, so a late ring isn't taken for the next chance.</summary>
+    public async Task RingBell(int round, int question, int tries)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new RingBell(now, seatId, round, question, tries));
+    }
+
+    /// <summary>Whoever rang picks an answer.</summary>
+    public async Task RingAnswer(int round, int question, int choice)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new AnswerRing(now, seatId, round, question, choice));
+    }
+
+    public async Task RingPass(int round, int question)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new PassQuestion(now, seatId, round, question));
+    }
+
+    // ------------------------------------------------------------------ Best Served Witty (#177)
+
+    /// <summary>A player answers one of their prompts.</summary>
+    public async Task WitServe(int round, int course, string? text)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new ServeWit(now, seatId, round, course, text));
+    }
+
+    public async Task WitVote(int round, int course, int answer)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new LaughAt(now, seatId, round, course, answer));
+    }
+
+    /// <summary>The host hides an answer from every screen, or shows it again.</summary>
+    public async Task WitHide(string code, int round, int course, int answer, bool hidden)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new HideWit(now, round, course, answer, hidden));
+    }
+
+    // ------------------------------------------------------------------ A Pinch of Truth (#179)
+
+    /// <summary>A player hands in the answer they made up. Empty: nothing came to mind.</summary>
+    public async Task PinchWrite(int round, int question, string? text)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new MakeUp(now, seatId, round, question, text));
+    }
+
+    /// <summary>A player picks the answer they believe.</summary>
+    public async Task PinchPick(int round, int question, int option)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new Believe(now, seatId, round, question, option));
+    }
+
+    /// <summary>The host takes an answer off every screen, or puts it back.</summary>
+    public async Task PinchHide(string code, int round, int question, int option, bool hidden)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new HideFib(now, round, question, option, hidden));
+    }
+
+    // ------------------------------------------------------------------ Somewhere Between (#180)
+
+    /// <summary>A player hands in a clue for one of their lines. Empty: nothing came to mind.</summary>
+    public async Task BetweenClue(int round, int turn, string? text)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new DescribePoint(now, seatId, round, turn, text));
+    }
+
+    /// <summary>A player puts their marker on the line, from 0 to 100.</summary>
+    public async Task BetweenPlace(int round, int turn, int at)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new PlaceMarker(now, seatId, round, turn, at));
+    }
+
+    /// <summary>The host takes the clue off every screen, or puts it back.</summary>
+    public async Task BetweenHide(string code, int round, int turn, bool hidden)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new HidePointClue(now, round, turn, hidden));
+    }
+
+    // ------------------------------------------------------------------ Nobody Leaves This House (#178)
+
+    /// <summary>A player taps a name in the night. The same action for everyone: what it does is the engine's secret.</summary>
+    public async Task HouseTap(int round, int night, Guid target)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new TapName(now, seatId, round, night, target));
+    }
+
+    /// <summary>A player votes for who goes to the cellar, or for nobody (null).</summary>
+    public async Task HouseVote(int round, int night, Guid? target)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new VoteToCellar(now, seatId, round, night, target));
+    }
+
+    /// <summary>Somebody in the cellar says who they suspect.</summary>
+    public async Task HouseKnock(int round, int night, Guid target)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new KnockFor(now, seatId, round, night, target));
+    }
+
+    // ------------------------------------------------------------------ on from a result, in the games that count questions
+
+    /// <summary>A player goes on to the next question, when there's no clock to do it.</summary>
+    public async Task ParlorNext(int round, int number)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new GoOn(now, seatId, round, number));
+    }
+
+    /// <summary>The host goes on to the next question, without waiting for the clock.</summary>
+    public async Task ParlorHostNext(string code, int round, int number)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new GoOn(now, null, round, number));
     }
 
     // ------------------------------------------------------------------ Slip-Up

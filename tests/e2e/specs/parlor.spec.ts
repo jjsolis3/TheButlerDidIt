@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { SHOTS } from './escape-play'
-import { draw, face, joinAs, newEvening, phone } from './parlor-play'
+import { draw, face, joinAs, newEvening, phone, turnPage } from './parlor-play'
 
 // An evening of parlor games (#156), with Doodle Relay: everyone joins once, draws for real on their phone, and passes it
 // on. The TV shows who's done and nothing more until the reveal, where they vote on who guessed right (#174). Time running out hands in a drawing as it is, a
@@ -91,7 +91,7 @@ test('parlor games: draw it, pass it on, guess it, and see what became of it', a
     await expect(tv.getByTestId('page-on-tv')).toContainText(`${name} drew`)
     if (pad === 0) await tv.waitForTimeout(2800) // the drawing finishes drawing itself
     if (pad === 0) await tv.screenshot({ path: `${SHOTS}/98-parlor-reveal-drawing-tv.png` })
-    await owner.getByRole('button', { name: 'Turn the page' }).click()
+    await turnPage(owner, 1)
     await expect(tv.getByTestId('page-on-tv')).toContainText('A happy potato')
     if (pad === 0) {
       // The host can take a page off every screen, and bring it back.
@@ -101,7 +101,7 @@ test('parlor games: draw it, pass it on, guess it, and see what became of it', a
       await expect(tv.getByTestId('page-on-tv')).toContainText('A happy potato')
       await tv.screenshot({ path: `${SHOTS}/98-parlor-reveal-guess-tv.png` })
     }
-    await owner.getByRole('button', { name: 'Turn the page' }).click()
+    await turnPage(owner, 2)
     await expect(tv.getByTestId('page-on-tv').getByTestId('sketch')).toBeVisible() // handed in by the clock, not by a tap
     // Who guessed right? One drew it and one guessed it, so the third decides, and nobody can go on before that.
     await expect(reveal.getByRole('status')).toContainText('Vote on your phones')

@@ -37,6 +37,16 @@ public sealed class ParlorDeckWriter(AiGateway ai)
         new(ParlorGames.SlipUp, "slipUp", 50, 30, "phrases to describe", d => d.SlipUp.Count),
         // Ten go on each board, next to ten of ours.
         new(ParlorGames.MindTheButler, "mindTheButler", 40, 20, "words for doors", d => d.MindTheButler.Count),
+        // Two rounds of ten.
+        new(ParlorGames.RingForService, "ringForService", 20, 10, "trivia questions", d => d.RingForService.Count),
+        // A round for six. Everyone hears every one of them, so they're used up fast.
+        new(ParlorGames.BestServedWitty, "bestServedWitty", 18, 8, "prompts for funny answers", d => d.BestServedWitty.Count),
+        // One goes missing every night, so that's a few games.
+        new(ParlorGames.NobodyLeaves, "nobodyLeaves", 15, 6, "things that go missing", d => d.NobodyLeaves.Count),
+        // Two rounds of five.
+        new(ParlorGames.PinchOfTruth, "pinchOfTruth", 10, 5, "questions with a hard to believe answer", d => d.PinchOfTruth.Count),
+        // Two rounds for four, and more for a full table.
+        new(ParlorGames.SomewhereBetween, "somewhereBetween", 20, 10, "pairs of opposites", d => d.SomewhereBetween.Count),
     ];
 
     public async Task<ParlorDeckResult> WriteAsync(ParlorDeckRequest request, AiCallContext context, IProgress<string>? progress, CancellationToken ct)
@@ -51,7 +61,7 @@ public sealed class ParlorDeckWriter(AiGateway ai)
             try
             {
                 text = await ai.CompleteAsync(AiRole.Storyteller, System(request.ContentRating), conversation,
-                    context with { Purpose = attempt == 0 ? "generate-parlor-deck" : "repair-parlor-deck" }, maxOutputTokens: 8_000, jsonOutput: true, ct);
+                    context with { Purpose = attempt == 0 ? "generate-parlor-deck" : "repair-parlor-deck" }, maxOutputTokens: 12_000, jsonOutput: true, ct);
             }
             catch (AiException) when (deck.Count > 0)
             {
@@ -94,7 +104,8 @@ public sealed class ParlorDeckWriter(AiGateway ai)
         Title = deck.Title.Length > 0 ? deck.Title : more.Title,
         DoodleRelay = [.. deck.DoodleRelay, .. more.DoodleRelay ?? []], FlockTogether = [.. deck.FlockTogether, .. more.FlockTogether ?? []],
         BlendIn = [.. deck.BlendIn, .. more.BlendIn ?? []], SlipUp = [.. deck.SlipUp, .. more.SlipUp ?? []],
-        MindTheButler = [.. deck.MindTheButler, .. more.MindTheButler ?? []],
+        MindTheButler = [.. deck.MindTheButler, .. more.MindTheButler ?? []], RingForService = [.. deck.RingForService, .. more.RingForService ?? []],
+        BestServedWitty = [.. deck.BestServedWitty, .. more.BestServedWitty ?? []], NobodyLeaves = [.. deck.NobodyLeaves, .. more.NobodyLeaves ?? []], PinchOfTruth = [.. deck.PinchOfTruth, .. more.PinchOfTruth ?? []], SomewhereBetween = [.. deck.SomewhereBetween, .. more.SomewhereBetween ?? []],
     }).Tidied();
 
     private static string TitleFrom(string about)
@@ -133,7 +144,12 @@ public sealed class ParlorDeckWriter(AiGateway ai)
           "flockTogether": ["a question, at most {{{PromptDeck.MaxLength}}} characters"],
           "blendIn": [{"topic": "at most {{{TopicDeck.MaxLength}}} characters", "words": ["exactly {{{TopicDeck.WordsPerTopic}}} words, at most {{{TopicDeck.MaxLength}}} characters each"]}],
           "slipUp": ["a phrase to describe, at most {{{SlipDeck.MaxPhrase}}} characters"],
-          "mindTheButler": ["a word for a door, at most {{{WordDeck.MaxLength}}} characters"]
+          "mindTheButler": ["a word for a door, at most {{{WordDeck.MaxLength}}} characters"],
+          "ringForService": [{"question": "at most {{{TriviaCard.MaxQuestion}}} characters", "answer": "at most {{{TriviaCard.MaxAnswer}}} characters", "wrong": ["exactly {{{TriviaCard.WrongAnswers}}}, at most {{{TriviaCard.MaxAnswer}}} characters each"], "note": "one more true thing about it, at most {{{TriviaCard.MaxNote}}} characters"}],
+          "bestServedWitty": ["a prompt for a funny answer, at most {{{WitDeck.MaxLength}}} characters"],
+          "nobodyLeaves": ["something that goes missing, at most {{{HouseDeck.MaxLoot}}} characters"],
+          "pinchOfTruth": [the same fields as ringForService],
+          "somewhereBetween": ["one end / the other end, with a space on both sides of the slash, at most {{{Scale.MaxEnd}}} characters each"]
         }
 
         - doodleRelay: people draw these badly, and others guess. Something you can see, and two things that don't belong
@@ -146,5 +162,23 @@ public sealed class ParlorDeckWriter(AiGateway ai)
           "Blue" is over at once.
         - mindTheButler: people give one-word clues that fit several of these at once. Things and places, one word each if you
           can, and the more a word can mean the better: "Wave", "Key", "Port". All different things: "Beach" or "Seaside", not both.
+        - ringForService: trivia with one right answer, which the host checks before playing. Ask only what you're sure of, and
+          what doesn't change from year to year: how things work, where they come from, what words mean. About the places, food,
+          animals and hobbies of the evening, or about what the host wrote, and never a guess about the people. The wrong
+          answers are the kind somebody would believe, and clearly wrong. Nobody has to be an expert: half the room should know it.
+        - bestServedWitty: two people each write a short answer, and the others vote for the funnier one. The prompt sets up
+          the joke and leaves the punch line to them, so it must have a hundred answers and never be funny all by itself:
+          "The worst thing to hear from your tour guide". Never ask for a joke about one of the people.
+        - nobodyLeaves: a whodunit in a locked house, where something goes missing every night. Things a thief could really
+          carry off and somebody would really miss, the sillier the better, as they'd be in a list: "the last clean towel",
+          "Dad's car keys". Never money, medicine or anything that would worry somebody.
+        - pinchOfTruth: a question whose true answer nobody would believe. Everyone makes up another, and then looks for the true
+          one. Only two kinds: odd facts that are well known to be true, about the places, food, animals or hobbies of the
+          evening, and things the host wrote down about the people, in the host's own words. Never make up anything about them:
+          with nothing to go on, write only the first kind, and fewer if you aren't sure. The answer is a word or a few, and
+          the question doesn't give it away. The wrong answers are as odd as the true one, and not true.
+        - somewhereBetween: two opposites, and people name something that belongs at a point between them. Matters of opinion,
+          where a hundred things fit anywhere on the line: "Useless on a beach / Vital on a beach", "Dad would hate it / Dad
+          would love it". Never a yes or no, and never a judgment about how somebody looks or is.
         """;
 }

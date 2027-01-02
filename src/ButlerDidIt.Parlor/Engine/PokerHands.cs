@@ -56,5 +56,5 @@ public static class PokerHands
         return new(kind, score, name);
     }
 
-    private static string Many(int rank) => Cards.RankName(rank) + (rank == 6 ? "es" : "s");
+    private static string Many(int rank) => Cards.RankNames(rank);
 }

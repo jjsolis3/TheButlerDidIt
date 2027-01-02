@@ -73,6 +73,11 @@ public sealed class BlackjackRound : ICardGame
     [JsonIgnore]
     public bool IsLastHand => LastCalled || Hand >= Hands;
 
+    [JsonIgnore]
+    public bool HandIsOver => Stage == BlackjackStage.Settled;
+
+    public void CallOff() => (Stage, Deadline) = (BlackjackStage.Scores, null);
+
     /// <summary>Nothing is handed in when the time runs out, so it only has to let a tap made in time arrive.</summary>
     [JsonIgnore]
     public TimeSpan Grace => TimeSpan.FromSeconds(1);

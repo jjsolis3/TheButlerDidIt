@@ -122,7 +122,11 @@ public class TelemetryTests(TelemetryFactory app) : IClassFixture<TelemetryFacto
     [Fact]
     public async Task Requests_are_traced_without_who_made_them_and_uptime_checks_are_left_out()
     {
+        // .NET's traces are process-wide: this server's list also gets the requests that other tests make to theirs at the
+        // same time. So these say which trace they belong to, in the standard header for it, and only that one is looked at.
+        var mine = ActivityTraceId.CreateRandom();
         var client = app.CreateClient();
+        client.DefaultRequestHeaders.Add("traceparent", $"00-{mine}-{ActivitySpanId.CreateRandom()}-01");
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/themes");
         request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (iPhone)");
         (await client.SendAsync(request)).EnsureSuccessStatusCode();
@@ -131,8 +135,8 @@ public class TelemetryTests(TelemetryFactory app) : IClassFixture<TelemetryFacto
         Assert.False((await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("nobody@example.com", "wrong-password"))).IsSuccessStatusCode);
         app.Services.GetRequiredService<TracerProvider>().ForceFlush();
 
-        Activity[] traces;
-        lock (app.Traces) traces = [.. app.Traces];
+        Activity?[] heard = [.. app.Traces]; // another test may be adding to it right now, and then the last one is still empty
+        var traces = heard.OfType<Activity>().Where(a => a.TraceId == mine).ToList();
         var themes = Assert.Single(traces, a => a.GetTagItem("url.path") as string == "/api/themes");
         Assert.Equal("GET /api/themes", themes.DisplayName);
         Assert.Null(themes.GetTagItem("client.address"));

@@ -17,7 +17,8 @@ namespace ButlerDidIt.Parlor.Engine;
 ///   players who did put in more.
 /// - Out of chips is out of the game. It's over when one player has everything, after the last hand, or when the host
 ///   says this hand is the last.
-/// - Time running out checks when that's free and folds when it isn't.
+/// - Time running out checks when that's free and folds when it isn't. A bot's turn (#181) is over when its time is, too:
+///   that's when it makes its move.
 /// </summary>
 public static class Poker
 {
@@ -52,10 +53,11 @@ public static class Poker
 
     internal static PokerRound Deal(ParlorState s, CardTable? choice, SeededRandom rng, DateTimeOffset now)
     {
-        var table = rng.Pick(s.Players, s.Players.Count); // where people sit is luck too
+        var seats = Bots.Table(s, choice);
+        var table = rng.Pick(seats, seats.Count); // where people sit is luck too
         var r = new PokerRound
         {
-            Seats = table.Select(p => new RoundSeat(p.SeatId, p.Name)).ToList(),
+            Seats = table,
             Players = table.Select(p => new PokerPlayer { SeatId = p.SeatId, Chips = StartWith }).ToList(),
             Hands = choice is null ? UsualHands : choice.Hands,
             Hints = choice?.Hints ?? true,
@@ -181,7 +183,7 @@ public static class Poker
             {
                 r.Up = next.SeatId;
                 var time = TimeToMove(s.Pace);
-                r.Deadline = now + (next.Away && time > TimeForTheAway ? TimeForTheAway : time);
+                r.Deadline = now + (Bots.IsBot(r, next.SeatId) ? Bots.Thinks : next.Away && time > TimeForTheAway ? TimeForTheAway : time);
                 return;
             }
             if (r.Shown == r.Board.Count) { EndHand(r, s, now); return; }
@@ -205,8 +207,16 @@ public static class Poker
     {
         if (r.Stage == PokerStage.HandOver) { Next(r, s, now); return; }
         var p = Find(r, r.Up!.Value)!;
-        p.Away = true;
-        Do(r, p, r.Bet > p.Street ? PokerMove.Fold : PokerMove.Check);
+        if (Bots.IsBot(r, p.SeatId))
+        {
+            var advice = CardHints.Poker(r, p);
+            Do(r, p, advice.Move, advice.To);
+        }
+        else
+        {
+            p.Away = true;
+            Do(r, p, r.Bet > p.Street ? PokerMove.Fold : PokerMove.Check);
+        }
         Advance(r, s, p.SeatId, now);
     }
 
@@ -289,6 +299,6 @@ public static class Poker
         if (!r.IsLastHand) { DealHand(r, s, now); return; }
         (r.Stage, r.Deadline) = (PokerStage.Scores, null);
         // By chips; then, among those who are out, whoever lasted longest, and had more when they went.
-        Chips.Award(s, r.Points, r.Players.Where(p => !p.Gone).Select(p => (p.SeatId, (p.Chips, p.OutIn ?? int.MaxValue, p.Began))));
+        CardPlaces.Award(s, r.Points, r.Players.Where(p => !p.Gone).Select(p => (p.SeatId, (p.Chips, p.OutIn ?? int.MaxValue, p.Began))));
     }
 }

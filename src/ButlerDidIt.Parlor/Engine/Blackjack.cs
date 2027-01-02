@@ -17,6 +17,7 @@ namespace ButlerDidIt.Parlor.Engine;
 /// - Cards come from a shoe of 4, 6 or 8 packs, as in a casino. It's shuffled again between two hands, once less than a
 ///   quarter of it is left. So a card that has been played won't come again for a while, and counting them works.
 /// - Whoever runs out gets a few chips on the house: they're only a score, and nobody should have to sit and watch.
+/// - Bots (#181) bet when everybody else has, and play their hand as soon as they have it. Nobody ever waits for one.
 /// </summary>
 public static class Blackjack
 {
@@ -62,15 +63,19 @@ public static class Blackjack
         _ => TimeSpan.FromSeconds(12),
     };
 
-    internal static BlackjackRound Deal(ParlorState s, CardTable? choice, DateTimeOffset now) => new()
+    internal static BlackjackRound Deal(ParlorState s, CardTable? choice, DateTimeOffset now)
     {
-        Hands = choice is null ? UsualHands : choice.Hands,
-        Decks = choice?.Decks ?? UsualDecks,
-        Hints = choice?.Hints ?? true,
-        Seats = s.Players.Select(p => new RoundSeat(p.SeatId, p.Name)).ToList(),
-        Players = s.Players.Select(p => new BlackjackPlayer { SeatId = p.SeatId, Chips = StartWith }).ToList(),
-        Deadline = now + TimeToBet(s.Pace),
-    };
+        var seats = Bots.Table(s, choice);
+        return new()
+        {
+            Hands = choice is null ? UsualHands : choice.Hands,
+            Decks = choice?.Decks ?? UsualDecks,
+            Hints = choice?.Hints ?? true,
+            Seats = seats,
+            Players = seats.Select(x => new BlackjackPlayer { SeatId = x.SeatId, Chips = StartWith }).ToList(),
+            Deadline = now + TimeToBet(s.Pace),
+        };
+    }
 
     // ------------------------------------------------------------------ counting
 
@@ -115,20 +120,29 @@ public static class Blackjack
         if (c.Chips > p.Chips) throw new GameRuleException($"You have {p.Chips} chips.");
         p.Bet = c.Chips;
         p.Chips -= c.Chips;
-        if (r.Players.All(x => x.Bet is not null)) CloseBets(r, s, c.Now);
+        if (EveryoneHasBet(r)) CloseBets(r, s, c.Now);
     }
+
+    private static bool EveryoneHasBet(BlackjackRound r) => r.Players.All(p => p.Bet is not null || Bots.IsBot(r, p.SeatId));
 
     /// <summary>The cards go out to everyone who bet.</summary>
     private static void CloseBets(BlackjackRound r, ParlorState s, DateTimeOffset now)
     {
+        if (r.Players.All(p => p.Bet is null)) { Next(r, s, now); return; }
+        foreach (var bot in r.Players.Where(p => Bots.IsBot(r, p.SeatId)))
+        {
+            bot.Bet = Bots.Bet(bot.Chips);
+            bot.Chips -= bot.Bet.Value;
+        }
         var playing = r.Players.Where(p => p.Bet is not null).ToList();
-        if (playing.Count == 0) { Next(r, s, now); return; }
         if (r.Shoe.Count < r.Decks * Cards.Pack.Count / 4) Shuffle(r, s);
         foreach (var p in playing) p.Hands = [new BlackjackHand { Bet = p.Bet!.Value, Cards = [Draw(r, s), Draw(r, s)] }];
         r.House = [Draw(r, s), Draw(r, s)];
         r.Stage = BlackjackStage.Playing;
         r.Deadline = now + TimeToPlay(s.Pace);
         foreach (var hand in playing.Select(p => p.Hands[0])) hand.Done = IsNatural(hand.Cards) || IsNatural(r.House);
+        foreach (var bot in playing.Where(p => Bots.IsBot(r, p.SeatId)))
+            while (CardHints.Blackjack(r, bot) is { } advice) Do(r, s, bot, advice.Move);
         SettleIfDone(r, s, now);
     }
 
@@ -136,9 +150,15 @@ public static class Blackjack
     {
         var p = Find(r, c.SeatId) ?? throw new GameRuleException("You're in from the next round.");
         if (!Moves(r, p).Contains(c.Move)) throw new GameRuleException(Active(r, p) is null ? "You're done with this hand." : "You can't do that with this hand.");
+        Do(r, s, p, c.Move);
+        SettleIfDone(r, s, c.Now);
+    }
+
+    private static void Do(BlackjackRound r, ParlorState s, BlackjackPlayer p, BlackjackMove move)
+    {
         var hand = Active(r, p)!;
         p.Step++;
-        switch (c.Move)
+        switch (move)
         {
             case BlackjackMove.Hit:
                 hand.Cards.Add(Draw(r, s));
@@ -166,7 +186,6 @@ public static class Blackjack
                 break;
         }
         foreach (var h in p.Hands) h.Done |= Count(h.Cards).Total >= 21; // nothing left to decide
-        SettleIfDone(r, s, c.Now);
     }
 
     internal static void TimeIsUp(BlackjackRound r, ParlorState s, DateTimeOffset now)
@@ -185,7 +204,7 @@ public static class Blackjack
         r.Seats.RemoveAll(x => x.SeatId == seatId);
         if (r.IsOver) return;
         if (r.Players.Count == 0) Finish(r, s);
-        else if (r.Stage == BlackjackStage.Betting && r.Players.All(p => p.Bet is not null)) CloseBets(r, s, now);
+        else if (r.Stage == BlackjackStage.Betting && EveryoneHasBet(r)) CloseBets(r, s, now);
         else if (r.Stage == BlackjackStage.Playing) SettleIfDone(r, s, now);
     }
 
@@ -253,7 +272,7 @@ public static class Blackjack
     {
         r.Stage = BlackjackStage.Scores;
         r.Deadline = null;
-        Chips.Award(s, r.Points, r.Players.Select(p => (p.SeatId, p.Chips)));
+        CardPlaces.Award(s, r.Points, r.Players.Select(p => (p.SeatId, p.Chips)));
     }
 
     private static string Draw(BlackjackRound r, ParlorState s)

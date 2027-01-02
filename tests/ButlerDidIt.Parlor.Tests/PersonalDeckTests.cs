@@ -169,7 +169,8 @@ public class PersonalDeckTests
     {
         // Trying a deck out before the party mustn't use it up: only ours are remembered, and the server says which those are.
         Assert.Empty(Decks.CardsFor(ContentRating.Family).Intersect(Mexico().DoodleRelay));
-        Assert.Equal(Decks.DoodleRelay.Family.Count + Decks.FlockTogether.Family.Count + Decks.BlendIn.Family.Count + Decks.SlipUp.Family.Count + Decks.SlipUp.Rules.Count + Decks.MindTheButler.Family.Count,
+        Assert.Equal(Decks.DoodleRelay.Family.Count + Decks.FlockTogether.Family.Count + Decks.BlendIn.Family.Count + Decks.SlipUp.Family.Count + Decks.SlipUp.Rules.Count + Decks.MindTheButler.Family.Count + Decks.RingForService.Family.Count + Decks.BestServedWitty.Family.Count
+            + Decks.NobodyLeaves.Houses.Count + Decks.NobodyLeaves.Family.Count + Decks.PinchOfTruth.Family.Count + Decks.SomewhereBetween.Family.Count,
             Decks.CardsFor(ContentRating.Family).Count());
     }
 
@@ -193,6 +194,14 @@ public class PersonalDeckTests
             ],
             SlipUp = ["Knitting", new string('y', 31), "Apple pie"],
             MindTheButler = ["Garden", "The gardens", "Bingo.", new string('z', 17), "Beer"],
+            RingForService =
+            [
+                new(" What does she\ngrow?", "Roses.", ["rose", "Tulips", "tulip", "Herbs", "Leeks", "Weeds"], "  "),
+                new("what does she grow", "Nothing", ["Cacti", "Ferns", "Moss"]),
+                new("Too few?", "Yes", ["No", "nope", new string('w', 41)]),
+                new("What's in her glass?", "Wine", ["Water", "Juice", "Milk"]),
+                null!,
+            ],
         }.Tidied();
 
         Assert.Equal("Grandma's 70th", deck.Title);
@@ -201,6 +210,8 @@ public class PersonalDeckTests
         Assert.Equal(("In her kitchen", 16), (Assert.Single(deck.BlendIn).Topic, deck.BlendIn[0].Words.Count));
         Assert.Equal(["Knitting", "Apple pie"], deck.SlipUp);
         Assert.Equal(["Garden", "Bingo"], deck.MindTheButler);
+        var question = Assert.Single(deck.RingForService); // only three wrong ones are kept, none of them the answer in other words
+        Assert.Equal(("What does she grow?", "Roses", "Tulips, Herbs, Leeks", (string?)null), (question.Question, question.Answer, string.Join(", ", question.Wrong), question.Note));
         Assert.Empty(deck.Problems());
         // For grown-ups the beer stays.
         Assert.Contains("A beer fountain", (new PersonalDeck { Title = "x", Rating = ContentRating.Mature, DoodleRelay = ["A beer fountain"] }).Tidied().DoodleRelay);
@@ -209,7 +220,7 @@ public class PersonalDeckTests
     [Fact]
     public void Tidying_survives_whatever_an_ai_sends()
     {
-        var odd = GameJson.Deserialize<PersonalDeck>("""{"title":null,"doodleRelay":null,"blendIn":[{"topic":null,"words":null},null,{"topic":"Ok","words":[null]}],"slipUp":["Fine"]}""").Tidied();
+        var odd = GameJson.Deserialize<PersonalDeck>("""{"title":null,"doodleRelay":null,"blendIn":[{"topic":null,"words":null},null,{"topic":"Ok","words":[null]}],"slipUp":["Fine"],"ringForService":[null,{"question":null,"answer":null,"wrong":null}]}""").Tidied();
         Assert.Equal(("", 1), (odd.Title, odd.Count));
         Assert.Equal(PersonalDeck.MaxCards, new PersonalDeck { SlipUp = Enumerable.Range(0, 500).Select(i => $"Card {i}").ToList() }.Tidied().SlipUp.Count);
     }
@@ -221,6 +232,7 @@ public class PersonalDeckTests
         {
             Title = "", DoodleRelay = [new string('x', 61), "Twice", "twice"], BlendIn = [new("Too few", ["Rose"])],
             SlipUp = Enumerable.Range(0, 201).Select(i => $"Card {i}").ToList(), MindTheButler = ["Rose", "rose", "Roses"],
+            RingForService = [new("Who won?", "Ana", ["Luis", ""])],
         }.Problems().ToList();
         Assert.Contains(problems, p => p.Contains("name of 1–60"));
         Assert.Contains(problems, p => p.Contains("must be 1–60 characters"));
@@ -228,6 +240,7 @@ public class PersonalDeckTests
         Assert.Contains(problems, p => p.Contains("“Too few” needs 16 words, and has 1"));
         Assert.Contains(problems, p => p.Contains("Slip-Up: at most 200 cards"));
         Assert.Equal(["“Rose” is in Mind the Butler twice", "“Rose” and “Roses” in Mind the Butler are the same word"], problems.Where(p => p.Contains("Mind the Butler")));
+        Assert.Contains(problems, p => p.Contains("“Who won?” needs 3 wrong answers, and has 2"));
         Assert.Contains("the deck is empty", new PersonalDeck { Title = "Nothing" }.Problems());
         // A host may say what our own Family decks may not.
         Assert.Empty(new PersonalDeck { Title = "Mexico", DoodleRelay = ["The Day of the Dead parade"] }.Problems());
@@ -236,9 +249,11 @@ public class PersonalDeckTests
     [Fact]
     public void Trimming_drops_empty_lines_and_changes_nothing_else()
     {
-        var deck = new PersonalDeck { Title = " Ours ", DoodleRelay = [" One ", "", "   ", "one"], BlendIn = [new("", []), new(" Topic ", [" a ", ""])] }.Trimmed();
+        var deck = new PersonalDeck { Title = " Ours ", DoodleRelay = [" One ", "", "   ", "one"], BlendIn = [new("", []), new(" Topic ", [" a ", ""])],
+            RingForService = [new("", " ", [""]), new(" Who? ", " Ana ", [" Luis ", ""], " ")] }.Trimmed();
         Assert.Equal("Ours", deck.Title);
         Assert.Equal(["One", "one"], deck.DoodleRelay);
         Assert.Equal(("Topic", 1), (Assert.Single(deck.BlendIn).Topic, deck.BlendIn[0].Words.Count));
+        Assert.Equal(("Who?", "Ana", "Luis", (string?)null), (Assert.Single(deck.RingForService).Question, deck.RingForService[0].Answer, Assert.Single(deck.RingForService[0].Wrong), deck.RingForService[0].Note));
     }
 }

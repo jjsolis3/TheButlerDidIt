@@ -1540,6 +1540,8 @@ export interface ParlorGame {
   maxPlayers: number
   /** Not offered at Family parties (#165) */
   adultsOnly: boolean
+  /** The app can play for empty chairs (#181) */
+  hasBots: boolean
 }
 
 export type ParlorPhase = 'lobby' | 'playing' | 'finished'
@@ -1565,6 +1567,24 @@ export interface PersonalDeck {
   blendIn: WordGrid[]
   slipUp: string[]
   mindTheButler: string[]
+  ringForService: TriviaCard[]
+  /** Prompts for a funny answer */
+  bestServedWitty: string[]
+  /** Things that go missing in Nobody Leaves This House */
+  nobodyLeaves: string[]
+  /** Questions for A Pinch of Truth: what's true, and what the house makes up about it */
+  pinchOfTruth: TriviaCard[]
+  /** Lines between two opposites: "Cold / Hot" */
+  somewhereBetween: string[]
+}
+
+/** A question for Ring for Service or A Pinch of Truth, with its right answer and three wrong ones. */
+export interface TriviaCard {
+  question: string
+  answer: string
+  wrong: string[]
+  /** One more true thing about it, to go with the answer */
+  note?: string | null
 }
 
 export interface ParlorDeckSummary {
@@ -1621,6 +1641,13 @@ export interface ParlorStageView {
   butler: ButlerView | null
   blackjack: BlackjackView | null
   poker: PokerView | null
+  ring: RingView | null
+  wit: WitView | null
+  house: HouseView | null
+  pinch: PinchView | null
+  between: BetweenView | null
+  eights: EightsView | null
+  cheat: CheatView | null
   /** The standings of the host's season, tonight included (#167). Only between rounds and at the end; null without a season */
   season: SeasonView | null
   /** There's something for the recap to tell */
@@ -1795,6 +1822,20 @@ export interface ParlorPlayerScreen {
   cards: PokerCardsView | null
   /** Doodle Relay: the guesses on the open pad that this player still has to vote on */
   toJudge: RelayGuessView[]
+  /** Ring for Service: this player's bell, and the answers once they've rung it; null when they aren't in the round */
+  bell: RingBellView | null
+  /** Best Served Witty: what this player still has to write, and their vote; null when they aren't in the round */
+  wit: WitPartView | null
+  /** Nobody Leaves This House: who this player is, and what they can do now; null when they aren't in the round */
+  house: HousePartView | null
+  /** A Pinch of Truth: what this player made up, and what they believe; null when they aren't in the round */
+  pinch: PinchPartView | null
+  /** Somewhere Between: this player's lines with their hidden points, and their marker; null when they aren't in the round */
+  between: BetweenPartView | null
+  /** Crazy Eights: this player's own cards, and what they can do now; null when they aren't in the game */
+  eights: EightsHandView | null
+  /** Cheat: the same */
+  cheat: CheatHandView | null
 }
 
 /** A playing card: its rank, then its suit. "QS" is the queen of spades, and "TH" the ten of hearts. */
@@ -1829,12 +1870,15 @@ export interface BlackjackView {
 export interface CardHint {
   title: string
   why: string
-  winsIn100: number
+  /** How often it works out, where that can be worked out */
+  winsIn100: number | null
 }
 
 export interface BlackjackSeatView {
   seatId: string
   name: string
+  /** The app plays for this chair (#181) */
+  bot: boolean
   /** In front of them: what they've bet has left it */
   chips: number
   bet: number | null
@@ -1904,6 +1948,8 @@ export interface PokerView {
 export interface PokerSeatView {
   seatId: string
   name: string
+  /** The app plays for this chair (#181) */
+  bot: boolean
   chips: number
   /** Put in during this betting round */
   bet: number
@@ -1944,6 +1990,127 @@ export interface PokerCardsView {
   /** The hand is over, and nobody has seen their cards */
   canShow: boolean
   canGoOn: boolean
+}
+
+/** Somebody at the table in Crazy Eights or Cheat (#181). */
+export interface CardHolderView {
+  seatId: string
+  name: string
+  /** The app plays for this chair */
+  bot: boolean
+  /** How many cards they have. Which ones is their own business */
+  count: number
+  /** Cheat: they've let it go, or nobody waits for them */
+  done: boolean
+  /** Let their time run out, and hasn't been back */
+  away: boolean
+  /** What they've been left with so far in this game: the fewest wins */
+  against: number
+  /** What this hand added to it, once it's over */
+  added: number | null
+  /** What they have left, once the hand is over */
+  cards: CardCode[] | null
+  /** Once the game is over: what it gave them */
+  points: number | null
+}
+
+export type SuitCode = 'S' | 'H' | 'D' | 'C'
+export type EightsStageName = 'playing' | 'handOver' | 'scores'
+
+/** A game of Crazy Eights (#181). Nobody's cards are in it until the hand is over, nor what anybody has drawn. */
+export interface EightsView {
+  stage: EightsStageName
+  hand: number
+  hands: number | null
+  last: boolean
+  hints: boolean
+  deadline: string | null
+  /** The card on the pile */
+  top: CardCode
+  /** The suit that was asked for with an eight */
+  asked: SuitCode | null
+  /** How many cards are left to draw */
+  stock: number
+  up: string | null
+  /** Whoever is up has drawn a card, and can still lay one */
+  hasDrawn: boolean
+  lastPlay: { seatId: string; move: 'laid' | 'drew' | 'passed'; card: CardCode | null } | null
+  /** Who got rid of everything, once the hand is over; null when nobody could go on */
+  wentOut: string | null
+  /** In the order they sit */
+  players: CardHolderView[]
+}
+
+/** For this player's own phone only. */
+export interface EightsHandView {
+  round: number
+  hand: number
+  /** Sent back with the next move */
+  turn: number
+  cards: CardCode[]
+  isUp: boolean
+  /** Which of their cards they can lay, when it's their turn */
+  fits: CardCode[]
+  canDraw: boolean
+  /** What they've just drawn */
+  drawn: CardCode | null
+  canGoOn: boolean
+}
+
+export type CheatStageName = 'playing' | 'doubting' | 'turned' | 'handOver' | 'scores'
+
+/** A game of Cheat (#181). What's in the pile is in nobody's view, and what was put down only once it's been turned over. */
+export interface CheatView {
+  stage: CheatStageName
+  hand: number
+  hands: number | null
+  last: boolean
+  hints: boolean
+  deadline: string | null
+  /** Sent back to go on from the turned cards */
+  turn: number
+  /** What the cards are supposed to be this turn, as it's printed on a card: "K" */
+  rank: string
+  /** How many cards are on the table, without the ones that were just put down */
+  pile: number
+  up: string | null
+  claim: CheatClaimView | null
+  /** Who got rid of everything, once the hand is over; null when it had gone on for long enough */
+  wentOut: string | null
+  players: CardHolderView[]
+}
+
+export interface CheatClaimView {
+  seatId: string
+  name: string
+  /** What they say it is */
+  rank: string
+  count: number
+  /** What it is, and whether that's the same. Null until somebody doubts it */
+  cards: CardCode[] | null
+  true: boolean | null
+  /** Who doubted it */
+  by: string | null
+  /** Who was wrong, and took this many cards */
+  took: string | null
+  tookCards: number
+}
+
+/** For this player's own phone only. */
+export interface CheatHandView {
+  round: number
+  hand: number
+  turn: number
+  cards: CardCode[]
+  isUp: boolean
+  /** What they have to put down when it's their turn: now, or the next time */
+  rank: string | null
+  /** How many they can put down at once */
+  most: number
+  /** There's something on the table they can still doubt or let go */
+  canDoubt: boolean
+  canGoOn: boolean
+  canStartNext: boolean
 }
 
 export interface RelayTaskView {
@@ -2133,6 +2300,267 @@ export interface ButlerPartView {
   plan: { door: number; kind: DoorKind; side: number | null }[]
   /** Enough people are pointing at what they're pointing at */
   canOpen: boolean
+}
+
+export type RingStageName = 'ready' | 'asking' | 'answering' | 'told' | 'scores'
+
+/** A round of Ring for Service on the TV (#176). */
+export interface RingView {
+  stage: RingStageName
+  /** Which question it is, from 0 (-1 before the first): sent back with every tap */
+  number: number
+  count: number
+  /** All of it while it's going up: every screen shows the words in step. Once somebody rings early, only as far as it got */
+  question: string | null
+  /** There's more to come: somebody rang before the end */
+  cut: boolean
+  /** When its first word went up; null when it's all there, or has stopped */
+  askedAt: string | null
+  msPerWord: number
+  deadline: string | null
+  /** Who's answering */
+  rangBy: string | null
+  rangByName: string | null
+  /** What it isn't, and who thought so. `answer` is null when they ran out of time */
+  tries: { name: string; answer: string | null }[]
+  /** The right answer, once it's told, with a line about it */
+  answer: string | null
+  note: string | null
+  gotBy: string | null
+  gotByName: string | null
+  /** out: has had their try at this question, or doesn't know it. points: once the round is over, what it gave them */
+  seats: { seatId: string; name: string; tips: number; out: boolean; points: number | null }[]
+  /** Too few people were left to play on */
+  cutShort: boolean
+}
+
+/** A player's bell. */
+export interface RingBellView {
+  round: number
+  question: number
+  /** How many wrong answers there have been: sent back with the ring */
+  try: number
+  canRing: boolean
+  /** For whoever rang: the answers to pick from. Empty for everyone else */
+  choices: { number: number; text: string }[]
+  /** There's no clock, so anyone can go on to the next question */
+  canGoOn: boolean
+}
+
+export type HouseStageName = 'night' | 'day' | 'verdict' | 'scores'
+export type HousePart = 'guest' | 'culprit' | 'inspector' | 'housekeeper'
+
+/** A game of Nobody Leaves This House on the TV (#178): only what everybody in the room may know. */
+export interface HouseView {
+  stage: HouseStageName
+  house: string
+  /** Why nobody can leave it */
+  why: string
+  /** Which night it is, or the day after it, from 1: sent back with every tap */
+  night: number
+  /** How many the storm lasts */
+  nights: number
+  deadline: string | null
+  /** What has gone missing so far */
+  loot: string[]
+  /** How many there were at the start */
+  culprits: number
+  /** How many have tapped a name tonight, out of everyone upstairs. Never who */
+  tapped: number
+  upstairs: number
+  /** What the last night brought. By day, until the next night */
+  news: { line: string; taken: string | null; part: HousePart | null; suspects: string[] } | null
+  seats: HouseSeatView[]
+  /** Who the vote sent to the cellar, with the verdict. Null when they couldn't agree */
+  sent: { name: string; part: HousePart } | null
+  outcome: 'caught' | 'gotAway' | 'calledOff' | null
+}
+
+export interface HouseSeatView {
+  seatId: string
+  name: string
+  /** What they were. Only for somebody in the cellar, and for everyone once it's over */
+  part: HousePart | null
+  inCellar: boolean
+  /** By day: they've voted. For whom comes with the verdict */
+  voted: boolean
+  /** With the verdict: the name they voted for, or "nobody" */
+  vote: string | null
+  /** From the cellar: whom they suspect */
+  knock: string | null
+  points: number | null
+}
+
+/** A player's own part in it, and what they know that nobody else does. */
+export interface HousePartView {
+  round: number
+  night: number
+  part: HousePart
+  /** What they tap tonight does nothing yet */
+  practice: boolean
+  /** For a culprit: who's in it with them */
+  partners: string[]
+  /** For the inspector: what they've found out */
+  findings: { night: number; name: string; culprit: boolean }[]
+  /** For the housekeeper: who'd be in the cellar without them */
+  saved: string[]
+  canTap: boolean
+  /** Whom they tapped tonight */
+  tapped: string | null
+  /** For the housekeeper: whom they can't sit with again */
+  notTonight: string | null
+  canVote: boolean
+  canKnock: boolean
+  knock: string | null
+  /** Anyone can go on from the verdict, since there's no clock to do it */
+  canGoOn: boolean
+}
+
+export type WitStageName = 'writing' | 'voting' | 'counted' | 'scores'
+
+/** A round of Best Served Witty on the TV (#177). */
+export interface WitView {
+  stage: WitStageName
+  /** Which course is being served, from 0 (-1 while everyone writes): sent back with every tap */
+  number: number
+  count: number
+  deadline: string | null
+  prompt: string | null
+  answers: WitAnswerView[]
+  /** Only one of them had an answer, so there was no vote */
+  uncontested: boolean
+  /** Never who: whoever isn't a voter wrote one of the answers */
+  votesIn: number
+  voters: number
+  /** done: while everyone writes, they've answered all of theirs. points: once the round is over, what it gave them */
+  seats: { seatId: string; name: string; done: boolean; laughs: number; points: number | null }[]
+  /** Too few people were left to vote */
+  cutShort: boolean
+}
+
+export interface WitAnswerView {
+  number: number
+  /** Null when the host has hidden it, or they had nothing to say */
+  text: string | null
+  hidden: boolean
+  /** They had nothing to say. Only told with the names */
+  blank: boolean
+  /** Who wrote it, and what it got, once the votes are counted */
+  by: string | null
+  laughs: number | null
+}
+
+export interface WitPartView {
+  round: number
+  /** This player's prompts without an answer yet */
+  toWrite: { course: number; prompt: string }[]
+  /** How many they got in all */
+  prompts: number
+  /** Which answer on the TV is theirs */
+  mine: number | null
+  canVote: boolean
+  vote: number | null
+  /** There's no clock, so anyone can go on from the result */
+  canGoOn: boolean
+}
+
+export type PinchStageName = 'writing' | 'picking' | 'told' | 'scores'
+
+/** A round of A Pinch of Truth on the TV (#179). */
+export interface PinchView {
+  stage: PinchStageName
+  /** Which question it is, from 0: sent back with every tap */
+  number: number
+  count: number
+  deadline: string | null
+  question: string | null
+  /** Once everyone has written: what there is to pick from */
+  options: PinchOptionView[]
+  /** Once it's told: one more true thing about it */
+  note: string | null
+  /** done: they've written, or picked. points: once the round is over, what it gave them */
+  seats: { seatId: string; name: string; done: boolean; pinches: number; points: number | null }[]
+  /** Too few people were left */
+  cutShort: boolean
+}
+
+export interface PinchOptionView {
+  number: number
+  /** Null while the host has it hidden */
+  text: string | null
+  hidden: boolean
+  /** Only once it's told, like who made it up (nobody: the truth, or the house's own) and who picked it */
+  true: boolean | null
+  by: string[]
+  believers: string[]
+}
+
+export interface PinchPartView {
+  round: number
+  canWrite: boolean
+  wrote: string | null
+  /** Which option is theirs, and so can't be picked */
+  mine: number | null
+  canPick: boolean
+  pick: number | null
+  /** There's no clock, so anyone can go on from the result */
+  canGoOn: boolean
+}
+
+export type BetweenStageName = 'writing' | 'placing' | 'shown' | 'scores'
+
+/** A round of Somewhere Between on the TV (#180). */
+export interface BetweenView {
+  stage: BetweenStageName
+  /** Which turn it is, from 0 (-1 while everyone writes): sent back with every tap */
+  number: number
+  count: number
+  deadline: string | null
+  turn: BetweenTurnView | null
+  /** How far from the point a marker can be for 4 marks, 3, 2 and 1 */
+  near: number[]
+  /** done: they've written all of theirs, or put their marker down. points: once the round is over, what it gave them */
+  seats: { seatId: string; name: string; done: boolean; marks: number; points: number | null }[]
+  /** For two, who play together: all the marks there were to get */
+  best: number | null
+  /** There weren't two people left */
+  cutShort: boolean
+}
+
+export interface BetweenTurnView {
+  /** Whoever gave the clue */
+  seatId: string
+  name: string
+  left: string
+  right: string
+  /** Null while the host has it hidden */
+  clue: string | null
+  hidden: boolean
+  /** Where it was, from 0 to 100: only once it's shown, like what the clue was worth and where everybody looked */
+  point: number | null
+  forClue: number | null
+  markers: BetweenMarkerView[]
+}
+
+export interface BetweenMarkerView {
+  seatId: string
+  name: string
+  at: number
+  marks: number
+}
+
+export interface BetweenPartView {
+  round: number
+  /** This player's lines without a clue yet */
+  toWrite: { turn: number; left: string; right: string; point: number }[]
+  /** How many they got in all */
+  lines: number
+  /** While their own clue is on the TV: where its point is */
+  point: number | null
+  canPlace: boolean
+  marker: number | null
+  /** There's no clock, so anyone can go on once it's shown */
+  canGoOn: boolean
 }
 
 export type SlipStageName = 'ready' | 'talking' | 'buzzed' | 'scores'

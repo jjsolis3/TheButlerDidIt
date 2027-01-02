@@ -1,0 +1,1565 @@
+{
+  "family": [
+    {
+      "question": "The first vending machine we know of stood in an Egyptian temple, 2,000 years ago. What did it sell?",
+      "answer": "Holy water",
+      "also": [
+        "Blessed water",
+        "Water"
+      ],
+      "wrong": [
+        "Warm bread",
+        "Lucky beads",
+        "Hair combs"
+      ],
+      "note": "You dropped in a coin, and its weight opened the tap.",
+      "source": "Hero of Alexandria's machines: Smithsonian Magazine"
+    },
+    {
+      "question": "Before there were erasers, what did people use to rub out pencil?",
+      "answer": "Bread",
+      "also": [
+        "Bread crumbs",
+        "Old bread",
+        "Breadcrumbs"
+      ],
+      "wrong": [
+        "A slice of potato",
+        "Goose feathers",
+        "Beeswax"
+      ],
+      "note": "A bit without the crust worked best.",
+      "source": "Eraser: Wikipedia"
+    },
+    {
+      "question": "What did an astronaut smuggle into space in his pocket in 1965?",
+      "answer": "A corned beef sandwich",
+      "also": [
+        "A sandwich",
+        "Sandwich"
+      ],
+      "wrong": [
+        "A harmonica made of chocolate",
+        "His daughter's goldfish",
+        "A can of spray cheese"
+      ],
+      "note": "Crumbs floated all over the capsule, and he was told off for it.",
+      "source": "Gemini 3: NASA"
+    },
+    {
+      "question": "In 1932 the Australian army went to war with something, and lost. What?",
+      "answer": "Emus",
+      "also": [
+        "Emu",
+        "Birds",
+        "Big birds"
+      ],
+      "wrong": [
+        "Rabbits",
+        "Sand dunes",
+        "A very large hedge"
+      ],
+      "note": "The birds split up into small groups and simply ran.",
+      "source": "The Emu War: Australian newspapers of 1932"
+    },
+    {
+      "question": "In 2013, all alone on Mars, what did a rover do?",
+      "answer": "It hummed Happy Birthday to itself",
+      "also": [
+        "Sang happy birthday",
+        "Happy birthday",
+        "Sing happy birthday",
+        "Played happy birthday"
+      ],
+      "wrong": [
+        "It drew a smiley face in the sand",
+        "It drove in a perfect circle",
+        "It waved at its own shadow"
+      ],
+      "note": "It was one year after its landing. It used the motor that shakes soil samples.",
+      "source": "Curiosity rover: NASA Goddard"
+    },
+    {
+      "question": "A knight and officer of the Norwegian King's Guard lives in a zoo in Edinburgh. What is he?",
+      "answer": "A penguin",
+      "also": [
+        "King penguin",
+        "A king penguin"
+      ],
+      "wrong": [
+        "A very old tortoise",
+        "A reindeer",
+        "A parrot"
+      ],
+      "note": "He gets promoted now and then, and inspects the soldiers when they visit.",
+      "source": "Sir Nils Olav: Edinburgh Zoo"
+    },
+    {
+      "question": "In the summer of 1518, hundreds of people in Strasbourg couldn't stop doing something. What?",
+      "answer": "Dancing",
+      "also": [
+        "Dance",
+        "They danced"
+      ],
+      "wrong": [
+        "Laughing",
+        "Sneezing",
+        "Ringing bells"
+      ],
+      "note": "It went on for weeks. The town even hired musicians, which didn't help.",
+      "source": "The dancing plague of 1518: Encyclopaedia Britannica"
+    },
+    {
+      "question": "In 2016 the public could name a new British research ship. Which name got the most votes?",
+      "answer": "Boaty McBoatface",
+      "also": [
+        "Boaty Mc Boatface"
+      ],
+      "wrong": [
+        "The Soggy Biscuit",
+        "Ship Happens",
+        "Sir Floats-a-Lot"
+      ],
+      "note": "The ship got another name, and a little yellow submarine got this one.",
+      "source": "The naming of a polar ship, 2016: BBC News"
+    },
+    {
+      "question": "In the 1700s, what did rich people rent for a party, just to show it off?",
+      "answer": "A pineapple",
+      "also": [
+        "Pineapples"
+      ],
+      "wrong": [
+        "A waterfall",
+        "A giraffe",
+        "Somebody else's grandmother"
+      ],
+      "note": "One could cost as much as a carriage, so most of them were never eaten.",
+      "source": "The pineapple in Britain: BBC News"
+    },
+    {
+      "question": "Before alarm clocks, what did some people in English towns get paid for every morning?",
+      "answer": "Tapping on windows with a long stick",
+      "also": [
+        "Knocking on windows",
+        "Waking people up",
+        "Tapping on windows",
+        "To wake people up"
+      ],
+      "wrong": [
+        "Singing down the chimneys",
+        "Walking a rooster through the streets",
+        "Pulling a string on people's toes"
+      ],
+      "note": "They were called knocker-uppers. Some of them used a pea shooter.",
+      "source": "Knocker-uppers: BBC News"
+    },
+    {
+      "question": "Collecting leeches for doctors was once a job. What did the collectors use as bait?",
+      "answer": "Their own legs",
+      "also": [
+        "Their legs",
+        "Legs",
+        "Themselves"
+      ],
+      "wrong": [
+        "Sugared plums",
+        "Wet socks",
+        "A singing frog"
+      ],
+      "note": "They just walked into the pond, and waited.",
+      "source": "Leech collector: Wikipedia"
+    },
+    {
+      "question": "What is a baby puffin called?",
+      "answer": "A puffling",
+      "also": [
+        "Puffling"
+      ],
+      "wrong": [
+        "A puffet",
+        "A muffin",
+        "A beaklet"
+      ],
+      "note": "In Iceland, children throw lost ones off a cliff, so that they can fly out to sea.",
+      "source": "Puffins: Audubon"
+    },
+    {
+      "question": "What do you call a group of porcupines?",
+      "answer": "A prickle",
+      "also": [
+        "Prickle"
+      ],
+      "wrong": [
+        "An ouch",
+        "A cushion",
+        "A needlework"
+      ],
+      "note": "A group of hedgehogs is an array.",
+      "source": "Collective nouns: Merriam-Webster"
+    },
+    {
+      "question": "What did the first webcam in the world watch, day and night?",
+      "answer": "A coffee pot",
+      "also": [
+        "Coffee pot",
+        "A coffee machine",
+        "Coffee maker",
+        "The coffee"
+      ],
+      "wrong": [
+        "A parking space",
+        "A sleeping professor",
+        "An aquarium"
+      ],
+      "note": "So that nobody at the computer lab walked over there for nothing.",
+      "source": "The Trojan Room coffee pot: University of Cambridge"
+    },
+    {
+      "question": "In 1783 a hot-air balloon took off in front of the French king. Who was in it?",
+      "answer": "A sheep, a duck and a rooster",
+      "also": [
+        "A sheep a rooster and a duck",
+        "Animals",
+        "Farm animals",
+        "A duck a sheep and a rooster"
+      ],
+      "wrong": [
+        "The king's wig and nothing else",
+        "Three cooks and a harp",
+        "The queen's least favorite cousin"
+      ],
+      "note": "They flew for about eight minutes, and landed well.",
+      "source": "The Montgolfier brothers: Encyclopaedia Britannica"
+    },
+    {
+      "question": "An astronaut secretly took something along to play with on the Moon in 1971. What?",
+      "answer": "Golf balls",
+      "also": [
+        "Golf",
+        "A golf club",
+        "A golf ball"
+      ],
+      "wrong": [
+        "A yo-yo",
+        "Marbles",
+        "A kite"
+      ],
+      "note": "He said that the second one went for “miles and miles and miles”. It was forty yards.",
+      "source": "Apollo 14: NASA"
+    },
+    {
+      "question": "What does the Eiffel Tower do every summer?",
+      "answer": "It gets taller",
+      "also": [
+        "Grow",
+        "It grows",
+        "Gets taller",
+        "Grows"
+      ],
+      "wrong": [
+        "It changes color",
+        "It hums in the wind",
+        "It closes for a nap at noon"
+      ],
+      "note": "The iron gets longer in the heat, by up to six inches.",
+      "source": "The Eiffel Tower's own website"
+    },
+    {
+      "question": "A town in Alaska had the same honorary mayor for twenty years. Who was it?",
+      "answer": "A cat",
+      "also": [
+        "The cat",
+        "Cat",
+        "An orange cat"
+      ],
+      "wrong": [
+        "A snowman",
+        "A moose",
+        "A very old canoe"
+      ],
+      "note": "He had his office in the general store, and drank water with catnip out of a glass.",
+      "source": "Mayor Stubbs of Talkeetna: CNN"
+    },
+    {
+      "question": "There's an island in Japan that's overrun with something. What?",
+      "answer": "Rabbits",
+      "also": [
+        "Bunnies",
+        "Rabbit",
+        "Bunny"
+      ],
+      "wrong": [
+        "Umbrellas",
+        "Scarecrows",
+        "Peacocks"
+      ],
+      "note": "There are hundreds, and they run to meet every ferry.",
+      "source": "Okunoshima: BBC News"
+    },
+    {
+      "question": "How did thousands of French soldiers get to the front in September 1914?",
+      "answer": "By taxi",
+      "also": [
+        "Taxi",
+        "Taxis",
+        "In taxis",
+        "Cabs"
+      ],
+      "wrong": [
+        "On roller skates",
+        "By hot-air balloon",
+        "On borrowed cows"
+      ],
+      "note": "Six hundred cabs drove them there from Paris. The drivers left the meter running.",
+      "source": "The taxis of the Marne: Encyclopaedia Britannica"
+    },
+    {
+      "question": "How do cranberry farmers find out which berries are good?",
+      "answer": "They bounce them",
+      "also": [
+        "Bounce",
+        "Bounce them",
+        "They bounce",
+        "By bouncing them"
+      ],
+      "wrong": [
+        "They whistle at them",
+        "They ask a goose",
+        "They roll them down a slide in the dark"
+      ],
+      "note": "There's a pocket of air inside. A soft one just stays where it falls.",
+      "source": "Cape Cod Cranberry Growers' Association"
+    },
+    {
+      "question": "What is a cornicione?",
+      "answer": "The crust around a pizza",
+      "also": [
+        "Pizza crust",
+        "The crust of a pizza",
+        "The edge of a pizza",
+        "Crust"
+      ],
+      "wrong": [
+        "An opera singer's warm-up",
+        "A hat for a Roman statue",
+        "A very small trumpet"
+      ],
+      "note": "A good one is puffy, with a few black spots.",
+      "source": "Rules of the Associazione Verace Pizza Napoletana"
+    },
+    {
+      "question": "What is a snollygoster?",
+      "answer": "A clever person without principles",
+      "also": [
+        "A dishonest person",
+        "A dishonest politician",
+        "A crook",
+        "A politician"
+      ],
+      "wrong": [
+        "A goose that's afraid of water",
+        "A soup made from leftovers",
+        "The last snow of the winter"
+      ],
+      "note": "People mostly used it for politicians.",
+      "source": "Merriam-Webster"
+    },
+    {
+      "question": "What does a gongoozler do all day?",
+      "answer": "Watch boats on a canal",
+      "also": [
+        "Watches boats",
+        "Watch boats",
+        "Stare at boats",
+        "Watch canal boats"
+      ],
+      "wrong": [
+        "Ring bells for the village",
+        "Stir soup in a monastery",
+        "Count sheep for a farmer"
+      ],
+      "note": "The word comes from England's canals. It can be anyone who stares at something for hours.",
+      "source": "Oxford English Dictionary"
+    },
+    {
+      "question": "What is a bumbershoot?",
+      "answer": "An umbrella",
+      "also": [
+        "Umbrella"
+      ],
+      "wrong": [
+        "A bow for rubber arrows",
+        "A slide into a haystack",
+        "A bamboo you can eat"
+      ],
+      "note": "It's American, although everybody thinks it's British.",
+      "source": "Merriam-Webster"
+    },
+    {
+      "question": "What have you got when you have the collywobbles?",
+      "answer": "An upset stomach",
+      "also": [
+        "A stomach ache",
+        "Tummy ache",
+        "A bellyache",
+        "An upset tummy",
+        "Butterflies",
+        "Stomach ache"
+      ],
+      "wrong": [
+        "Two left shoes",
+        "A flat bicycle tire",
+        "Hiccups at a wedding"
+      ],
+      "note": "It can be from nerves, too.",
+      "source": "Merriam-Webster"
+    },
+    {
+      "question": "Where on your body is the philtrum?",
+      "answer": "Between your nose and your lip",
+      "also": [
+        "Under your nose",
+        "Above your lip",
+        "Between the nose and mouth",
+        "The upper lip"
+      ],
+      "wrong": [
+        "Behind your knee",
+        "Between your toes",
+        "At the back of your neck"
+      ],
+      "note": "It's the little groove there. Everybody knows it, and hardly anybody knows its name.",
+      "source": "Merriam-Webster"
+    },
+    {
+      "question": "Where on your body can you find a lunula?",
+      "answer": "On your fingernail",
+      "also": [
+        "Fingernail",
+        "Nails",
+        "Your fingernails",
+        "On your nail",
+        "Fingernails"
+      ],
+      "wrong": [
+        "Inside your ear",
+        "Under your tongue",
+        "On your elbow"
+      ],
+      "note": "It's the white half-moon at the bottom. The name means “little moon”.",
+      "source": "Merriam-Webster"
+    },
+    {
+      "question": "What is griffonage?",
+      "answer": "Terrible handwriting",
+      "also": [
+        "Bad handwriting",
+        "Handwriting",
+        "Messy handwriting",
+        "Sloppy handwriting"
+      ],
+      "wrong": [
+        "The smell of a wet dog",
+        "A meal without any vegetables",
+        "A fight between two birds"
+      ],
+      "note": "You may have seen it on a note from a doctor.",
+      "source": "Merriam-Webster"
+    },
+    {
+      "question": "What is the ferrule of a pencil?",
+      "answer": "The metal bit that holds the eraser",
+      "also": [
+        "The metal part",
+        "The metal",
+        "The metal ring",
+        "Metal bit"
+      ],
+      "wrong": [
+        "The dust when you sharpen it",
+        "The bite marks",
+        "The very tip of the lead"
+      ],
+      "note": "Umbrellas and walking sticks have one as well, at the end.",
+      "source": "Merriam-Webster"
+    },
+    {
+      "question": "The Swedish word “gökotta” means getting up very early in the morning to do something. What?",
+      "answer": "Listen to the birds",
+      "also": [
+        "Hear the birds",
+        "Birdsong",
+        "Listen to birds",
+        "Bird watching"
+      ],
+      "wrong": [
+        "Steal the neighbor's newspaper",
+        "Swim before the ducks do",
+        "Bake bread for a stranger"
+      ],
+      "note": "The “gök” in it is the cuckoo.",
+      "source": "Swedish word of the day: The Local"
+    },
+    {
+      "question": "The old Finnish measure “poronkusema” is how far a reindeer can go without doing something. What?",
+      "answer": "Stopping to pee",
+      "also": [
+        "Peeing",
+        "Pee",
+        "Going to the toilet",
+        "A pee",
+        "Stop to pee"
+      ],
+      "wrong": [
+        "Looking back",
+        "Eating snow",
+        "Being told that it's pretty"
+      ],
+      "note": "It's said to be about four or five miles.",
+      "source": "Slate, Lexicon Valley"
+    },
+    {
+      "question": "In Iceland, a giant cat comes at Christmas for certain people. Which ones?",
+      "answer": "Those who didn't get new clothes",
+      "also": [
+        "People without new clothes",
+        "Without new clothes",
+        "No new clothes"
+      ],
+      "wrong": [
+        "Those who wrapped their presents badly",
+        "Those who sing out of tune",
+        "Those who forgot to feed the birds"
+      ],
+      "note": "So now you know why somebody always gives you socks.",
+      "source": "The Yule Cat: Smithsonian Magazine"
+    },
+    {
+      "question": "Iceland has thirteen Yule Lads. What does the one with the giant nose do?",
+      "answer": "He sniffs at doors",
+      "also": [
+        "Sniff doors",
+        "Sniffs doors",
+        "Sniffing doors",
+        "Sniffs at doorways"
+      ],
+      "wrong": [
+        "He blows out the candles",
+        "He steals handkerchiefs",
+        "He rings doorbells with it"
+      ],
+      "note": "He's looking for the smell of leaf bread. His brothers lick spoons, slam doors and steal sausages.",
+      "source": "The Yule Lads: National Museum of Iceland"
+    },
+    {
+      "question": "On New Year's Eve in Denmark, what do people throw at their friends' front doors?",
+      "answer": "Plates",
+      "also": [
+        "Old plates",
+        "Dishes",
+        "Crockery",
+        "China"
+      ],
+      "wrong": [
+        "Wet sponges",
+        "Pickled herrings",
+        "Left shoes"
+      ],
+      "note": "The bigger the heap in the morning, the more friends you have.",
+      "source": "New Year traditions: Visit Denmark"
+    },
+    {
+      "question": "Every year, the town of Lopburi in Thailand lays out a huge buffet. Who is it for?",
+      "answer": "Monkeys",
+      "also": [
+        "The monkeys",
+        "Monkey"
+      ],
+      "wrong": [
+        "Ghosts",
+        "Elephants",
+        "Tourists who are lost"
+      ],
+      "note": "They get tons of fruit, and have no table manners at all.",
+      "source": "The Lopburi monkey banquet: BBC News"
+    },
+    {
+      "question": "In Lancashire, England, there's a world championship in wrestling in something. In what?",
+      "answer": "Gravy",
+      "also": [
+        "Brown gravy"
+      ],
+      "wrong": [
+        "Cold porridge",
+        "Wet leaves",
+        "Mashed turnips"
+      ],
+      "note": "It's held outside a pub, and the fire brigade hoses everyone down.",
+      "source": "The World Gravy Wrestling Championships: BBC News"
+    },
+    {
+      "question": "Every year in Llanwrtyd Wells, Wales, people with flippers and a snorkel race each other. Through what?",
+      "answer": "A bog",
+      "also": [
+        "A swamp",
+        "A muddy ditch",
+        "Mud",
+        "Bog",
+        "A peat bog"
+      ],
+      "wrong": [
+        "A car wash",
+        "The town fountain",
+        "A pool full of tea"
+      ],
+      "note": "You may not use your arms to swim.",
+      "source": "World Bog Snorkelling Championships: BBC News"
+    },
+    {
+      "question": "A French king of the 1400s was sure that he was made of something. What?",
+      "answer": "Glass",
+      "also": [
+        "Of glass"
+      ],
+      "wrong": [
+        "Butter",
+        "Gold",
+        "Wood"
+      ],
+      "note": "He had iron rods sewn into his clothes, so that he wouldn't break.",
+      "source": "The people who think they are made of glass: BBC News Magazine"
+    },
+    {
+      "question": "In the 1960s, American spies spent millions on training an unlikely kind of spy. What kind?",
+      "answer": "Cats",
+      "also": [
+        "A cat",
+        "Cat"
+      ],
+      "wrong": [
+        "Opera singers",
+        "Ducks",
+        "Grandmothers"
+      ],
+      "note": "It had a microphone in its ear. It got hungry, and wandered off.",
+      "source": "“Acoustic Kitty”: CIA papers made public in 2001"
+    },
+    {
+      "question": "For years the Swedish navy heard strange underwater noises, and thought of enemy submarines. What were they?",
+      "answer": "Fish passing gas",
+      "also": [
+        "Fish farts",
+        "Farting fish",
+        "Herring farts",
+        "Fish farting",
+        "Farts"
+      ],
+      "wrong": [
+        "A lost radio playing waltzes",
+        "Ice cubes the size of houses",
+        "A whale with hiccups"
+      ],
+      "note": "It was herring. The two scientists who worked it out won an Ig Nobel Prize.",
+      "source": "Wahlberg and Westerberg, 2003"
+    },
+    {
+      "question": "How does a male pufferfish impress the ladies?",
+      "answer": "He draws a big circle in the sand",
+      "also": [
+        "Sand circles",
+        "Draws in the sand",
+        "A circle in the sand",
+        "Makes sand art"
+      ],
+      "wrong": [
+        "He holds his breath for an hour",
+        "He juggles shrimps",
+        "He turns bright purple"
+      ],
+      "note": "It takes him about a week, and it's more than ten times as wide as he is long.",
+      "source": "Kawase and others, Scientific Reports, 2013"
+    },
+    {
+      "question": "Scientists measured the heartbeat of cows, and found out that they have something. What?",
+      "answer": "Best friends",
+      "also": [
+        "A best friend",
+        "Friends"
+      ],
+      "wrong": [
+        "Nightmares",
+        "A favorite song",
+        "Stage fright"
+      ],
+      "note": "They're calmer when they stand next to each other.",
+      "source": "Research at the University of Northampton: BBC News"
+    },
+    {
+      "question": "What do crocodiles have in their stomachs that isn't food?",
+      "answer": "Stones",
+      "also": [
+        "Rocks",
+        "Stone",
+        "Pebbles"
+      ],
+      "wrong": [
+        "A second tongue",
+        "Sand castles",
+        "A nest"
+      ],
+      "note": "They swallow them on purpose. It may help them to stay under water longer.",
+      "source": "Uriona and others, Integrative Organismal Biology, 2019"
+    },
+    {
+      "question": "Where do butterflies have their sense of taste?",
+      "answer": "In their feet",
+      "also": [
+        "Feet",
+        "Their feet",
+        "On their feet",
+        "Legs",
+        "Their legs"
+      ],
+      "wrong": [
+        "In their shadow",
+        "On their wings",
+        "In their eyebrows"
+      ],
+      "note": "They land on a leaf to find out whether it's good for their caterpillars.",
+      "source": "Butterflies: Smithsonian Institution"
+    },
+    {
+      "question": "The Fitzroy River turtle in Australia can stay under water for days. What does it breathe with?",
+      "answer": "Its bottom",
+      "also": [
+        "Its butt",
+        "Butt",
+        "Bottom",
+        "Its backside",
+        "Its rear end"
+      ],
+      "wrong": [
+        "Its tail",
+        "A little snorkel of grass",
+        "Its armpits"
+      ],
+      "note": "It takes in most of its oxygen that way. Scientists call it cloacal respiration.",
+      "source": "Fitzroy River turtle: Queensland Government"
+    },
+    {
+      "question": "What can a flamingo only do upside down?",
+      "answer": "Eat",
+      "also": [
+        "Eating",
+        "Feed",
+        "Eat food"
+      ],
+      "wrong": [
+        "Sneeze",
+        "Sing",
+        "Blink"
+      ],
+      "note": "Its beak is built the other way round. It strains the food out of the water.",
+      "source": "Flamingos: Smithsonian's National Zoo"
+    },
+    {
+      "question": "Who was the treadmill invented for, in 1818?",
+      "answer": "Prisoners",
+      "also": [
+        "Prison inmates",
+        "Prisoner",
+        "Criminals",
+        "Inmates"
+      ],
+      "wrong": [
+        "Circus bears",
+        "A duke who hated mud",
+        "Ballet dancers"
+      ],
+      "note": "It was meant to cure them of being idle. Some of them ground flour with it.",
+      "source": "William Cubitt's treadwheel: JSTOR Daily"
+    },
+    {
+      "question": "What was the day job of the man who helped to invent cotton candy?",
+      "answer": "Dentist",
+      "also": [
+        "A dentist"
+      ],
+      "wrong": [
+        "Beekeeper",
+        "Hairdresser",
+        "Firefighter"
+      ],
+      "note": "He and a candy maker showed it in 1904, and called it “fairy floss”.",
+      "source": "The history of cotton candy: Smithsonian Magazine"
+    },
+    {
+      "question": "What did the first men on the Moon have to do when they got home?",
+      "answer": "Fill in a customs form",
+      "also": [
+        "Go through customs",
+        "Customs form",
+        "Customs",
+        "Fill out a customs form",
+        "Sign a customs form"
+      ],
+      "wrong": [
+        "Give back their shoes",
+        "Pay for the gas",
+        "Write to the king of Norway"
+      ],
+      "note": "Under “cargo”, it says: Moon rock and Moon dust samples.",
+      "source": "Apollo 11: NASA"
+    },
+    {
+      "question": "On a planet 64 light years from here, it rains something, and it rains sideways. What?",
+      "answer": "Glass",
+      "also": [
+        "Molten glass"
+      ],
+      "wrong": [
+        "Soup",
+        "Gravel",
+        "Lemon juice"
+      ],
+      "note": "The wind there is seven times as fast as sound. From far away, it's a beautiful blue.",
+      "source": "HD 189733b: NASA"
+    },
+    {
+      "question": "What would Saturn do in a bathtub that's big enough?",
+      "answer": "Float",
+      "also": [
+        "It would float",
+        "It floats"
+      ],
+      "wrong": [
+        "Fizz",
+        "Turn the water pink",
+        "Lose its rings down the drain"
+      ],
+      "note": "It's the only planet that's lighter than water.",
+      "source": "Saturn: NASA"
+    },
+    {
+      "question": "What kind of pet are you not allowed to keep in Longyearbyen, close to the North Pole?",
+      "answer": "A cat",
+      "also": [
+        "Cats",
+        "Cat"
+      ],
+      "wrong": [
+        "A goldfish",
+        "A parrot",
+        "A snowman"
+      ],
+      "note": "It's for the birds, who nest on the ground. The Russians in the next town had one anyway: on paper, she was a fox.",
+      "source": "Svalbard's cat ban: Snopes"
+    },
+    {
+      "question": "In Athens, Georgia, there's an oak that's said to belong to somebody unusual. Who?",
+      "answer": "Itself",
+      "also": [
+        "The tree",
+        "The oak",
+        "The tree itself",
+        "To itself"
+      ],
+      "wrong": [
+        "The Moon",
+        "A squirrel named Gerald",
+        "Whoever sits under it"
+      ],
+      "note": "A man loved it so much that he gave it to itself, and the ground around it too.",
+      "source": "The Tree That Owns Itself: Atlas Obscura"
+    },
+    {
+      "question": "In 1637, for the price of a good house in Amsterdam, you could buy just one of something. What?",
+      "answer": "A tulip bulb",
+      "also": [
+        "Tulip",
+        "A tulip",
+        "A flower",
+        "Tulip bulb"
+      ],
+      "wrong": [
+        "A bicycle",
+        "A wheel of cheese",
+        "A wig"
+      ],
+      "note": "Then, in one week in February, nobody wanted them any more.",
+      "source": "Tulip mania: Encyclopaedia Britannica"
+    },
+    {
+      "question": "The British king can claim any unmarked one of these on open water. Of what?",
+      "answer": "Swans",
+      "also": [
+        "A swan",
+        "Mute swans",
+        "Swan"
+      ],
+      "wrong": [
+        "Rubber ducks",
+        "Frogs",
+        "Rowboats"
+      ],
+      "note": "Once a year, people in red jackets row up the Thames to count them.",
+      "source": "Swan Upping: the Royal Family's website"
+    },
+    {
+      "question": "What did people in ancient Egypt shave off when the family cat had passed away?",
+      "answer": "Their eyebrows",
+      "also": [
+        "Eyebrows",
+        "Eye brows"
+      ],
+      "wrong": [
+        "The cat's brother",
+        "Half of their beard",
+        "Their neighbor's goat"
+      ],
+      "note": "They were sad for as long as it took to grow back.",
+      "source": "Herodotus, Histories, book 2"
+    },
+    {
+      "question": "In ancient Greece, what did you throw at somebody you wanted to marry?",
+      "answer": "An apple",
+      "also": [
+        "Apple",
+        "Apples"
+      ],
+      "wrong": [
+        "A sandal",
+        "A fish",
+        "A handful of olives"
+      ],
+      "note": "Catching it was a yes.",
+      "source": "The Greek Anthology, book 5, a poem said to be Plato's"
+    },
+    {
+      "question": "What kind of pet did a famous Danish astronomer of the 1500s keep in his castle?",
+      "answer": "A moose",
+      "also": [
+        "An elk",
+        "Elk",
+        "Moose",
+        "A tame elk"
+      ],
+      "wrong": [
+        "A walrus",
+        "A troll",
+        "An eagle that could read"
+      ],
+      "note": "He also had a nose made of metal, after a duel about math.",
+      "source": "Tycho Brahe: Smithsonian Magazine"
+    },
+    {
+      "question": "What did an American president of the 1920s walk on a leash at the White House?",
+      "answer": "A raccoon",
+      "also": [
+        "Raccoon",
+        "Racoon",
+        "A racoon"
+      ],
+      "wrong": [
+        "A lobster",
+        "A turkey",
+        "A vice president"
+      ],
+      "note": "She was sent to be Thanksgiving dinner. They named her Rebecca instead.",
+      "source": "Calvin Coolidge's pets: White House Historical Association"
+    },
+    {
+      "question": "An English poet wasn't allowed to keep a dog at university. What did he bring instead?",
+      "answer": "A bear",
+      "also": [
+        "Bear",
+        "A tame bear"
+      ],
+      "wrong": [
+        "A wolf in a coat",
+        "Eleven cats",
+        "A goat with a diploma"
+      ],
+      "note": "There was no rule against those. He said that it should apply to become a professor.",
+      "source": "Lord Byron at Trinity College: University of Cambridge"
+    },
+    {
+      "question": "In the 1870s, the Belgian city of Liège tried out a new kind of mail carrier. What kind?",
+      "answer": "Cats",
+      "also": [
+        "A cat",
+        "Cat"
+      ],
+      "wrong": [
+        "Snails",
+        "Children on stilts",
+        "Trained geese"
+      ],
+      "note": "All thirty-seven of them got home within a day. None of them cared about being on time.",
+      "source": "The New York Times, March 4, 1876"
+    },
+    {
+      "question": "In 1913, Americans could suddenly send parcels by mail. What did some parents send?",
+      "answer": "Their children",
+      "also": [
+        "Kids",
+        "Children",
+        "Their kids",
+        "A baby",
+        "Babies",
+        "Their baby"
+      ],
+      "wrong": [
+        "Their piano, one key at a time",
+        "Hot soup",
+        "The family cow"
+      ],
+      "note": "It was cheaper than a train ticket. One girl had the stamps pinned to her coat.",
+      "source": "Children by parcel post: Smithsonian's National Postal Museum"
+    },
+    {
+      "question": "What is a rainbow called when it's made by the light of the Moon?",
+      "answer": "A moonbow",
+      "also": [
+        "Moonbow",
+        "A moon bow",
+        "Lunar rainbow"
+      ],
+      "wrong": [
+        "A nightstripe",
+        "A ghostbow",
+        "A pale arc of Gerald"
+      ],
+      "note": "To our eyes it mostly looks white, since there's so little light.",
+      "source": "Moonbows: National Park Service, Yosemite"
+    },
+    {
+      "question": "Why did somebody in Japan start growing square watermelons?",
+      "answer": "So that they fit in the fridge",
+      "also": [
+        "To fit in the fridge",
+        "Fit in the refrigerator",
+        "To fit in a refrigerator",
+        "They fit in the fridge",
+        "Fridge"
+      ],
+      "wrong": [
+        "So that the crows leave them alone",
+        "So that they can't roll out of temples",
+        "For a very strict art teacher"
+      ],
+      "note": "They grow in a glass box. Most people buy them just to look at.",
+      "source": "Square watermelons: BBC News"
+    },
+    {
+      "question": "What did some families in London hang outside their apartment windows in the 1930s?",
+      "answer": "A cage for the baby",
+      "also": [
+        "A baby cage",
+        "Baby cages",
+        "The baby",
+        "Cages for babies",
+        "Babies"
+      ],
+      "wrong": [
+        "A bath for the pigeons",
+        "Their grandfather's beard",
+        "A rope ladder for the milkman"
+      ],
+      "note": "Babies needed fresh air, and there was no garden.",
+      "source": "Baby cages: Time"
+    },
+    {
+      "question": "What is the long horn of a narwhal, really?",
+      "answer": "A tooth",
+      "also": [
+        "Tooth",
+        "Its tooth",
+        "A long tooth",
+        "Teeth"
+      ],
+      "wrong": [
+        "A very hard hair",
+        "An icicle",
+        "A bone from its nose"
+      ],
+      "note": "It grows right through the lip, up to ten feet long.",
+      "source": "Narwhals: Smithsonian Ocean"
+    },
+    {
+      "question": "What were the very first ice skates made of?",
+      "answer": "Animal bones",
+      "also": [
+        "Bones",
+        "Bone",
+        "Horse bones"
+      ],
+      "wrong": [
+        "Frozen fish",
+        "Roof tiles",
+        "Old spoons"
+      ],
+      "note": "People tied them on, and pushed themselves along with a stick.",
+      "source": "Bone skates, University of Oxford research: BBC News"
+    },
+    {
+      "question": "What have the wild cockatoos of Sydney taught each other?",
+      "answer": "To open trash cans",
+      "also": [
+        "Open trash cans",
+        "Open bins",
+        "Opening bins",
+        "Open garbage bins",
+        "To open bins",
+        "Opening trash cans"
+      ],
+      "wrong": [
+        "To ring doorbells",
+        "To ride the ferry",
+        "To imitate the school bell"
+      ],
+      "note": "So people put bricks on the lid. Now the birds push off the bricks.",
+      "source": "Klump and others, Science, 2021"
+    },
+    {
+      "question": "At a theme park in France, who picks up the litter for a treat?",
+      "answer": "Crows",
+      "also": [
+        "Rooks",
+        "Birds",
+        "Crow",
+        "Ravens"
+      ],
+      "wrong": [
+        "Knights on horseback",
+        "Hedgehogs",
+        "Small children dressed as broomsticks"
+      ],
+      "note": "Six clever birds drop it in a box, and out comes something to eat.",
+      "source": "The rooks of Puy du Fou: BBC News"
+    },
+    {
+      "question": "What shape are the pupils of a goat?",
+      "answer": "Rectangles",
+      "also": [
+        "Rectangular",
+        "Rectangle",
+        "A rectangle"
+      ],
+      "wrong": [
+        "Stars",
+        "Triangles",
+        "Hearts"
+      ],
+      "note": "It lets them see nearly all the way around, so that nobody can sneak up on them.",
+      "source": "Banks and others, Science Advances, 2015"
+    },
+    {
+      "question": "What small animal makes elephants run away?",
+      "answer": "Bees",
+      "also": [
+        "A bee",
+        "Bee",
+        "Honeybees"
+      ],
+      "wrong": [
+        "Moles",
+        "Hamsters",
+        "Snails"
+      ],
+      "note": "Farmers in Kenya hang up beehives as a fence. They get honey as well.",
+      "source": "The Elephants and Bees Project: Save the Elephants"
+    },
+    {
+      "question": "In 2025 the Swedish town of Kiruna did something with its big wooden church. What?",
+      "answer": "Moved it down the road",
+      "also": [
+        "They moved it",
+        "Moved it",
+        "Move it",
+        "Drove it across town"
+      ],
+      "wrong": [
+        "Sold it to a magician",
+        "Filled it with snow",
+        "Turned it upside down"
+      ],
+      "note": "It rode three miles on trailers, slower than you can walk, and the king came to watch.",
+      "source": "Kiruna Church: Smithsonian Magazine, August 2025"
+    },
+    {
+      "question": "In 1979 a space station fell on Australia in pieces. What did a small town give the Americans for it?",
+      "answer": "A fine for littering",
+      "also": [
+        "A littering ticket",
+        "Littering fine",
+        "A ticket",
+        "A fine",
+        "A ticket for littering"
+      ],
+      "wrong": [
+        "A broom",
+        "A bill for one cow",
+        "A medal for good aim"
+      ],
+      "note": "It was 400 dollars. A radio show's listeners paid it thirty years later.",
+      "source": "Skylab in Esperance: ABC News Australia"
+    },
+    {
+      "question": "In Iceland, roads have been moved so as not to disturb somebody. Who?",
+      "answer": "Elves",
+      "also": [
+        "The elves",
+        "Hidden people",
+        "Fairies",
+        "Elf"
+      ],
+      "wrong": [
+        "Sleeping polar bears",
+        "A poet",
+        "Mermaids"
+      ],
+      "note": "Not everybody believes in them, but why take the risk?",
+      "source": "Iceland's hidden people: The Atlantic"
+    },
+    {
+      "question": "One man at NASA had the same unusual job for more than forty years. What did he do?",
+      "answer": "Smell things",
+      "also": [
+        "Smelled things",
+        "Sniff things",
+        "Sniffing",
+        "Smelling things",
+        "Smell everything"
+      ],
+      "wrong": [
+        "Pat the rockets for good luck",
+        "Count backward from ten",
+        "Water the Moon rocks"
+      ],
+      "note": "Everything that flew with the astronauts had to pass his nose first. They called him Nostrildamus.",
+      "source": "George Aldrich, “chief sniffer”: NASA"
+    },
+    {
+      "question": "An Italian bank keeps hundreds of thousands of something in its vaults. Of what?",
+      "answer": "Wheels of cheese",
+      "also": [
+        "Cheese",
+        "Cheeses",
+        "Parmesan",
+        "Parmesan cheese"
+      ],
+      "wrong": [
+        "Violins",
+        "Postcards",
+        "Left gloves"
+      ],
+      "note": "Cheese makers can borrow money on it while it ripens.",
+      "source": "Credito Emiliano's Parmesan vaults: Bloomberg"
+    },
+    {
+      "question": "Canada keeps an emergency reserve of something, in case there's ever too little. Of what?",
+      "answer": "Maple syrup",
+      "also": [
+        "Syrup"
+      ],
+      "wrong": [
+        "Snow",
+        "Mittens",
+        "Hockey pucks"
+      ],
+      "note": "Once, thieves took thousands of barrels of it, and filled some of them with water.",
+      "source": "The maple syrup reserve: The Guardian"
+    },
+    {
+      "question": "In 1945 the American navy had a floating factory that made just one thing. What?",
+      "answer": "Ice cream",
+      "also": [
+        "Icecream"
+      ],
+      "wrong": [
+        "Birthday candles",
+        "Dry socks",
+        "Trumpets"
+      ],
+      "note": "It made more than a thousand gallons a day, and went from island to island.",
+      "source": "The ice cream barge: U.S. Naval Institute"
+    },
+    {
+      "question": "The Dutch have a word for it: “uitwaaien”. What do you do then?",
+      "answer": "Go for a walk in the wind",
+      "also": [
+        "Walk in the wind",
+        "Walking in the wind",
+        "Take a walk in the wind",
+        "A walk in the wind"
+      ],
+      "wrong": [
+        "Cry over a cheese",
+        "Cycle home with an open umbrella",
+        "Wave at ships you don't know"
+      ],
+      "note": "The word means something like “blowing out”. It clears your head.",
+      "source": "Dutch word: BBC Travel"
+    },
+    {
+      "question": "One Roman emperor had a marble stable built for somebody, and wanted to give him a high office. Who?",
+      "answer": "His horse",
+      "also": [
+        "Horse",
+        "A horse"
+      ],
+      "wrong": [
+        "His barber",
+        "A goose",
+        "The man who tasted his soup"
+      ],
+      "note": "At least, that's what the Romans who couldn't stand him wrote down.",
+      "source": "Caligula and Incitatus: Suetonius"
+    }
+  ],
+  "mature": [
+    {
+      "question": "How does the Texas horned lizard scare off a coyote?",
+      "answer": "It squirts blood from its eyes",
+      "also": [
+        "Blood from its eyes",
+        "Squirts blood",
+        "Shoots blood",
+        "It shoots blood from its eyes"
+      ],
+      "wrong": [
+        "It plays the trumpet with its tail",
+        "It pulls off its own head",
+        "It throws its eggs"
+      ],
+      "note": "It tastes awful, and it can hit something several feet away.",
+      "source": "Horned lizards: National Geographic"
+    },
+    {
+      "question": "What is the oldest joke that we know of about?",
+      "answer": "Farting",
+      "also": [
+        "Farts",
+        "A fart",
+        "Passing gas"
+      ],
+      "wrong": [
+        "A donkey in a temple",
+        "Mothers-in-law",
+        "A tax collector"
+      ],
+      "note": "It's from Sumer, and nearly 4,000 years old. It's about a young wife, and it isn't very good.",
+      "source": "University of Wolverhampton, 2008: Reuters"
+    },
+    {
+      "question": "In 2009, a Swiss canton had to ban something in its beautiful mountains. What?",
+      "answer": "Hiking naked",
+      "also": [
+        "Naked hiking",
+        "Nude hiking",
+        "Hiking nude",
+        "Nudity"
+      ],
+      "wrong": [
+        "Yodeling after midnight",
+        "Skiing in a bathrobe",
+        "Milking somebody else's cow"
+      ],
+      "note": "Too many people came for it from across the border, in boots and a backpack.",
+      "source": "Appenzell Innerrhoden: BBC News"
+    },
+    {
+      "question": "Since 2016 there's a pipe under the old streets of Bruges, in Belgium. What flows through it?",
+      "answer": "Beer",
+      "also": [
+        "A beer pipeline"
+      ],
+      "wrong": [
+        "Hot chocolate",
+        "Mayonnaise",
+        "The mayor's bathwater"
+      ],
+      "note": "It's two miles long. Those who paid for enough of it get free beer for life.",
+      "source": "The De Halve Maan brewery: The Guardian"
+    },
+    {
+      "question": "The Finns have one word, “kalsarikännit”, for a perfect evening. What do you do?",
+      "answer": "Get drunk at home in your underwear",
+      "also": [
+        "Drink at home in underwear",
+        "Drinking in your underwear",
+        "Drink in your underwear"
+      ],
+      "wrong": [
+        "Sit in a sauna with your boss",
+        "Swear at the snow with friends",
+        "Kiss a stranger on a ferry"
+      ],
+      "note": "There's an official emoji for it, from their own foreign ministry.",
+      "source": "This is Finland"
+    },
+    {
+      "question": "In the 1700s, how did rescuers by the Thames try to bring drowned people back to life?",
+      "answer": "They blew smoke up their bottom",
+      "also": [
+        "Smoke up the butt",
+        "Blowing smoke up their butt",
+        "Tobacco smoke",
+        "Smoke up their ass",
+        "Blew smoke up their ass"
+      ],
+      "wrong": [
+        "They read them their will out loud",
+        "They put a duck on their chest",
+        "They told them what they owed"
+      ],
+      "note": "The bellows hung along the river, like life belts today.",
+      "source": "The Royal Humane Society's tobacco kits: Science Museum, London"
+    },
+    {
+      "question": "The king of England used to have a Groom of the Stool. What was the job?",
+      "answer": "To help him on the toilet",
+      "also": [
+        "Help the king poop",
+        "Wiping the king",
+        "Wipe the king",
+        "Wipe his butt",
+        "Toilet helper"
+      ],
+      "wrong": [
+        "To carry his chair up mountains",
+        "To taste his mushrooms",
+        "To laugh first at his jokes"
+      ],
+      "note": "It was a good job. Who else has the king all to himself every morning?",
+      "source": "The Groom of the Stool: Historic Royal Palaces"
+    },
+    {
+      "question": "During Prohibition, bricks of pressed grapes came with a warning on the pack. What did it explain?",
+      "answer": "How not to make wine with it",
+      "also": [
+        "How to make wine",
+        "How not to make wine",
+        "Making wine",
+        "Wine"
+      ],
+      "wrong": [
+        "That it isn't a building material",
+        "How to tell your wife",
+        "That Canada is that way"
+      ],
+      "note": "“Do not leave in a jug in the cupboard for twenty days.”",
+      "source": "Wine bricks: Smithsonian Magazine"
+    },
+    {
+      "question": "In 2019 a German court had to decide what a hangover is, just in time for the beer festival. What is it?",
+      "answer": "An illness",
+      "also": [
+        "A disease",
+        "A sickness",
+        "Illness",
+        "Disease",
+        "Sickness"
+      ],
+      "wrong": [
+        "Overtime",
+        "An act of God",
+        "A cultural achievement"
+      ],
+      "note": "So nobody may sell you a drink that promises to cure it.",
+      "source": "Frankfurt higher regional court: BBC News"
+    },
+    {
+      "question": "What does a male anglerfish do when he has found the right one?",
+      "answer": "He grows onto her for good",
+      "also": [
+        "He fuses with her",
+        "Fuses to her",
+        "Becomes part of her",
+        "Merges with her",
+        "Attaches to her"
+      ],
+      "wrong": [
+        "He turns off his lamp",
+        "He brings her an anchor",
+        "He swims away as fast as he can"
+      ],
+      "note": "In the end there isn't much left of him but what she needs to have children.",
+      "source": "Anglerfish: Smithsonian Ocean"
+    },
+    {
+      "question": "In 1941 a ship ran aground by a tiny Scottish island. What did the islanders save from it?",
+      "answer": "The whisky",
+      "also": [
+        "Whisky",
+        "Whiskey",
+        "The whiskey",
+        "Bottles of whisky"
+      ],
+      "wrong": [
+        "The ship's cat",
+        "The captain's underwear",
+        "Four hundred bagpipes"
+      ],
+      "note": "There were about 260,000 bottles on board. Customs men dug up gardens for years.",
+      "source": "The SS Politician: National Records of Scotland"
+    },
+    {
+      "question": "What does a male fruit fly do when the females turn him down?",
+      "answer": "He drinks more alcohol",
+      "also": [
+        "Drink",
+        "Gets drunk",
+        "Get drunk",
+        "Drinks",
+        "Drinks alcohol",
+        "Turns to alcohol"
+      ],
+      "wrong": [
+        "He writes poetry in the dust",
+        "He moves back in with his mother",
+        "He goes after a wasp"
+      ],
+      "note": "The ones who had been lucky in love weren't very interested in it.",
+      "source": "Shohat-Ophir and others, Science, 2012"
+    },
+    {
+      "question": "How did women in ancient Egypt find out whether they were pregnant?",
+      "answer": "They peed on grain",
+      "also": [
+        "Peeing on grain",
+        "Pee on wheat",
+        "Pee on barley",
+        "Peed on wheat",
+        "Peeing on wheat"
+      ],
+      "wrong": [
+        "They asked a crocodile",
+        "They slept with an onion on their head",
+        "They weighed the cat"
+      ],
+      "note": "If it sprouted: yes. In the 1960s somebody tried it, and it was right 7 times out of 10.",
+      "source": "Egyptian papyri: U.S. National Institutes of Health"
+    },
+    {
+      "question": "How did one of America's founding fathers take a bath every morning?",
+      "answer": "Naked at an open window, without water",
+      "also": [
+        "Naked by the window",
+        "Air bath",
+        "In the air",
+        "Naked in front of the window",
+        "An air bath"
+      ],
+      "wrong": [
+        "In cold tea, with his hat on",
+        "In a barrel on the roof",
+        "In the fountain of the French embassy"
+      ],
+      "note": "He called it an air bath, and read or wrote like that for up to an hour.",
+      "source": "Benjamin Franklin's letters, 1768: National Archives"
+    }
+  ]
+}
