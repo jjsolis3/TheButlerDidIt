@@ -61,7 +61,7 @@ The app checks every deck when it starts, and won't start with a broken one:
   - Blend In: 20 topics, each with exactly 16 different words of up to 20 characters;
   - Slip-Up: 100 phrases of up to 30 characters, and 20 rules of up to 50;
   - Mind the Butler: 300 words of up to 16 characters for everyone, which is fifteen boards, and no two the same ("Star" and "Stars" are). Adults get extra words on top;
-  - Ring for Service: 80 questions of up to 120 characters, which is eight rounds. The answers can be 40 characters, and the note 140;
+  - Ring for Service: 80 questions of up to 120 characters in each deck, which is eight rounds. The answers can be 40 characters, and the note 140;
   - Best Served Witty: 60 prompts of up to 100 characters;
   - Nobody Leaves This House: 20 houses, 12 lines for a morning when somebody was locked up (each with `{name}` in it) and 12 for when nobody was, all up to 140 characters, and 60 things to go missing of up to 40;
   - A Pinch of Truth: 60 family questions, which is a dozen rounds, as long as the ones for Ring for Service. Each has a `source`, and none of its false answers is also true;
@@ -101,6 +101,7 @@ The app checks every deck when it starts, and won't start with a broken one:
 - **The point comes late.** With first to ring, "Which bird's eye is bigger than its brain?" makes people ring at "bird" and be sorry.
 - **Wrong answers somebody would believe,** and that are clearly wrong. If an expert could argue for one, pick another.
 - **About half the room knows it.** When nobody does, it's a lecture.
+- **More is better.** A question can only be asked once, because the second time everybody knows it. Ours are enough for 23 Family rounds and 18 for Adults.
 
 **Writing good prompts for Best Served Witty:**
 - **Leave the punch line to them.** "A terrible name for a hamster" makes people funny. A prompt that's a joke already has nothing left to add.
@@ -119,6 +120,7 @@ The app checks every deck when it starts, and won't start with a broken one:
 - **Put every other way to say the answer in `also`.** Somebody who writes "bunnies" when it's rabbits would otherwise have the truth up there twice.
 - **The question doesn't give it away.** If half the room knows it, it belongs in Ring for Service.
 - **No names of people.** "One French king" is enough, and nobody has to know which.
+- **Write numbers out,** and no quotes or full stop. Otherwise the true answer is the one that looks different.
 
 **Writing lines for Somewhere Between:**
 - **A matter of opinion.** "Useless / Useful" starts an argument. "Short / Long" needs a ruler.
@@ -165,9 +167,11 @@ The mechanics of a game can be reused, but names, card text and artwork belong t
 5. **The views:** records in `ParlorViews.cs`, copied field by field in `ParlorProjector`, and mirrored in `src/web/src/lib/types.ts`. Anything secret needs a test that looks for it on every screen. If the secret is on show anyway (a word on a board), compare the screens with what they'd be had the secret been another, as `BlendInTests` does.
 6. **The live actions** in `PartyHub.Parlor.cs`: a player's take no party code (the seat token says who), and the host's take it first, so the isolation tests find them.
 7. **The recap:** what's worth telling afterwards, in `Diary.Write`. Moments are for names, scores and our own cards, and they're also what the AI host is told about the round (#168). Anything a guest wrote or drew is a `Keepsake`, and never one the host has hidden.
-8. **The screens:** a part for the TV (like `FlockTv`, shown by `ParlorStage`) and one for the phones (`FlockPhone`, shown by `ParlorPhone`) in `src/web/src/parlor/`, and its times in `PACES`. Say what to do now, on the TV and on the phones, at every moment: people play these without having read the rules.
-9. **How it goes:** what to aim for in one sentence, and at most four steps, in `HowItGoes.cs`. It's shown before the game's first round of the evening, and no clock runs yet. Write what each person *does* ("Answer it secretly on your phone"), not how the game is built. It has to fit a small TV: `how-it-goes.spec.ts` checks that.
+8. **What's worth a title:** something people do in it that can be counted, in `Feats.cs`, with a title for whoever does it most and what the record is called. Read it from the finished round in `Feats.Read`, or, if the round won't remember by then, count it on the way in `ParlorState.Tally`. Its id is saved with a group's evenings, so it never changes.
+9. **In a programme:** its `Mood` in `ParlorGames`, `BreaksTheIce` if anybody can play it at once without being put on the spot, and about how many minutes a round takes in `WhatsNext.MinutesFor`. Votes come by themselves.
+10. **The screens:** a part for the TV (like `FlockTv`, shown by `ParlorStage`) and one for the phones (`FlockPhone`, shown by `ParlorPhone`) in `src/web/src/parlor/`, and its times in `PACES`. Say what to do now, on the TV and on the phones, at every moment: people play these without having read the rules.
+11. **How it goes:** what to aim for in one sentence, and at most four steps, in `HowItGoes.cs`. It's shown before the game's first round of the evening, and no clock runs yet. Write what each person *does* ("Answer it secretly on your phone"), not how the game is built. It has to fit a small TV: `how-it-goes.spec.ts` checks that.
 
-Joining, coming back on another phone, latecomers, the picker, rounds, scores, seasons, watching and cheers come with the evening. So do its card on the `/parlor` page, its row in **Admin hub → Games** with plays and stars, and the stars on everyone's phone when the evening is over.
+Joining, coming back on another phone, latecomers, the picker, votes, rounds, scores, seasons and their records, watching and cheers come with the evening. So do its card on the `/parlor` page, its row in **Admin hub → Games** with plays and stars, and the stars on everyone's phone when the evening is over.
 
-**A card game** has no deck, so steps 3 and 4 fall away, and a few things come with it instead. Its round is an `ICardGame`, which gives it a number of hands, "last hand" and the host's choice of table. `CardPlaces.Award` turns how it ended into points. For hints and bots, write a class that says what's sensible from what one player sees (like `EightsSeen`, never the round itself), call it from `CardHints`, and set `HasBots`. The seats come from `Bots.Table`. `BotTests` and the privacy tests then need a case for it: swap the cards a bot can't see, and it has to do the same.
+**A card game** has no deck, so steps 3 and 4 fall away, and a few things come with it instead. Its round is an `ICardGame`, which gives it a number of hands, "last hand", a break and the host's choice of table. `CardPlaces.Award` turns how it ended into points. For hints and bots, write a class that says what's sensible from what one player sees (like `EightsSeen`, never the round itself), call it from `CardHints`, and set `HasBots`. The seats come from `Bots.Table`. `BotTests` and the privacy tests then need a case for it: swap the cards a bot can't see, and it has to do the same.
