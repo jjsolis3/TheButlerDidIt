@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, ErrorText, Heading, inputClass } from '../components/ui'
-import { describeAccess } from '../lib/access'
+import { GamesPicker } from '../components/GamesPicker'
+import { describeAccess, EVERY_GAME, gamesIn } from '../lib/access'
 import { api } from '../lib/api'
 import { ago } from '../lib/numbers'
-import type { AccessPlan, HostView } from '../lib/types'
+import type { AccessPlan, GameChoice, HostView } from '../lib/types'
 
 const PLAN_FILTERS: { id: 'all' | AccessPlan; label: string }[] = [
   { id: 'all', label: 'Every plan' },
@@ -25,6 +26,8 @@ export default function AdminHosts() {
   const [links, setLinks] = useState<Record<string, string>>({})
   const [search, setSearch] = useState('')
   const [plan, setPlan] = useState<'all' | AccessPlan>('all')
+  // Whose games are being chosen, and which (#189).
+  const [choosing, setChoosing] = useState<{ id: string; games: GameChoice } | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -44,12 +47,13 @@ export default function AdminHosts() {
     )
   }, [hosts, search, plan])
 
-  // Free access (#100): every game for good. Taking it away leaves any trial or pass still running.
-  const changeAccess = async (host: HostView, give: boolean) => {
+  // Free access (#100): these games for good, or none (null). Taking it away leaves any trial or pass still running.
+  const changeAccess = async (host: HostView, freeGames: GameChoice | null) => {
     setError(null)
     try {
-      const access = give ? await api.admin.giveFreeAccess(host.id) : await api.admin.removeFreeAccess(host.id)
-      setHosts((all) => all?.map((h) => (h.id === host.id ? { ...h, access } : h)) ?? null)
+      const access = freeGames ? await api.admin.giveFreeAccess(host.id, freeGames) : await api.admin.removeFreeAccess(host.id)
+      setHosts((all) => all?.map((h) => (h.id === host.id ? { ...h, access, freeGames } : h)) ?? null)
+      setChoosing(null)
     } catch (e) {
       setError((e as Error).message)
     }
@@ -115,23 +119,36 @@ export default function AdminHosts() {
                     <span className="text-accent">{describeAccess(h.access).title}</span>{' '}
                     <span className="text-muted">· {describeAccess(h.access).detail}</span>
                   </p>
+                  {!h.isAdmin && <p className="text-sm text-muted">Can host: {gamesIn(h.access) || 'nothing new'}</p>}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {!h.isAdmin &&
-                    (h.access.plan === 'free' ? (
-                      <Button variant="quiet" onClick={() => changeAccess(h, false)}>
-                        Remove free access
-                      </Button>
-                    ) : (
-                      <Button variant="ghost" onClick={() => changeAccess(h, true)}>
-                        Give free access
-                      </Button>
-                    ))}
+                  {h.freeGames && (
+                    <Button variant="quiet" onClick={() => changeAccess(h, null)}>
+                      Remove free access
+                    </Button>
+                  )}
+                  {!h.isAdmin && (
+                    <Button variant="ghost" aria-expanded={choosing?.id === h.id} onClick={() => setChoosing(choosing?.id === h.id ? null : { id: h.id, games: h.freeGames ?? EVERY_GAME })}>
+                      {h.freeGames ? 'Change their games' : 'Give free access'}
+                    </Button>
+                  )}
                   <Button variant="ghost" onClick={() => makeLink(h.id)}>
                     Make a reset link
                   </Button>
                 </div>
               </div>
+              {choosing?.id === h.id && (
+                <div className="mt-3 space-y-3 rounded-lg border border-line bg-bg/50 p-3">
+                  <GamesPicker label={`${h.displayName} may host, free and for good`} value={choosing.games} onChange={(games) => setChoosing({ id: h.id, games })} />
+                  <p className="text-xs text-muted">
+                    What you leave out is locked for them from now on, also if they're still in their free trial. Parties they've already made keep going, and
+                    anything they pay for themselves stays.
+                  </p>
+                  <Button disabled={gamesIn(choosing.games) === ''} onClick={() => changeAccess(h, choosing.games)}>
+                    Save
+                  </Button>
+                </div>
+              )}
               {links[h.id] && (
                 <div className="mt-3 space-y-1">
                   <p className="text-xs text-muted">Copied to your clipboard. Send it only to {h.displayName}: it lets them set a new password.</p>

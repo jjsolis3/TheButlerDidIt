@@ -85,6 +85,9 @@ public sealed class InviteEntity
 
     /// <summary>The account gets free access for good, instead of the free trial (#100).</summary>
     public bool FreeAccess { get; set; }
+
+    /// <summary>With free access: to which games (#189).</summary>
+    public GameAccess FreeGames { get; set; } = GameAccess.All;
 }
 
 /// <summary>Which games a grant covers. A host may start a game when any grant in effect covers it.</summary>

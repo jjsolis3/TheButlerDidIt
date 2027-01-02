@@ -64,6 +64,7 @@ import type {
   ParlorSeason,
   ParlorShelf,
   PersonalDeck,
+  GameChoice,
 } from './types'
 import type { EditableRoom, EscapeRoomDoc, SavedRoom } from './escapeDoc'
 import type { ScenarioDoc } from './scenarioDoc'
@@ -348,10 +349,11 @@ export const api = {
     setSignUps: (open: boolean | null) => request<SignUpsView>('PUT', '/api/admin/signups', { open }),
     hosts: () => request<HostView[]>('GET', '/api/admin/hosts'),
     resetLink: (id: string) => request<{ link: string; validForHours: number }>('POST', `/api/admin/hosts/${encodeURIComponent(id)}/reset-link`),
-    giveFreeAccess: (id: string) => request<AccessView>('POST', `/api/admin/hosts/${encodeURIComponent(id)}/free-access`),
+    /** Free for good: these games, and not the ones given before. */
+    giveFreeAccess: (id: string, games: GameChoice) => request<AccessView>('POST', `/api/admin/hosts/${encodeURIComponent(id)}/free-access`, games),
     removeFreeAccess: (id: string) => request<AccessView>('DELETE', `/api/admin/hosts/${encodeURIComponent(id)}/free-access`),
     invites: () => request<InviteView[]>('GET', '/api/admin/invites'),
-    createInvite: (i: { email: string | null; note: string | null; days: number; send: boolean; freeAccess: boolean }) =>
+    createInvite: (i: { email: string | null; note: string | null; days: number; send: boolean; freeAccess: boolean; freeGames: GameChoice }) =>
       request<CreatedInvite>('POST', '/api/admin/invites', i),
     deleteInvite: (id: string) => request<void>('DELETE', `/api/admin/invites/${encodeURIComponent(id)}`),
     providers: () => request<ProviderView[]>('GET', '/api/admin/ai/providers'),

@@ -9,8 +9,9 @@ namespace ButlerDidIt.Api.Endpoints;
 
 /// <param name="Joined">When the account was made (see <see cref="AppUser.CreatedAt"/>).</param>
 /// <param name="LastParty">When they last created a party, a sign of whether they still play.</param>
+/// <param name="FreeGames">The games the admin gave them for free (#189); null without free access. <paramref name="Access"/> is everything they have, paid plans and a trial included.</param>
 public sealed record HostView(string Id, string DisplayName, string Email, bool EmailConfirmed, bool IsAdmin, int Parties, bool LockedOut, AccessView Access,
-    DateTimeOffset? Joined, DateTimeOffset? LastParty);
+    DateTimeOffset? Joined, DateTimeOffset? LastParty, GameChoice? FreeGames);
 public sealed record ResetLinkView(string Link, int ValidForHours);
 
 /// <summary>
@@ -33,19 +34,27 @@ public static class AdminHostEndpoints
             var grants = (await db.AccessGrants.AsNoTracking().ToListAsync(ct)).ToLookup(g => g.UserId);
             return users.Select(u => new HostView(u.Id, u.DisplayName, u.Email ?? "", u.EmailConfirmed, u.IsAdmin,
                 parties.GetValueOrDefault(u.Id)?.Count ?? 0, u.LockoutEnd > now, Access.From(u.IsAdmin, grants[u.Id].ToList(), now),
-                u.CreatedAt, parties.GetValueOrDefault(u.Id)?.Last));
+                u.CreatedAt, parties.GetValueOrDefault(u.Id)?.Last,
+                Access.FreeGames(grants[u.Id], now) is var free and not GameAccess.None ? GameChoice.From(free) : null));
         });
 
-        // ---- Free access (#100): every game for good, for family, friends and testers. Taking it away
-        // revokes the free grants only; a trial or pass still in effect keeps counting.
-        admin.MapPost("/{id}/free-access", async (string id, UserManager<AppUser> users, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
+        // ---- Free access (#100): for good, for family, friends and testers. To every game, or to the ones the admin picks
+        // (#189). Taking it away revokes the free grants only; a trial or pass still in effect keeps counting.
+        admin.MapPost("/{id}/free-access", async (string id, GameChoice? choice, UserManager<AppUser> users, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
             var user = await users.FindByIdAsync(id);
             if (user is null) return Results.NotFound();
+            var games = (choice ?? new GameChoice()).ToAccess();
+            if (games == GameAccess.None) return Results.Problem("Choose at least one game.", statusCode: StatusCodes.Status400BadRequest);
             var now = clock.GetUtcNow();
-            if (!await db.AccessGrants.AnyAsync(g => g.UserId == id && g.Kind == GrantKind.Comp && g.RevokedAt == null && (g.EndsAt == null || g.EndsAt > now), ct))
+            var grants = await db.AccessGrants.Where(g => g.UserId == id && g.RevokedAt == null).ToListAsync(ct);
+            if (Access.FreeGames(grants, now) != games)
             {
-                db.AccessGrants.Add(Access.FreeAccess(id, now, "Given by the admin"));
+                // Grants are never edited: the old ones end now, and the new one says what it is from here on.
+                // A free trial is of every game, so "only parlor games" has to end that as well. What they pay for stays.
+                foreach (var old in grants.Where(g => g.Kind == GrantKind.Comp || (g.Kind == GrantKind.Trial && games != GameAccess.All)))
+                    old.RevokedAt = now;
+                db.AccessGrants.Add(Access.FreeAccess(id, now, "Given by the admin", games));
                 await db.SaveChangesAsync(ct);
             }
             return Results.Ok(await Access.ForAsync(db, user, now, ct));

@@ -92,7 +92,7 @@ test('a new host signs up with a one-time invite link from the admin', async ({ 
   await expect(admin.getByText(/Used by Invited Ivy/)).toBeVisible()
 })
 
-test('a new host starts on a free trial, and the admin can give them free access', async ({ browser }) => {
+test('a new host starts on a free trial, and the admin can give them free access, to all the games or to some', async ({ browser }) => {
   // ---- A new host: the host page says how long the trial has left.
   const host = await (await browser.newContext()).newPage()
   const email = `trial-${Date.now()}@e2e.test`
@@ -115,7 +115,9 @@ test('a new host starts on a free trial, and the admin can give them free access
   await admin.goto('/admin/hosts')
   const tess = admin.locator('div.rounded-xl', { hasText: email })
   await expect(tess.getByText('Free trial', { exact: true })).toBeVisible()
+  await expect(tess.getByText('Can host: All games')).toBeVisible()
   await tess.getByRole('button', { name: 'Give free access' }).click()
+  await tess.getByRole('button', { name: 'Save' }).click()
   await expect(tess.getByText('Free access', { exact: true })).toBeVisible()
   await expect(tess.getByRole('button', { name: 'Remove free access' })).toBeVisible()
   await admin.screenshot({ path: 'screenshots/43-admin-free-access.png', fullPage: true })
@@ -124,4 +126,26 @@ test('a new host starts on a free trial, and the admin can give them free access
   await host.goto('/account')
   await expect(host.getByText('Free access', { exact: true })).toBeVisible()
   await host.screenshot({ path: 'screenshots/44-account-free-access.png', fullPage: true })
+
+  // ---- Parlor games only (#189): the others are locked, and a new party starts at what they do have.
+  await tess.getByRole('button', { name: 'Change their games' }).click()
+  await tess.getByRole('checkbox', { name: /Murder mysteries/ }).uncheck()
+  await tess.getByRole('checkbox', { name: /Escape rooms/ }).uncheck()
+  await admin.screenshot({ path: 'screenshots/43-admin-some-games.png', fullPage: true })
+  await tess.getByRole('button', { name: 'Save' }).click()
+  await expect(tess.getByText('Can host: Parlor games')).toBeVisible()
+  await host.goto('/host/new')
+  await expect(host.getByRole('tab', { name: /Parlor games/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(host.getByRole('tab', { name: /Murder mystery 🔒/ })).toBeVisible()
+  await host.getByRole('tab', { name: /Escape room/ }).click()
+  await expect(host.getByText("🔒 Escape rooms aren't in your plan.")).toBeVisible()
+  await host.screenshot({ path: 'screenshots/44-host-some-games.png' })
+
+  // ---- An invite can say so from the start.
+  await admin.goto('/admin/signups')
+  await admin.getByLabel("Who's it for?").fill('Parlor Pat')
+  await admin.getByRole('checkbox', { name: /Free access for good/ }).check()
+  await admin.getByRole('group', { name: 'Free access to' }).getByRole('checkbox', { name: /Murder mysteries/ }).uncheck()
+  await admin.getByRole('button', { name: 'Make an invite link' }).click()
+  await expect(admin.getByText('free access: Escape rooms and Parlor games')).toBeVisible()
 })

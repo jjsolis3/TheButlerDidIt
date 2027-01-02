@@ -469,10 +469,14 @@ export interface Me {
 // ---- Plans (Plans/Access.cs). Pages check the games; the plan is only what it's called.
 export type AccessPlan = 'admin' | 'free' | 'subscription' | 'pass' | 'trial' | 'trialEnded' | 'none'
 
-export interface AccessView {
+/** Some of the games (#189). */
+export interface GameChoice {
   mysteries: boolean
   escapeRooms: boolean
   parlor: boolean
+}
+
+export interface AccessView extends GameChoice {
   plan: AccessPlan
   /** When the plan shown ends; null when it doesn't */
   endsAt: string | null
@@ -653,6 +657,8 @@ export interface InviteView {
   usedAt: string | null
   /** The account gets its games free for good, instead of the free trial */
   freeAccess: boolean
+  /** With free access: which games (#189) */
+  freeGames: GameChoice
 }
 
 /** A new invite and its link: the only time the server hands the link out. */
@@ -682,6 +688,8 @@ export interface HostView {
   joined: string | null
   /** When they last created a party. */
   lastParty: string | null
+  /** The games the admin gave them for free (#189); null without free access. `access` has everything, paid plans included. */
+  freeGames: GameChoice | null
 }
 
 // ---- The admin hub (#102)

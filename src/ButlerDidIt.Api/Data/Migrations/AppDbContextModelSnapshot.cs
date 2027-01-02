@@ -659,6 +659,9 @@ namespace ButlerDidIt.Api.Data.Migrations
                     b.Property<bool>("FreeAccess")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("FreeGames")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Note")
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");

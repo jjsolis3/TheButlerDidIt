@@ -148,11 +148,12 @@ The hub accepts both identities at once (`AuthPolicies.PartyMember`), so the hos
 | Kind | Games | Lasts | Comes from |
 |---|---|---|---|
 | `Trial` | both | `Plans:TrialDays` (14) | signing up |
-| `Comp` | both | for good | the admin (Hosts page), an invite with free access, or having had an account before plans (the migration) |
+| `Comp` | the ones the admin picks (every game, unless they say otherwise, #189) | for good | the admin (Hosts page), an invite with free access, or having had an account before plans (the migration) |
 | `Pass` | one | e.g. 72 hours | buying a party pass (#101) |
 | `Subscription` | the plan's | the paid period | the payment provider (#101) |
 
 - **A host's access is every grant in effect put together** (`Access.From`, pure and unit-tested), so sources overlap without special cases: a pass bought during a trial, a subscription on top of a pass. Grants aren't edited into something else: they end, or are revoked, and new ones are added.
+- **"Only parlor games" ends a free trial** (#189). A trial is of every game, so the admin's choice would mean nothing until it ran out. What a host pays for stays, whatever the admin gives besides. A new party then opens on a game they do have, and the others say they're locked.
 - **The code checks games, never plan names.** The filter `Access.RequireGame(GameKind)` sits beside `RequireConfirmedHost` on the four endpoints that start something: a mystery party, an escape party, and the two AI writers. The admin always passes.
 - **Only starting is gated.** Guests, joining, a party already created (a trial that ends mid-evening never stops one), recaps and the host's own content never are.
 - **The pages show the answer:** `MeResponse.Access` carries it. The host page says what's locked (`AccessNotice`), and the account and Hosts pages show the plan. The server is still what enforces it.

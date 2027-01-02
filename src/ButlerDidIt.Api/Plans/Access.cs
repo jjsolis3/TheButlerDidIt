@@ -79,6 +79,15 @@ public enum AccessPlan
     None,
 }
 
+/// <summary>Some of the games, as a page sends and shows them (#189). Left out means yes, so "nothing said" is every game.</summary>
+public sealed record GameChoice(bool Mysteries = true, bool EscapeRooms = true, bool Parlor = true)
+{
+    public static GameChoice From(GameAccess games) => new(games.HasFlag(GameAccess.Mysteries), games.HasFlag(GameAccess.EscapeRooms), games.HasFlag(GameAccess.Parlor));
+
+    public GameAccess ToAccess() =>
+        (Mysteries ? GameAccess.Mysteries : 0) | (EscapeRooms ? GameAccess.EscapeRooms : 0) | (Parlor ? GameAccess.Parlor : 0);
+}
+
 /// <param name="EndsAt">When the plan shown ends; null when it doesn't. A subscription that renews counts a little past its renewal date.</param>
 /// <param name="Status">For a paid plan (#101): renewing, cancelled, a payment failed…; null otherwise.</param>
 /// <param name="RenewsAt">For a subscription that renews: when.</param>
@@ -124,6 +133,10 @@ public static class Access
         };
         return new(games.HasFlag(GameAccess.Mysteries), games.HasFlag(GameAccess.EscapeRooms), games.HasFlag(GameAccess.Parlor), plan, shown?.EndsAt, shown?.Status, shown?.RenewsAt);
     }
+
+    /// <summary>The games the admin gave for free, whatever the host pays for or tries out besides; none without free access.</summary>
+    public static GameAccess FreeGames(IEnumerable<AccessGrantEntity> grants, DateTimeOffset now) =>
+        grants.Where(g => g.Kind == GrantKind.Comp && InEffect(g, now)).Aggregate(GameAccess.None, (all, g) => all | g.Games);
 
     private static int Rank(GrantKind kind) => kind switch
     {
@@ -181,9 +194,9 @@ public static class Access
         StartsAt = now, EndsAt = now.AddDays(days), Note = "Free trial", CreatedAt = now,
     };
 
-    public static AccessGrantEntity FreeAccess(string userId, DateTimeOffset now, string note) => new()
+    public static AccessGrantEntity FreeAccess(string userId, DateTimeOffset now, string note, GameAccess games = GameAccess.All) => new()
     {
-        Id = Guid.NewGuid(), UserId = userId, Games = GameAccess.All, Kind = GrantKind.Comp,
+        Id = Guid.NewGuid(), UserId = userId, Games = games, Kind = GrantKind.Comp,
         StartsAt = now, EndsAt = null, Note = note, CreatedAt = now,
     };
 }
