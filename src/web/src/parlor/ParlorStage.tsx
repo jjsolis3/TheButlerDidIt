@@ -209,7 +209,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
         )}
       </main>
       <CheerOverlay cheers={cheers.cheers} />
-      {watcher && <CheerBar invoke={invoke} name={watcher.name} onLeave={watcher.onLeave} />}
+      {watcher && <CheerBar invoke={invoke} watcher={watcher} />}
     </div>
   )
 }

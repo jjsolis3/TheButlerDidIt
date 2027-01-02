@@ -99,8 +99,9 @@ export function StageScreen({ info, token, watcher }: { info: PartyInfo; token?:
     onPeople: refresh,
   })
   const host = useHostCall(info.code, invoke)
-  const [begun, setBegun] = useState(false)
-  const [muted, setMuted] = useState(false)
+  // A guest who opens it on their phone has tapped already, and hears the TV in the room (#192). They can still turn it on.
+  const [begun, setBegun] = useState(!!watcher?.phone)
+  const [muted, setMuted] = useState(!!watcher?.phone)
   // A TV-sized screen gets a frame that fills it and never scrolls (#129); phones and small windows scroll as a page.
   const tv = useMediaQuery(TV_LAYOUT)
   useThemePalette(info.themeSlug)
@@ -121,9 +122,15 @@ export function StageScreen({ info, token, watcher }: { info: PartyInfo; token?:
   useEffect(() => {
     if (muted) narrator.stop()
   }, [muted])
+  // Phones only let a page talk once it has said something in answer to a tap, even if that's nothing.
+  const clearThroat = () => narrator.speak(' ', null, false)
   const begin = () => {
-    narrator.speak(' ', null, false)
+    clearThroat()
     setBegun(true)
+  }
+  const mute = () => {
+    if (muted) clearThroat()
+    setMuted(!muted)
   }
 
   // Keep the TV or laptop from going to sleep mid-mystery.
@@ -175,7 +182,7 @@ export function StageScreen({ info, token, watcher }: { info: PartyInfo; token?:
           stage={stage}
           info={info}
           muted={muted}
-          onMute={() => setMuted((m) => !m)}
+          onMute={mute}
           watchers={
             info.isHost && (
               <>
@@ -236,7 +243,7 @@ export function StageScreen({ info, token, watcher }: { info: PartyInfo; token?:
         {/* Only during an act. The other screens say their own news in big letters, and a note would cover them. */}
         {stage.phase === 'act' && <FeedToasts feed={stage.feed} offset="top-20" />}
         <CheerOverlay cheers={cheers.cheers} />
-        {watcher && <CheerBar invoke={invoke} name={watcher.name} onLeave={watcher.onLeave} />}
+        {watcher && <CheerBar invoke={invoke} watcher={watcher} />}
         <audio ref={music} loop hidden data-testid="background-music" />
       </div>
     </NpcTypingContext.Provider>

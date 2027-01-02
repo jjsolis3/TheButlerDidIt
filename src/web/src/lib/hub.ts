@@ -13,6 +13,18 @@ export function useNpcAnswer(i: { id: string; answer: string | null }): { text: 
   return { text: partial ?? null, typing: partial !== undefined }
 }
 
+/**
+ * What's on a guest's phone for them alone, as text, whenever it changes, or null while it has nothing to show. The phone
+ * page asks for it, so that it can say there's something new while they're looking at the TV (#192).
+ */
+export const OwnPhoneContext = createContext<((own: string | null) => void) | null>(null)
+
+/** Their own part of the view, and the phase: each phase has something else to do. Not the rest, which is on the TV too. */
+function ownPart(player: { version: number; stage: object }) {
+  const { version: _, stage, ...own } = player
+  return JSON.stringify([own, (stage as { phase?: string }).phase])
+}
+
 export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting'
 
 /** This phone doesn't have its seat any more: the host removed it, or it's being played on another phone (#188). */
@@ -146,6 +158,11 @@ export function useParty<
     })
     return () => line.stop()
   }, [code, token, watchStage, joinSeat])
+
+  const tellPhone = useContext(OwnPhoneContext)
+  useEffect(() => {
+    if (joinSeat) tellPhone?.(player && !gone && !fatal ? ownPart(player) : null)
+  }, [joinSeat, tellPhone, player, gone, fatal])
 
   /** Calls a hub method. Throws an Error whose message is safe to display. */
   const invoke = useCallback(async <T = void,>(method: string, ...args: unknown[]): Promise<T> => {

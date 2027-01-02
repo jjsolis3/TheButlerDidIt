@@ -4,6 +4,7 @@ import { playerGuide } from '../lib/guide'
 import { GuideButton } from './Guide'
 import { FeedbackCard } from './FeedbackCard'
 import { NpcTypingContext, useParty } from '../lib/hub'
+import { useWakeLock } from '../lib/useWakeLock'
 import { NpcAnswer } from './NpcAnswer'
 import type { CastMember, PlayerView, StageView } from '../lib/types'
 import { Portrait } from './Portrait'
@@ -44,6 +45,9 @@ export function PlayerScreen({ code, token, onLeave }: { code: string; token: st
       cancelled = true
     }
   }, [code, status])
+
+  // A phone that falls asleep misses the clue that was just handed to it, and the vote everybody is waiting for (#192).
+  useWakeLock(player !== null && !gone && player.stage.phase !== 'finished')
 
   if (gone || fatal) return <LostSeat gone={gone} fatal={fatal} onLeave={onLeave} />
   if (!player) return <p className="p-8 text-center text-muted">Finding your seat…</p>

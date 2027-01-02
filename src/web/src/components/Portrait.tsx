@@ -1,3 +1,5 @@
+import { useId } from 'react'
+
 /**
  * A character portrait. Shows the real image when the scenario provides one;
  * otherwise draws a framed silhouette with the character's initials, tinted
@@ -28,6 +30,9 @@ export function Portrait({
   size?: number
   dim?: boolean
 }) {
+  // One per portrait, not per character: the same face can be on the page twice, and a browser only looks at the first
+  // element with an id. If that one is hidden (a phone showing the TV, #192), the other would lose its colour.
+  const gradient = useId()
   const style = { width: size, height: size * 1.25 }
   if (src) {
     return (
@@ -41,7 +46,6 @@ export function Portrait({
   }
 
   const h = hue(id)
-  const gradient = `grad-${id}`
   return (
     <svg
       viewBox="0 0 80 100"
