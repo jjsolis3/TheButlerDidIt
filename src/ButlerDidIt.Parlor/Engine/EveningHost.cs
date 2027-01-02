@@ -75,6 +75,7 @@ public static class EveningHost
             s.Notes.Any(n => n.GameId == game.Id) ? "They've played it before tonight." : $"It's the first time tonight. How it goes: {game.Summary}",
             // In the order they joined. The round's own order can be a secret: in Doodle Relay it says whose drawing you're guessing.
             $"Playing: {Names(s.Players.Where(p => s.Current!.Seats.Any(x => x.SeatId == p.SeatId)).Select(p => p.Name))}.",
+            .. s.Current!.Seats.Where(x => x.IsBot).Select(x => x.Name).ToList() is { Count: > 0 } bots ? [$"The app plays for the empty chairs: {Names(bots)}."] : Array.Empty<string>(),
             // A scene to set, out of our own deck. Who did it isn't known to anybody yet, and the butler isn't told either.
             .. s.House is { } house ? [$"It's set at {house.House}. Nobody can leave, because: {house.Why}"] : Array.Empty<string>(),
             .. InFront(s),

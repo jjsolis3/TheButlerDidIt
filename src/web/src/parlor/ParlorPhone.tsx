@@ -11,6 +11,8 @@ import { BlendPhone } from './BlendPhone'
 import { ButlerResult } from './ButlerPages'
 import { ButlerPhone } from './ButlerPhone'
 import { CardGameResult } from './CardPages'
+import { CheatPhone } from './CheatPhone'
+import { EightsPhone } from './EightsPhone'
 import { DrawingPad } from './DrawingPad'
 import { FlockPhone } from './FlockPhone'
 import { HouseResult } from './HousePages'
@@ -60,7 +62,7 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
   if (!player || !me) return <p className="p-8 text-center text-muted">Finding your seat…</p>
   const { stage, task } = player
   const relay = stage.relay
-  const cardGame = stage.blackjack ?? stage.poker
+  const cardGame = stage.blackjack ?? stage.poker ?? stage.eights ?? stage.cheat
 
   return (
     <div className="mx-auto max-w-md space-y-5 px-4 py-5">
@@ -87,6 +89,8 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
       {stage.butler && player.butler && <ButlerPhone key={player.butler.round} code={code} stage={stage} game={stage.butler} part={player.butler} me={player.seatId} invoke={invoke} />}
       {stage.blackjack && player.turn && <BlackjackPhone stage={stage} game={stage.blackjack} turn={player.turn} me={player.seatId} invoke={invoke} />}
       {stage.poker && player.cards && <PokerPhone stage={stage} game={stage.poker} cards={player.cards} me={player.seatId} invoke={invoke} />}
+      {stage.eights && player.eights && <EightsPhone stage={stage} game={stage.eights} hand={player.eights} me={player.seatId} invoke={invoke} />}
+      {stage.cheat && player.cheat && <CheatPhone stage={stage} game={stage.cheat} hand={player.cheat} me={player.seatId} invoke={invoke} />}
       {stage.ring && player.bell && <RingPhone stage={stage} ring={stage.ring} bell={player.bell} me={player.seatId} invoke={invoke} />}
       {stage.house && player.house && <HousePhone key={`${stage.round}-${stage.house.night}`} stage={stage} house={stage.house} part={player.house} me={player.seatId} invoke={invoke} />}
       {stage.pinch && player.pinch && <PinchPhone key={`${stage.round}-${stage.pinch.number}`} code={code} stage={stage} pinch={stage.pinch} part={player.pinch} me={player.seatId} invoke={invoke} />}

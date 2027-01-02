@@ -71,13 +71,19 @@ public sealed class PokerRound : ICardGame
     [JsonIgnore]
     public bool IsOver => Stage == PokerStage.Scores;
 
-    /// <summary>It's also over when one player has every chip.</summary>
+    /// <summary>It's also over when one player has every chip, or when only bots have any: nobody came to watch those.</summary>
     [JsonIgnore]
-    public bool IsLastHand => LastCalled || Hand >= Hands || (Stage == PokerStage.HandOver && Players.Count(p => p.Chips > 0) < 2);
+    public bool IsLastHand => LastCalled || Hand >= Hands
+        || (Stage == PokerStage.HandOver && (Players.Count(p => p.Chips > 0) < 2 || Players.All(p => p.Chips == 0 || Bots.IsBot(this, p.SeatId))));
 
-    /// <summary>Nothing is handed in when the time runs out, so it only has to let a tap made in time arrive.</summary>
     [JsonIgnore]
-    public TimeSpan Grace => TimeSpan.FromSeconds(1);
+    public bool HandIsOver => Stage == PokerStage.HandOver;
+
+    public void CallOff() => (Stage, Up, Deadline) = (PokerStage.Scores, null, null);
+
+    /// <summary>Nothing is handed in when the time runs out, so it only has to let a tap made in time arrive. A bot makes none.</summary>
+    [JsonIgnore]
+    public TimeSpan Grace => Bots.IsBot(this, Up) ? TimeSpan.Zero : TimeSpan.FromSeconds(1);
 }
 
 public sealed class PokerPlayer

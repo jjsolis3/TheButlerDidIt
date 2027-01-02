@@ -1,5 +1,8 @@
 namespace ButlerDidIt.Parlor.Engine;
 
+/// <summary>What to do with a hand of Blackjack, and how to say it to someone who's learning.</summary>
+public sealed record BlackjackAdvice(BlackjackMove Move, CardHint Hint);
+
 /// <summary>
 /// The best move in Blackjack (#175): what's known as basic strategy.
 ///
@@ -17,7 +20,7 @@ public static class BlackjackHints
     /// <param name="Worth">What it brings in on average, in bets. Not the same thing: doubling wins less often, and twice as much.</param>
     private readonly record struct Odds(double Win, double Worth);
 
-    public static CardHint For(IReadOnlyList<string> cards, string houseShows, IReadOnlyList<BlackjackMove> moves, int decks)
+    public static BlackjackAdvice For(IReadOnlyList<string> cards, string houseShows, IReadOnlyList<BlackjackMove> moves, int decks)
     {
         var table = new Table(Worth(houseShows), LeftIn(decks, Worth(houseShows)));
         var (total, soft) = Blackjack.Count(cards);
@@ -31,7 +34,7 @@ public static class BlackjackHints
         // The chart doubles here, and by this count drawing is better by less than half a hundredth of a bet. Somebody who's
         // learning shouldn't have to wonder which of the two is wrong, so it's what the chart says.
         var best = (total, soft, Worth(houseShows)) == (13, true, 5) && odds.ContainsKey(BlackjackMove.Double) ? BlackjackMove.Double : odds.MaxBy(o => o.Value.Worth).Key;
-        return new(Title(best), Why(best, cards, total, soft, houseShows, table, odds), In100(odds[best].Win));
+        return new(best, new(Title(best), Why(best, cards, total, soft, houseShows, table, odds), In100(odds[best].Win)));
     }
 
     /// <summary>What the next card can be worth, and how likely each is: in a whole deck, four times four are worth ten.</summary>

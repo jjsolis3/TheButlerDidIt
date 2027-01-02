@@ -137,10 +137,22 @@ public sealed record MakePokerMove(DateTimeOffset Now, Guid SeatId, int Round, i
 /// <summary>Poker: a player shows their cards once the hand is over, though nobody made them.</summary>
 public sealed record ShowCards(DateTimeOffset Now, Guid SeatId, int Round, int Hand) : ParlorCommand(Now);
 
-/// <summary>Both: the host makes this hand the last one.</summary>
+/// <summary>Crazy Eights: whoever is up lays a card. With an eight, <paramref name="Suit"/> is what they ask for.</summary>
+public sealed record LayCard(DateTimeOffset Now, Guid SeatId, int Round, int Turn, string Card, char? Suit = null) : ParlorCommand(Now);
+
+/// <summary>Crazy Eights: whoever is up draws a card; or leaves it at that, after drawing one.</summary>
+public sealed record DrawOrPass(DateTimeOffset Now, Guid SeatId, int Round, int Turn) : ParlorCommand(Now);
+
+/// <summary>Cheat: whoever is up puts these face down, and it's as if they'd said what they're supposed to be.</summary>
+public sealed record PutDown(DateTimeOffset Now, Guid SeatId, int Round, int Turn, IReadOnlyList<string> Cards) : ParlorCommand(Now);
+
+/// <summary>Cheat: somebody says "Cheat!", or lets it go.</summary>
+public sealed record DoubtIt(DateTimeOffset Now, Guid SeatId, int Round, int Turn, bool Cheat) : ParlorCommand(Now);
+
+/// <summary>All of them: the host makes this hand the last one.</summary>
 public sealed record LastHand(DateTimeOffset Now, int Round) : ParlorCommand(Now);
 
-/// <summary>Both: everyone has seen how the hand went, on to the next. By a player (a seat), or by the host from the TV (null).</summary>
+/// <summary>All of them: everyone has seen how the hand went, on to the next. By a player (a seat), or by the host from the TV (null).</summary>
 public sealed record NextHand(DateTimeOffset Now, Guid? SeatId, int Round, int Hand) : ParlorCommand(Now);
 
 // ---- Ring for Service. Everything says which question it's about, and a ring how many tries there have been.

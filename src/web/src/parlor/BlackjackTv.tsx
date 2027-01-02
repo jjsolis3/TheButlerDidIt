@@ -1,6 +1,6 @@
 import { Button } from '../components/ui'
 import type { BlackjackSeatView, BlackjackView, ParlorStageView } from '../lib/types'
-import { ChipCount, LastHandButton } from './CardPages'
+import { BotMark, ChipCount, LastHandButton } from './CardPages'
 import { BLACKJACK_RESULTS, count, handTitle, handTotal, houseTitle, isBlackjack, signed } from './cardText'
 import { ParlorClock } from './ParlorClock'
 import { PlayingCard } from './PlayingCard'
@@ -89,13 +89,13 @@ function Seat({ p, game, few, act }: { p: BlackjackSeatView; game: BlackjackView
       <p className="flex items-baseline justify-between gap-3 text-xl">
         <span className="min-w-0 truncate">
           {p.name}
-          <RemovePlayer name={p.name} seatId={p.seatId} act={act} />
+          {p.bot ? <BotMark /> : <RemovePlayer name={p.name} seatId={p.seatId} act={act} />}
         </span>
         <ChipCount n={p.chips} className="text-muted" />
       </p>
       {betting || p.hands.length === 0 ? (
         <p className="mt-1 text-lg text-muted">
-          {betting ? p.bet !== null ? <>Bet <ChipCount n={p.bet} className="text-ink" /></> : p.onTheHouse ? 'A few chips from the house…' : 'Thinking…' : 'Sitting this one out'}
+          {betting ? p.bet !== null ? <>Bet <ChipCount n={p.bet} className="text-ink" /></> : p.onTheHouse ? 'A few chips from the house…' : p.bot ? 'Bets when you all have' : 'Thinking…' : 'Sitting this one out'}
         </p>
       ) : (
         p.hands.map((h, i) => (

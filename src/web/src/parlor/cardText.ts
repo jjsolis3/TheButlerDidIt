@@ -1,4 +1,4 @@
-import type { BlackjackHandView, BlackjackMove, BlackjackResultName, BlackjackView, CardCode, PokerSeatView, PokerView } from '../lib/types'
+import type { BlackjackHandView, BlackjackMove, BlackjackResultName, BlackjackView, CardCode, CheatView, EightsView, PokerSeatView, PokerView, SuitCode } from '../lib/types'
 
 const RANKS: Record<string, string> = { '2': 'two', '3': 'three', '4': 'four', '5': 'five', '6': 'six', '7': 'seven', '8': 'eight', '9': 'nine', T: 'ten', J: 'jack', Q: 'queen', K: 'king', A: 'ace' }
 
@@ -16,14 +16,31 @@ export function cardFace(card: CardCode) {
   return { rank: card[0] === 'T' ? '10' : card[0], ...suit, name: `${RANKS[card[0]]} of ${suit.name}` }
 }
 
+/** The suits in the order people sort them, black and red in turn. */
+export const SUIT_CODES: SuitCode[] = ['S', 'H', 'C', 'D']
+export const suitFace = (suit: SuitCode) => SUITS[suit]
+
+const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
+
+/** "K": "kings". */
+export const rankNames = (rank: string) => (rank === '6' ? 'sixes' : `${RANKS[rank]}s`)
+
+/** "two kings". */
+export const countOf = (n: number, rank: string) => `${NUMBERS[n] ?? n} ${n === 1 ? RANKS[rank] : rankNames(rank)}`
+
+/** "1 card", "12 cards". */
+export const cardCount = (n: number) => `${n} ${n === 1 ? 'card' : 'cards'}`
+
+export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
 /** 1200 as "1,200", in the reader's own way of writing it. */
 export const count = (chips: number) => chips.toLocaleString()
 
 /** "Ana", "Ana and Ben", "Ana, Ben and Cy". */
 export const listNames = (names: string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
 
-/** "Hand 3 of 10", or just "Hand 3" while there's no end in sight. */
-export const handTitle = ({ hand, hands, last }: BlackjackView | PokerView) => (last ? 'The last hand' : hands === null ? `Hand ${hand}` : `Hand ${hand} of ${hands}`)
+/** "Hand 3 of 10", or just "Hand 3" while there's no end in sight. One hand isn't the last of anything. */
+export const handTitle = ({ hand, hands, last }: { hand: number; hands: number | null; last: boolean }) => (hands === 1 ? 'One hand' : last ? 'The last hand' : hands === null ? `Hand ${hand}` : `Hand ${hand} of ${hands}`)
 
 /** What the host can pick for a card game (#173). Null is "until I say so". */
 export interface CardTable {
@@ -31,13 +48,23 @@ export interface CardTable {
   decks: number
   /** Phones can say what to do next (#175) */
   hints: boolean
+  /** How many empty chairs the app plays for (#181) */
+  bots: number
 }
 
-export const HANDS = [3, 6, 10, 15, 20, 30]
+/** A hand of Cheat takes as long as ten of Blackjack. */
+const MANY = [3, 6, 10, 15, 20, 30]
+const FEW = [1, 2, 3, 5, 10]
+export const HANDS: Record<string, number[]> = { blackjack: MANY, poker: MANY, 'crazy-eights': FEW, cheat: FEW }
 export const DECKS = [4, 6, 8]
 
 /** The card games, and how each is played when nobody picks anything else. */
-export const USUAL_TABLES = { blackjack: { hands: 6, decks: 6, hints: true }, poker: { hands: 10, decks: 6, hints: true } }
+export const USUAL_TABLES: Record<string, CardTable> = {
+  blackjack: { hands: 6, decks: 6, hints: true, bots: 0 },
+  poker: { hands: 10, decks: 6, hints: true, bots: 0 },
+  'crazy-eights': { hands: 3, decks: 6, hints: true, bots: 0 },
+  cheat: { hands: 1, decks: 6, hints: true, bots: 0 },
+}
 
 // ---- Blackjack
 
@@ -85,4 +112,32 @@ export function pokerStatus(p: PokerSeatView) {
   if (p.folded) return 'Folded'
   if (p.allIn) return 'All in'
   return { fold: 'Folded', check: 'Checked', call: 'Called', raise: 'Raised', none: '' }[p.lastMove ?? 'none']
+}
+
+// ---- Crazy Eights and Cheat
+
+const nameIn = ({ players }: EightsView | CheatView, seatId: string | null) => players.find((p) => p.seatId === seatId)?.name ?? 'Someone'
+
+/** How a hand of Crazy Eights ended. */
+export const eightsOutcome = (game: EightsView) => (game.wentOut ? `${nameIn(game, game.wentOut)} is out of cards!` : 'Nobody can go on!')
+
+/** What happened last, for those who were looking elsewhere. */
+export function eightsNews(game: EightsView) {
+  const { lastPlay: last, asked } = game
+  if (!last) return 'Same suit, same rank, or an eight.'
+  const name = nameIn(game, last.seatId)
+  if (last.move === 'laid') return `${name} laid the ${cardFace(last.card!).name}${asked ? `, and asks for ${suitFace(asked).name}` : ''}.`
+  return last.move === 'drew' ? `${name} drew a card.` : `${name} had nothing to lay, and there's nothing to draw.`
+}
+
+/** The headline in Cheat, and the line under it. */
+export function cheatNews(game: CheatView): { title: string; line: string } {
+  const { claim } = game
+  if (game.stage === 'handOver') return { title: game.wentOut ? `${nameIn(game, game.wentOut)} is out of cards!` : "That's long enough!", line: 'Everyone counts what they have left.' }
+  if (claim && game.stage === 'turned')
+    return claim.true
+      ? { title: "It's the truth!", line: `${claim.by} was wrong, and takes ${cardCount(claim.tookCards)}.` }
+      : { title: 'Cheat!', line: `${claim.by} saw through it. ${claim.took} takes ${cardCount(claim.tookCards)}.` }
+  if (claim && game.stage === 'doubting') return { title: `${claim.name}: “${capital(countOf(claim.count, claim.rank))}.”`, line: 'Do you believe it?' }
+  return { title: `${nameIn(game, game.up)} puts down ${rankNames(game.rank)}`, line: 'Or says so.' }
 }

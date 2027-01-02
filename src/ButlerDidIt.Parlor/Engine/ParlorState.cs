@@ -106,6 +106,12 @@ public sealed class ParlorState
     /// <summary>Somewhere Between's lines and clues.</summary>
     public BetweenRound? Between { get; set; }
 
+    /// <summary>Crazy Eights' game.</summary>
+    public EightsRound? Eights { get; set; }
+
+    /// <summary>Cheat's game.</summary>
+    public CheatRound? Cheat { get; set; }
+
     /// <summary>The rounds played so far, for the recap (#167).</summary>
     public List<RoundNote> Notes { get; set; } = [];
 
@@ -126,13 +132,14 @@ public sealed class ParlorState
 
     /// <summary>The round being played or just finished, whichever game it is.</summary>
     [JsonIgnore]
-    public IParlorRound? Current => new IParlorRound?[] { Relay, Flock, Blend, Slip, Butler, Blackjack, Poker, Ring, Wit, House, Pinch, Between }.FirstOrDefault(r => r is not null);
+    public IParlorRound? Current => new IParlorRound?[] { Relay, Flock, Blend, Slip, Butler, Blackjack, Poker, Ring, Wit, House, Pinch, Between, Eights, Cheat }.FirstOrDefault(r => r is not null);
 
     /// <summary>Puts the last round away. What people drew, wrote and voted has done its job, and nothing shows it any more.</summary>
     public void ClearRound()
     {
         (Relay, Flock, Blend, Slip, Butler) = (null, null, null, null, null);
         (Blackjack, Poker, Ring, Wit, House, Pinch, Between) = (null, null, null, null, null, null, null);
+        (Eights, Cheat) = (null, null);
     }
 
     public ParlorPlayer? FindPlayer(Guid seatId) => Players.FirstOrDefault(p => p.SeatId == seatId);
@@ -157,7 +164,11 @@ public sealed class ParlorPlayer
 }
 
 /// <summary>Someone playing a round. The name is kept, so what they did still has it if they leave.</summary>
-public sealed record RoundSeat(Guid SeatId, string Name);
+public sealed record RoundSeat(Guid SeatId, string Name)
+{
+    /// <summary>Nobody sits here: the app plays for this chair (<see cref="Bots"/>). Only in the card games.</summary>
+    public bool IsBot { get; init; }
+}
 
 /// <summary>What the evening needs to know about any game's round: who's in it, its clock, and whether it's over.</summary>
 public interface IParlorRound
@@ -176,10 +187,16 @@ public interface IParlorRound
     TimeSpan Grace => ParlorEngine.Grace;
 }
 
-/// <summary>What Blackjack and Poker share: they're played in hands, and somebody decides when it's been enough (#173).</summary>
+/// <summary>
+/// What the card games share: they're played in hands, somebody decides when it's been enough (#173), and the app can play
+/// for empty chairs (#181).
+/// </summary>
 public interface ICardGame : IParlorRound
 {
     int Hand { get; }
+
+    /// <summary>This hand has been played, and everyone is looking at how it went.</summary>
+    bool HandIsOver { get; }
 
     /// <summary>How many hands the host picked, or null to keep playing until they say so.</summary>
     int? Hands { get; }
@@ -192,6 +209,9 @@ public interface ICardGame : IParlorRound
 
     /// <summary>Players can ask for help with their next move (#175).</summary>
     bool Hints { get; }
+
+    /// <summary>It ends here, without scores: there's nobody left at the table.</summary>
+    void CallOff();
 }
 
 // ---------------------------------------------------------------- Doodle Relay

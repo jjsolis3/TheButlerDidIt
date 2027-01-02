@@ -18,7 +18,9 @@ import { ButlerLine } from './ButlerLine'
 import { ButlerResult } from './ButlerPages'
 import { ButlerTv } from './ButlerTv'
 import { CardGameResult } from './CardPages'
+import { CheatTv } from './CheatTv'
 import { USUAL_TABLES, type CardTable } from './cardText'
+import { EightsTv } from './EightsTv'
 import { FlockResult } from './FlockPages'
 import { FlockTv } from './FlockTv'
 import { HouseResult } from './HousePages'
@@ -88,7 +90,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
       }
     : undefined
   const relay = stage.relay
-  const cardGame = stage.blackjack ?? stage.poker
+  const cardGame = stage.blackjack ?? stage.poker ?? stage.eights ?? stage.cheat
   const joining = stage.phase === 'lobby'
 
   return (
@@ -127,6 +129,8 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
         {stage.butler && stage.butler.stage !== 'scores' && <ButlerTv stage={stage} game={stage.butler} act={act} />}
         {stage.blackjack && stage.blackjack.stage !== 'scores' && <BlackjackTv stage={stage} game={stage.blackjack} act={act} />}
         {stage.poker && stage.poker.stage !== 'scores' && <PokerTv stage={stage} game={stage.poker} act={act} />}
+        {stage.eights && stage.eights.stage !== 'scores' && <EightsTv stage={stage} game={stage.eights} act={act} />}
+        {stage.cheat && stage.cheat.stage !== 'scores' && <CheatTv stage={stage} game={stage.cheat} act={act} />}
         {stage.ring && stage.ring.stage !== 'scores' && <RingTv stage={stage} ring={stage.ring} act={act} />}
         {stage.wit && stage.wit.stage !== 'scores' && <WitTv stage={stage} wit={stage.wit} act={act} />}
         {stage.house && stage.house.stage !== 'scores' && <HouseTv stage={stage} house={stage.house} act={act} />}
@@ -243,19 +247,25 @@ function StartRound({ stage, act, again = false, children }: { stage: ParlorStag
   const [picked, setPicked] = useState<string | null>(stage.game?.id ?? null)
   const [pace, setPace] = useState<Pace>(stage.round > 0 ? stage.pace : 'normal')
   // The card games have a table to choose (#173). Another game of the same starts from the last one's.
-  const [tables, setTables] = useState<Record<string, CardTable>>(() => ({
-    blackjack: stage.blackjack ? { hands: stage.blackjack.hands, decks: stage.blackjack.decks, hints: stage.blackjack.hints } : USUAL_TABLES.blackjack,
-    poker: stage.poker ? { ...USUAL_TABLES.poker, hands: stage.poker.hands, hints: stage.poker.hints } : USUAL_TABLES.poker,
-  }))
+  const [tables, setTables] = useState(() => {
+    const played = stage.blackjack ?? stage.poker ?? stage.eights ?? stage.cheat
+    if (!played || !stage.game) return USUAL_TABLES
+    const { hands, hints, players } = played
+    return { ...USUAL_TABLES, [stage.game.id]: { hands, hints, decks: stage.blackjack?.decks ?? 6, bots: players.filter((p) => p.bot).length } }
+  })
   useEffect(() => {
-    // The card games are for grown-ups (#165): a Family party doesn't get to see them.
+    // Blackjack and Poker are for grown-ups (#165): a Family party doesn't get to see them.
     api.parlorGames().then((all) => setGames(all.filter((g) => !g.adultsOnly || stage.rating === 'mature')), () => {})
   }, [stage.rating])
   const game = games.find((g) => g.id === picked) ?? games[0]
   if (!game) return null
-  const missing = game.minPlayers - stage.players.length
+  const people = stage.players.length
   const table: CardTable | undefined = tables[game.id]
-  const start = () => (table ? act('ParlorStartCards', game.id, pace, table.hands, table.decks, table.hints) : act('ParlorStart', game.id, pace))
+  const chairs = game.hasBots ? Math.max(game.maxPlayers - Math.max(people, 1), 0) : 0
+  const bots = table ? Math.min(table.bots, chairs) : 0
+  // Bots don't play by themselves.
+  const missing = Math.max(game.minPlayers - people - bots, people === 0 ? 1 : 0)
+  const start = () => (table ? act('ParlorStartCards', game.id, pace, table.hands, table.decks, table.hints, bots) : act('ParlorStart', game.id, pace))
 
   return (
     <div className="max-w-5xl space-y-5">
@@ -283,7 +293,7 @@ function StartRound({ stage, act, again = false, children }: { stage: ParlorStag
           </label>
         ))}
       </div>
-      {table && <TableChoice game={game.id} table={table} onChange={(t) => setTables({ ...tables, [game.id]: t })} />}
+      {table && <TableChoice game={game} table={table} chairs={chairs} onChange={(t) => setTables({ ...tables, [game.id]: t })} />}
       <DeckChoice stage={stage} act={act} />
       <SeasonChoice stage={stage} act={act} />
       <ButlerChoice stage={stage} act={act} />
@@ -296,6 +306,7 @@ function StartRound({ stage, act, again = false, children }: { stage: ParlorStag
       {missing > 0 && (
         <p className="text-sm text-muted">
           {game.title} needs at least {game.minPlayers} players: {missing} more to go.
+          {game.hasBots && people > 0 && ' Or let bots have the empty chairs.'}
         </p>
       )}
     </div>

@@ -1540,6 +1540,8 @@ export interface ParlorGame {
   maxPlayers: number
   /** Not offered at Family parties (#165) */
   adultsOnly: boolean
+  /** The app can play for empty chairs (#181) */
+  hasBots: boolean
 }
 
 export type ParlorPhase = 'lobby' | 'playing' | 'finished'
@@ -1644,6 +1646,8 @@ export interface ParlorStageView {
   house: HouseView | null
   pinch: PinchView | null
   between: BetweenView | null
+  eights: EightsView | null
+  cheat: CheatView | null
   /** The standings of the host's season, tonight included (#167). Only between rounds and at the end; null without a season */
   season: SeasonView | null
   /** There's something for the recap to tell */
@@ -1828,6 +1832,10 @@ export interface ParlorPlayerScreen {
   pinch: PinchPartView | null
   /** Somewhere Between: this player's lines with their hidden points, and their marker; null when they aren't in the round */
   between: BetweenPartView | null
+  /** Crazy Eights: this player's own cards, and what they can do now; null when they aren't in the game */
+  eights: EightsHandView | null
+  /** Cheat: the same */
+  cheat: CheatHandView | null
 }
 
 /** A playing card: its rank, then its suit. "QS" is the queen of spades, and "TH" the ten of hearts. */
@@ -1862,12 +1870,15 @@ export interface BlackjackView {
 export interface CardHint {
   title: string
   why: string
-  winsIn100: number
+  /** How often it works out, where that can be worked out */
+  winsIn100: number | null
 }
 
 export interface BlackjackSeatView {
   seatId: string
   name: string
+  /** The app plays for this chair (#181) */
+  bot: boolean
   /** In front of them: what they've bet has left it */
   chips: number
   bet: number | null
@@ -1937,6 +1948,8 @@ export interface PokerView {
 export interface PokerSeatView {
   seatId: string
   name: string
+  /** The app plays for this chair (#181) */
+  bot: boolean
   chips: number
   /** Put in during this betting round */
   bet: number
@@ -1977,6 +1990,127 @@ export interface PokerCardsView {
   /** The hand is over, and nobody has seen their cards */
   canShow: boolean
   canGoOn: boolean
+}
+
+/** Somebody at the table in Crazy Eights or Cheat (#181). */
+export interface CardHolderView {
+  seatId: string
+  name: string
+  /** The app plays for this chair */
+  bot: boolean
+  /** How many cards they have. Which ones is their own business */
+  count: number
+  /** Cheat: they've let it go, or nobody waits for them */
+  done: boolean
+  /** Let their time run out, and hasn't been back */
+  away: boolean
+  /** What they've been left with so far in this game: the fewest wins */
+  against: number
+  /** What this hand added to it, once it's over */
+  added: number | null
+  /** What they have left, once the hand is over */
+  cards: CardCode[] | null
+  /** Once the game is over: what it gave them */
+  points: number | null
+}
+
+export type SuitCode = 'S' | 'H' | 'D' | 'C'
+export type EightsStageName = 'playing' | 'handOver' | 'scores'
+
+/** A game of Crazy Eights (#181). Nobody's cards are in it until the hand is over, nor what anybody has drawn. */
+export interface EightsView {
+  stage: EightsStageName
+  hand: number
+  hands: number | null
+  last: boolean
+  hints: boolean
+  deadline: string | null
+  /** The card on the pile */
+  top: CardCode
+  /** The suit that was asked for with an eight */
+  asked: SuitCode | null
+  /** How many cards are left to draw */
+  stock: number
+  up: string | null
+  /** Whoever is up has drawn a card, and can still lay one */
+  hasDrawn: boolean
+  lastPlay: { seatId: string; move: 'laid' | 'drew' | 'passed'; card: CardCode | null } | null
+  /** Who got rid of everything, once the hand is over; null when nobody could go on */
+  wentOut: string | null
+  /** In the order they sit */
+  players: CardHolderView[]
+}
+
+/** For this player's own phone only. */
+export interface EightsHandView {
+  round: number
+  hand: number
+  /** Sent back with the next move */
+  turn: number
+  cards: CardCode[]
+  isUp: boolean
+  /** Which of their cards they can lay, when it's their turn */
+  fits: CardCode[]
+  canDraw: boolean
+  /** What they've just drawn */
+  drawn: CardCode | null
+  canGoOn: boolean
+}
+
+export type CheatStageName = 'playing' | 'doubting' | 'turned' | 'handOver' | 'scores'
+
+/** A game of Cheat (#181). What's in the pile is in nobody's view, and what was put down only once it's been turned over. */
+export interface CheatView {
+  stage: CheatStageName
+  hand: number
+  hands: number | null
+  last: boolean
+  hints: boolean
+  deadline: string | null
+  /** Sent back to go on from the turned cards */
+  turn: number
+  /** What the cards are supposed to be this turn, as it's printed on a card: "K" */
+  rank: string
+  /** How many cards are on the table, without the ones that were just put down */
+  pile: number
+  up: string | null
+  claim: CheatClaimView | null
+  /** Who got rid of everything, once the hand is over; null when it had gone on for long enough */
+  wentOut: string | null
+  players: CardHolderView[]
+}
+
+export interface CheatClaimView {
+  seatId: string
+  name: string
+  /** What they say it is */
+  rank: string
+  count: number
+  /** What it is, and whether that's the same. Null until somebody doubts it */
+  cards: CardCode[] | null
+  true: boolean | null
+  /** Who doubted it */
+  by: string | null
+  /** Who was wrong, and took this many cards */
+  took: string | null
+  tookCards: number
+}
+
+/** For this player's own phone only. */
+export interface CheatHandView {
+  round: number
+  hand: number
+  turn: number
+  cards: CardCode[]
+  isUp: boolean
+  /** What they have to put down when it's their turn: now, or the next time */
+  rank: string | null
+  /** How many they can put down at once */
+  most: number
+  /** There's something on the table they can still doubt or let go */
+  canDoubt: boolean
+  canGoOn: boolean
+  canStartNext: boolean
 }
 
 export interface RelayTaskView {

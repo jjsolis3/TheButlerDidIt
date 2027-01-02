@@ -14,7 +14,8 @@ namespace ButlerDidIt.Parlor.Engine;
 /// rules are in their own class (<see cref="DoodleRelay"/>, <see cref="FlockTogether"/>, <see cref="BlendIn"/>,
 /// <see cref="SlipUp"/>, <see cref="MindTheButler"/>, <see cref="Blackjack"/>, <see cref="Poker"/>,
 /// <see cref="RingForService"/>, <see cref="BestServedWitty"/>,
-/// <see cref="NobodyLeaves"/>, <see cref="PinchOfTruth"/>, <see cref="SomewhereBetween"/>), working on that game's round.
+/// <see cref="NobodyLeaves"/>, <see cref="PinchOfTruth"/>, <see cref="SomewhereBetween"/>, <see cref="CrazyEights"/>,
+/// <see cref="Cheat"/>), working on that game's round.
 /// </summary>
 public static class ParlorEngine
 {
@@ -88,6 +89,10 @@ public static class ParlorEngine
             case PlayHand c: Blackjack.Play(Table(s), s, c); break;
             case MakePokerMove c: Poker.Move(PokerTable(s), s, c); break;
             case ShowCards c: Poker.Show(PokerTable(s), c); break;
+            case LayCard c: CrazyEights.Lay(Eights(s), s, c); break;
+            case DrawOrPass c: CrazyEights.Draw(Eights(s), s, c); break;
+            case PutDown c: Cheat.PutDown(CheatTable(s), s, c); break;
+            case DoubtIt c: Cheat.Doubt(CheatTable(s), s, c); break;
             case RingBell c: RingForService.Ring(Ring(s), s, c); break;
             case AnswerRing c: RingForService.Answer(Ring(s), s, c); break;
             case PassQuestion c: RingForService.Pass(Ring(s), s, c); break;
@@ -156,6 +161,10 @@ public static class ParlorEngine
         PlayHand c => s.Blackjack is not { Stage: BlackjackStage.Playing } r || c.Round != s.Round || c.Hand != r.Hand || Blackjack.Find(r, c.SeatId) is { } p && p.Step != c.Step,
         MakePokerMove c => s.Poker is not { Stage: PokerStage.Betting } r || c.Round != s.Round || c.Turn != r.Turn || c.SeatId != r.Up,
         ShowCards c => s.Poker is not { Stage: PokerStage.HandOver } r || c.Round != s.Round || c.Hand != r.Hand || Poker.Find(r, c.SeatId) is { Shows: true },
+        LayCard c => s.Eights is not { Stage: EightsStage.Playing } r || c.Round != s.Round || c.Turn != r.Turn || c.SeatId != r.Up,
+        DrawOrPass c => s.Eights is not { Stage: EightsStage.Playing } r || c.Round != s.Round || c.Turn != r.Turn || c.SeatId != r.Up,
+        PutDown c => s.Cheat is not { Stage: CheatStage.Playing } r || c.Round != s.Round || c.Turn != r.Turn || c.SeatId != r.Up,
+        DoubtIt c => s.Cheat is not { } r || c.Round != s.Round || c.Turn != r.Turn || !Cheat.CanDoubt(r, c.SeatId),
         RingBell c => s.Ring is not { Stage: RingStage.Asking } r || c.Round != s.Round || c.Question != r.Index || c.Try != r.Tries.Count || RingForService.IsOut(r, c.SeatId) || IsLate(s, c.Now),
         AnswerRing c => s.Ring is not { Stage: RingStage.Answering } r || c.Round != s.Round || c.Question != r.Index || c.SeatId != r.RangBy || IsLate(s, c.Now),
         PassQuestion c => s.Ring is not { } r || c.Round != s.Round || c.Question != r.Index || !RingForService.CanRing(r, c.SeatId),
@@ -173,7 +182,7 @@ public static class ParlorEngine
         HidePointClue c => s.Between is not { Stage: BetweenStage.Placing or BetweenStage.Shown } r || c.Round != s.Round || c.Turn != r.Index,
         GoOn c => c.Round != s.Round || c.Number != ResultUp(s),
         LastHand c => CardGame(s) is not { IsOver: false } r || c.Round != s.Round || r.IsLastHand,
-        NextHand c => c.Round != s.Round || c.Hand != (s.Blackjack is { Stage: BlackjackStage.Settled } b ? b.Hand : s.Poker is { Stage: PokerStage.HandOver } p ? p.Hand : -1),
+        NextHand c => c.Round != s.Round || CardGame(s) is not { HandIsOver: true } r || c.Hand != r.Hand,
         _ => false,
     };
 
@@ -184,6 +193,8 @@ public static class ParlorEngine
     private static ButlerRound Butler(ParlorState s) => s.Butler ?? throw NoRound();
     private static BlackjackRound Table(ParlorState s) => s.Blackjack ?? throw NoRound();
     private static PokerRound PokerTable(ParlorState s) => s.Poker ?? throw NoRound();
+    private static EightsRound Eights(ParlorState s) => s.Eights ?? throw NoRound();
+    private static CheatRound CheatTable(ParlorState s) => s.Cheat ?? throw NoRound();
     private static RingRound Ring(ParlorState s) => s.Ring ?? throw NoRound();
     private static WitRound Wit(ParlorState s) => s.Wit ?? throw NoRound();
     private static HouseRound House(ParlorState s) => s.House ?? throw NoRound();
@@ -207,6 +218,8 @@ public static class ParlorEngine
             case ButlerRound r: MindTheButler.TimeIsUp(r, s, now); break;
             case BlackjackRound r: Blackjack.TimeIsUp(r, s, now); break;
             case PokerRound r: Poker.TimeIsUp(r, s, now); break;
+            case EightsRound r: CrazyEights.TimeIsUp(r, s, now); break;
+            case CheatRound r: Cheat.TimeIsUp(r, s, now); break;
             case RingRound r: RingForService.TimeIsUp(r, s, now); break;
             case WitRound r: BestServedWitty.TimeIsUp(r, s, now); break;
             case HouseRound r: NobodyLeaves.TimeIsUp(r, s, decks, now); break;
@@ -223,6 +236,7 @@ public static class ParlorEngine
         HouseRound { Stage: HouseStage.Verdict } r => r.Night,
         PinchRound { Stage: PinchStage.Told } r => r.Index,
         BetweenRound { Stage: BetweenStage.Shown } r => r.Index,
+        CheatRound { Stage: CheatStage.Turned } r => r.Turn,
         _ => null,
     };
 
@@ -243,14 +257,20 @@ public static class ParlorEngine
             case HouseRound r: NobodyLeaves.Next(r, s, c.Now); break;
             case PinchRound r: PinchOfTruth.Next(r, s, c.Now); break;
             case BetweenRound r: SomewhereBetween.Next(r, s, c.Now); break;
+            case CheatRound r: Cheat.Settle(r, s, c.Now); break;
         }
     }
 
     private static void OnToTheNextHand(ParlorState s, NextHand c)
     {
         if (c.SeatId is { } seat && s.Current!.Seats.All(x => x.SeatId != seat)) throw new GameRuleException("You're in from the next round.");
-        if (s.Blackjack is { } b) Blackjack.Next(b, s, c.Now);
-        else Poker.Next(PokerTable(s), s, c.Now);
+        switch (s.Current)
+        {
+            case BlackjackRound r: Blackjack.Next(r, s, c.Now); break;
+            case PokerRound r: Poker.Next(r, s, c.Now); break;
+            case EightsRound r: CrazyEights.Next(r, s, c.Now); break;
+            case CheatRound r: Cheat.Next(r, s, c.Now); break;
+        }
     }
 
     /// <summary>Welcome at any time: someone who comes late plays from the next round.</summary>
@@ -280,12 +300,16 @@ public static class ParlorEngine
             case ButlerRound r: MindTheButler.SomeoneLeft(r, s, c.SeatId, c.Now); break;
             case BlackjackRound r: Blackjack.SomeoneLeft(r, s, c.SeatId, c.Now); break;
             case PokerRound r: Poker.SomeoneLeft(r, s, c.SeatId, c.Now); break;
+            case EightsRound r: CrazyEights.SomeoneLeft(r, s, c.SeatId, c.Now); break;
+            case CheatRound r: Cheat.SomeoneLeft(r, s, c.SeatId, c.Now); break;
             case RingRound r: RingForService.SomeoneLeft(r, s, c.SeatId, c.Now); break;
             case WitRound r: BestServedWitty.SomeoneLeft(r, s, c.SeatId, c.Now); break;
             case HouseRound r: NobodyLeaves.SomeoneLeft(r, s, decks, c.SeatId, c.Now); break;
             case PinchRound r: PinchOfTruth.SomeoneLeft(r, s, c.SeatId, c.Now); break;
             case BetweenRound r: SomewhereBetween.SomeoneLeft(r, s, c.SeatId, c.Now); break;
         }
+        // Bots would play on by themselves, for nobody.
+        if (CardGame(s) is { IsOver: false } game && game.Seats.All(x => s.FindPlayer(x.SeatId) is null)) game.CallOff();
     }
 
     private static void Start(ParlorState s, ParlorDecks decks, StartRound c)
@@ -295,7 +319,9 @@ public static class ParlorEngine
         var game = ParlorGames.Find(c.GameId) ?? throw new GameRuleException("Pick a game to play.");
         if (game.AdultsOnly && s.Rating == ContentRating.Family) throw new GameRuleException($"{game.Title} is for grown-ups, and this is a Family party.");
         if (!Enum.IsDefined(c.Pace)) throw new GameRuleException("Pick how long everyone gets.");
-        if (s.Players.Count < game.MinPlayers) throw new GameRuleException($"{game.Title} needs at least {game.MinPlayers} players.");
+        if (c.Table is { Bots: < 0 or > Bots.Most }) throw new GameRuleException($"Play with at most {Bots.Most} bots.");
+        if (s.Players.Count == 0) throw new GameRuleException("Somebody has to play.");
+        if (s.Players.Count + (game.HasBots ? c.Table?.Bots ?? 0 : 0) < game.MinPlayers) throw new GameRuleException($"{game.Title} needs at least {game.MinPlayers} players.");
         if (c.Table is { Hands: < 1 or > CardTable.MaxHands }) throw new GameRuleException($"Play 1 to {CardTable.MaxHands} hands, or as many as you like.");
         if (c.Table is { } table && !Blackjack.DecksToChoose.Contains(table.Decks)) throw new GameRuleException($"Play with {string.Join(", ", Blackjack.DecksToChoose.SkipLast(1))} or {Blackjack.DecksToChoose[^1]} decks.");
 
@@ -314,6 +340,8 @@ public static class ParlorEngine
         else if (game == ParlorGames.MindTheButler) s.Butler = MindTheButler.Deal(s, decks, rng, c.Now);
         else if (game == ParlorGames.Blackjack) s.Blackjack = Blackjack.Deal(s, c.Table, c.Now);
         else if (game == ParlorGames.Poker) s.Poker = Poker.Deal(s, c.Table, rng, c.Now);
+        else if (game == ParlorGames.CrazyEights) s.Eights = CrazyEights.Deal(s, c.Table, rng, c.Now);
+        else if (game == ParlorGames.Cheat) s.Cheat = Cheat.Deal(s, c.Table, rng, c.Now);
         else if (game == ParlorGames.RingForService) s.Ring = RingForService.Deal(s, decks, rng, c.Now);
         else if (game == ParlorGames.BestServedWitty) s.Wit = BestServedWitty.Deal(s, decks, rng, c.Now);
         else if (game == ParlorGames.NobodyLeaves) s.House = NobodyLeaves.Deal(s, decks, rng, c.Now);

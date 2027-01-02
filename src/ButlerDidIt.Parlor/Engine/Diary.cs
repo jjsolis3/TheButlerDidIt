@@ -67,7 +67,10 @@ internal static class Diary
             BlendRound r => About(r),
             SlipRound r => About(r),
             ButlerRound r => About(r),
-            BlackjackRound or PokerRound => MostChips(s),
+            BlackjackRound r => ([.. First(r, r.Points, "🃏", who => $"{who} finished with the most chips.")], []),
+            PokerRound r => ([.. First(r, r.Points, "🃏", who => $"{who} finished with the most chips.")], []),
+            EightsRound r => ([.. First(r, r.Points, "🎱", who => $"{who} had the fewest points left: {r.Players.Min(p => p.Against)}.")], []),
+            CheatRound r => About(r),
             RingRound r => About(r),
             WitRound r => About(r),
             HouseRound r => About(r),
@@ -252,10 +255,26 @@ internal static class Diary
             .Select(t => new Keepsake { By = NameOf(r, t.SeatId), Title = t.Scale.ToString(), Text = t.Clue, Foot = $"{t.ForClue} of {SomewhereBetween.MaxMarks} marks" }).ToList());
     }
 
-    private static (List<Moment>, List<Keepsake>) MostChips(ParlorState s)
+    /// <summary>Whoever came first at a card table. It can be a bot: it didn't get the points, but it did win.</summary>
+    private static IEnumerable<Moment> First(ICardGame r, Dictionary<Guid, int> points, string icon, Func<string, string> tell)
     {
-        var winners = Winners(s).Select(w => w.Name).ToList();
-        return (winners.Count == 0 ? [] : [new("🃏", $"{Names(winners)} finished with the most chips.")], []);
+        var first = r.Seats.Where(x => points.GetValueOrDefault(x.SeatId) == 3).Select(x => x.Name).ToList();
+        return first.Count == 0 ? [] : [new(icon, tell(Names(first)))];
+    }
+
+    private static (List<Moment>, List<Keepsake>) About(CheatRound r)
+    {
+        List<Moment> moments = [.. First(r, r.Points, "🤥", who => $"{who} had the fewest cards left: {r.Players.Min(p => p.Against)}.")];
+        void Most(Dictionary<Guid, int> of, string icon, Func<string, int, string> tell)
+        {
+            // Of the people. Nobody minds what a bot was caught at.
+            var people = r.Seats.Where(x => !x.IsBot).ToList();
+            var most = people.Select(x => of.GetValueOrDefault(x.SeatId)).DefaultIfEmpty().Max();
+            if (most > 0) moments.Add(new(icon, tell(Names(people.Where(x => of.GetValueOrDefault(x.SeatId) == most).Select(x => x.Name).ToList()), most)));
+        }
+        Most(r.Caught, "🚨", (who, n) => $"{who} got caught cheating {(n == 1 ? "once" : $"{n} times")}.");
+        Most(r.Catches, "👀", (who, n) => $"{who} saw through {(n == 1 ? "a bluff" : $"{n} bluffs")}.");
+        return (moments, []);
     }
 
     private static string NameOf(IParlorRound r, Guid seat) => r.Seats.FirstOrDefault(x => x.SeatId == seat)?.Name ?? "Someone";

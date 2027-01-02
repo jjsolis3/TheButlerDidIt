@@ -65,18 +65,18 @@ public class CardHintTests
         var hand = cards.Split(' ');
         var can = Blackjack.Count([hand[0]]).Total == Blackjack.Count([hand[1]]).Total ? Every : Every[..3];
         foreach (var decks in Blackjack.DecksToChoose)
-            Assert.Equal(chart, string.Concat("23456789TA".Select(c => BlackjackHints.For(hand, $"{c}D", can, decks).Title switch { "Split" => 'P', var t => t[0] })));
+            Assert.Equal(chart, string.Concat("23456789TA".Select(c => BlackjackHints.For(hand, $"{c}D", can, decks).Hint.Title switch { "Split" => 'P', var t => t[0] })));
     }
 
     [Fact]
     public void A_blackjack_hint_is_always_something_they_can_do()
     {
         BlackjackMove[] two = [BlackjackMove.Hit, BlackjackMove.Stand];
-        Assert.Equal("Hit", BlackjackHints.For(["6S", "5H"], "6D", two, 6).Title); // would double, without the chips to
-        Assert.Equal("Stand", BlackjackHints.For(["AS", "7H"], "4D", two, 6).Title); // would double as well, and then it's the other way
-        Assert.Equal("Hit", BlackjackHints.For(["8S", "8H"], "TD", two, 6).Title);
-        Assert.Contains("over 21 about 42 times in 100", BlackjackHints.For(["TS", "4H"], "6D", two, 6).Why);
-        Assert.All(Cards.Pack, house => Assert.InRange(BlackjackHints.For(["TS", "4H"], house, two, 6).WinsIn100, 10, 60));
+        Assert.Equal("Hit", BlackjackHints.For(["6S", "5H"], "6D", two, 6).Hint.Title); // would double, without the chips to
+        Assert.Equal("Stand", BlackjackHints.For(["AS", "7H"], "4D", two, 6).Hint.Title); // would double as well, and then it's the other way
+        Assert.Equal("Hit", BlackjackHints.For(["8S", "8H"], "TD", two, 6).Hint.Title);
+        Assert.Contains("over 21 about 42 times in 100", BlackjackHints.For(["TS", "4H"], "6D", two, 6).Hint.Why);
+        Assert.All(Cards.Pack, house => Assert.InRange(BlackjackHints.For(["TS", "4H"], house, two, 6).Hint.WinsIn100!.Value, 10, 60));
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public class CardHintTests
     [InlineData("Bet 30", "AS 9H", "9D 7C 2H", 3, 0, 60)]
     public void Poker_hints_weigh_the_chance_against_the_price(string title, string cards, string board, int others, int toCall, int pot)
     {
-        var hint = PokerHints.For(Seen(cards, board, others, pot: pot, toCall: toCall, ifAllCall: toCall == 0 ? pot : pot + toCall + 20));
+        var hint = PokerHints.For(Seen(cards, board, others, pot: pot, toCall: toCall, ifAllCall: toCall == 0 ? pot : pot + toCall + 20)).Hint;
         Assert.True(hint.Title == title, $"{hint.Title}: {hint.Why}");
     }
 
@@ -149,13 +149,13 @@ public class CardHintTests
     public void Somebody_who_bets_gets_more_respect_and_a_draw_is_pointed_out()
     {
         // Ace high against a big bet.
-        Assert.Equal("Fold", PokerHints.For(Seen("AS 6H", "KD 9C 4H", toCall: 200, pot: 260, someoneBet: true)).Title);
-        var draw = PokerHints.For(Seen("AS 6S", "KS 9S 4H", toCall: 20, pot: 100, someoneBet: true));
+        Assert.Equal("Fold", PokerHints.For(Seen("AS 6H", "KD 9C 4H", toCall: 200, pot: 260, someoneBet: true)).Hint.Title);
+        var draw = PokerHints.For(Seen("AS 6S", "KS 9S 4H", toCall: 20, pot: 100, someoneBet: true)).Hint;
         Assert.Equal("Call", draw.Title);
         Assert.Contains("9 of the 47 cards you haven't seen would make it a flush.", draw.Why);
         Assert.Contains("for a share in up to 120, so it has to win more than 17 times in 100", draw.Why);
         // The price is everything they have left.
-        Assert.Equal("Call, all in", PokerHints.For(Seen("AS AH", "", chips: 50, toCall: 50, pot: 80, someoneBet: true) with { Raise = null }).Title);
+        Assert.Equal("Call, all in", PokerHints.For(Seen("AS AH", "", chips: 50, toCall: 50, pot: 80, someoneBet: true) with { Raise = null }).Hint.Title);
     }
 
     private static (PokerMove Move, int To) Parse(string title) => title switch

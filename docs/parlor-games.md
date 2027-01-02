@@ -4,7 +4,7 @@ Parlor games are quick games for the whole room (#156). Everyone joins once, and
 
 ## The decks
 
-Blackjack and Poker (#165) play with ordinary cards, so they have no deck to write. Each of the others has one file in `content/parlor/`, named after the game's id:
+Blackjack and Poker (#165), Crazy Eights and Cheat (#181) play with ordinary cards, so they have no deck to write. Each of the others has one file in `content/parlor/`, named after the game's id:
 
 ```jsonc
 // content/parlor/doodle-relay.json
@@ -167,3 +167,5 @@ The mechanics of a game can be reused, but names, card text and artwork belong t
 8. **The screens:** a part for the TV (like `FlockTv`, shown by `ParlorStage`) and one for the phones (`FlockPhone`, shown by `ParlorPhone`) in `src/web/src/parlor/`, and its times in `PACES`.
 
 Joining, latecomers, the picker, rounds, scores, seasons, watching and cheers come with the evening.
+
+**A card game** has no deck, so steps 3 and 4 fall away, and a few things come with it instead. Its round is an `ICardGame`, which gives it a number of hands, "last hand" and the host's choice of table. `CardPlaces.Award` turns how it ended into points. For hints and bots, write a class that says what's sensible from what one player sees (like `EightsSeen`, never the round itself), call it from `CardHints`, and set `HasBots`. The seats come from `Bots.Table`. `BotTests` and the privacy tests then need a case for it: swap the cards a bot can't see, and it has to do the same.

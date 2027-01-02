@@ -19,11 +19,14 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(party.Id, now => new StartRound(now, gameId, pace));
     }
 
-    /// <summary>The host starts a card game (#173): how many hands, or null to keep playing, how many decks, and whether phones give hints.</summary>
-    public async Task ParlorStartCards(string code, string gameId, Pace pace, int? hands, int decks, bool hints)
+    /// <summary>
+    /// The host starts a card game (#173): how many hands, or null to keep playing, how many decks, whether phones give
+    /// hints, and how many empty chairs the app plays for (#181).
+    /// </summary>
+    public async Task ParlorStartCards(string code, string gameId, Pace pace, int? hands, int decks, bool hints, int bots)
     {
         var party = await RequireHostParty(code);
-        await parlor.ExecuteAsync(party.Id, now => new StartRound(now, gameId, pace, new CardTable(hands, decks, hints)));
+        await parlor.ExecuteAsync(party.Id, now => new StartRound(now, gameId, pace, new CardTable(hands, decks, hints, bots)));
     }
 
     /// <summary>Between rounds, the host deals from another of their own decks (#164), or from ours alone (null).</summary>
@@ -239,7 +242,7 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(party.Id, now => new HideDoorClue(now, round, turn, hidden));
     }
 
-    // ------------------------------------------------------------------ Blackjack and Poker (#165)
+    // ------------------------------------------------------------------ Blackjack and Poker (#165), Crazy Eights and Cheat (#181)
 
     public async Task BlackjackBet(int round, int hand, int chips)
     {
@@ -265,6 +268,34 @@ public sealed partial class PartyHub
     {
         var (seatId, partyId) = RequireSeat();
         await parlor.ExecuteAsync(partyId, now => new ShowCards(now, seatId, round, hand));
+    }
+
+    /// <summary>Crazy Eights: a player lays a card. With an eight, <paramref name="suit"/> is the one they ask for ("H"), and otherwise null.</summary>
+    public async Task EightsLay(int round, int turn, string card, char? suit)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new LayCard(now, seatId, round, turn, card, suit));
+    }
+
+    /// <summary>A player draws a card; or has drawn one, and leaves it at that.</summary>
+    public async Task EightsDraw(int round, int turn)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new DrawOrPass(now, seatId, round, turn));
+    }
+
+    /// <summary>Cheat: a player puts these face down. What they're said to be follows from whose turn it is.</summary>
+    public async Task CheatPutDown(int round, int turn, List<string> cards)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new PutDown(now, seatId, round, turn, cards));
+    }
+
+    /// <summary>A player says "Cheat!", or lets it go.</summary>
+    public async Task CheatDoubt(int round, int turn, bool cheat)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new DoubtIt(now, seatId, round, turn, cheat));
     }
 
     /// <summary>

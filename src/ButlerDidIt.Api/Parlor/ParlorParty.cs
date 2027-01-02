@@ -138,10 +138,10 @@ public sealed class ParlorService(PartyRuntime runtime, AppDbContext db)
 }
 
 /// <summary>A game on the create page.</summary>
-public sealed record ParlorGameSummary(string Id, string Title, string Icon, string Summary, int MinPlayers, int MaxPlayers, bool AdultsOnly);
+public sealed record ParlorGameSummary(string Id, string Title, string Icon, string Summary, int MinPlayers, int MaxPlayers, bool AdultsOnly, bool HasBots);
 
 public static class ParlorEndpoints
 {
     public static void MapParlorEndpoints(this IEndpointRouteBuilder app) =>
-        app.MapGet("/api/parlor-games", () => ParlorGames.All.Select(g => new ParlorGameSummary(g.Id, g.Title, g.Icon, g.Summary, g.MinPlayers, g.MaxPlayers, g.AdultsOnly)));
+        app.MapGet("/api/parlor-games", () => ParlorGames.All.Select(g => new ParlorGameSummary(g.Id, g.Title, g.Icon, g.Summary, g.MinPlayers, g.MaxPlayers, g.AdultsOnly, g.HasBots)));
 }

@@ -45,12 +45,16 @@ Mysteries come in two catalogs: **Adults** (mature, not explicit) and **Family**
 | 🕯️ **Nobody Leaves This House** | 4–12 | A storm, a locked house, and one of you keeps taking the silver and locking people in the cellar. Everyone taps a name in the dark, by day you talk and vote, and whoever is in the cellar keeps knocking for who they suspect. |
 | 🧂 **A Pinch of Truth** | 3–12 | A question with a true answer that nobody would believe. Everyone makes up another one, they're all on the TV together, and you pick the one you think is true. Two for finding it, and one for everybody who falls for yours. |
 | 🎚️ **Somewhere Between** | 2–12 | A hidden point between two opposites, and one clue for it. Is a cup of tea nearer to cold or to hot? Everyone else puts a marker on the line, and the closer the better. Two people play it together. |
+| 🎱 **Crazy Eights** | 2–12 | Get rid of your cards: match the suit or the number, or draw. An eight goes on anything, and whoever lays it says which suit is next. Your cards are on your phone, and the TV has the pile. |
+| 🤥 **Cheat** | 3–12 | Put cards face down and say what they are. True? Maybe. Anybody can call “Cheat!”, and whoever was wrong takes the whole pile. |
 | 🃏 **Blackjack** 🍷 | 2–12 | Everyone against the house at once, with cards from 4, 6 or 8 decks like in a casino. |
 | ♦️ **Poker** 🍷 | 2–12 | No-limit Texas hold'em with a single deck. Your two cards are on your phone, face down until you tap them, and the TV has the table, the pot and the showdown. |
 
-Each has a Family deck and a cheekier Adults one, and you can write your own or have the AI write one about your evening.
+Each has a Family deck and a cheekier Adults one, and you can write your own or have the AI write one about your evening. The last four play with ordinary cards.
 
-🍷 These are for Adults parties only. The host picks how many hands a game is, or keeps playing until it's been enough. New to either game? Your phone has a **hint** button: it says what to do next and why. The chips are only a score. Everyone starts each game with the same, and nobody can buy them, give them away, keep them or win anything with them.
+**The card games:** the host picks how many hands a game is, or keeps playing until it's been enough. New to one of them? Your phone has a **hint** button: it says what to do next and why. And **bots** can have the empty chairs, so you can practice alone or fill a small table. They see only their own cards, like anybody else, and take no points from the evening.
+
+🍷 These two are for Adults parties only. The chips are only a score. Everyone starts each game with the same, and nobody can buy them, give them away, keep them or win anything with them.
 
 When the evening's over, the host can share its **recap**: who won, each round's best moments, and the drawings and answers worth keeping. The host picks which of those are on it, and at a Family party none are until they do. And for a group that meets again there are **seasons**: pick the group on the TV and everyone's points add up from one evening to the next, with the standings on the TV, a page to put names right, and a fresh start whenever you like.
 
