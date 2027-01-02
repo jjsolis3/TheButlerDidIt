@@ -135,6 +135,12 @@ The hub accepts both identities at once (`AuthPolicies.PartyMember`), so the hos
   - Cheers are never saved, and someone removed can't cheer.
 - **Clean-up.** Watchers go wherever seats go: with a deleted party (cascade) and when the retention job prunes a finished one.
 
+**The TV on a guest's own phone** (#192). Somebody who plays from another room can't see the TV, so every phone has a "See the TV" button. `WithTv` shows the TV's own React component, with their seat's token.
+- **Nothing new is sent.** `WatchParty` already let a seat see its own party's TV view, and `isHost` is false, so none of the host's buttons are there.
+- **Their own screen is hidden, not closed.** A half-finished drawing, what they'd typed and the clock that hands it in all live in that component's state, and React throws that away when a component goes.
+- **It says when there's something new on their own screen.** The phone screen reports its private part of the view (`ownPart`), and the button changes when that isn't what they left.
+- **The voice and the sound start off.** They're often in the same room as the TV after all.
+
 **The host's own account** (`AccountEndpoints.cs`, #98). The header's account menu (`AccountMenu`, on every page but the pass-and-play screen) leads to `/account`:
 - **Every endpoint acts on the signed-in host.** No request carries a user id, so there's nothing to change to reach someone else's account.
 - **The current password guards what could lock the owner out** (email, password, deleting). It's checked with lockout on (`CheckPasswordSignInAsync`), so someone with a stolen session can't guess it faster than on the sign-in page.
@@ -227,6 +233,16 @@ Together, they let an improved copy take the original's place. The copy is a new
 
 These rules are checked on the server where a party starts (`EscapeCatalog.FindForHostAsync`, the mystery party endpoint), not just on the shelves.
 
+**How the evening ends** (#184). Two parts of the engine, both pure functions of the saved game:
+
+- **The reveal** (`RevealPlan`) is a list of steps that depends on the evening: each accusation by itself, the suspects crossed off until two are left, the killer, the explanation a paragraph at a time, and "How close were we?".
+  - **The server says which stage it's at** (`RevealView.Stage`). If each screen counted the steps itself, the TV, the remote and the phones could disagree, and all of them would change whenever the order does.
+  - **A screen only gets what's been shown.** The killer's name, and whether a guess was right, aren't in any view until the killer's step. `ViewProjectorTests` checks every step.
+  - **The order of crossing off gives nothing away.** The least accused go first, and the innocent who fooled the most guests stands beside the killer to the last. The two that are left aren't told apart.
+- **The goals round** (`Goals`): one guest at a time, the killer last. Each goal says who decides (`GoalCheck`): the game, from the accusations and the secrets that were revealed, or the table, by a vote on the phones. Guests can't vote on their own, a tie goes to them, and a goal nobody voted on is worth nothing.
+  - **A goal can be plain text in the file** (`ObjectiveConverter`), which means the table decides. Every mystery written before this, including the ones hosts keep in the database, is still valid, and still has goals worth playing for.
+  - **Recaps are worked out from the saved game** each time one is opened, so an evening from before goals counted would suddenly have other scores. `GameState.GoalsPlayed` says whether there was a goals round, and only then do they count.
+
 ## 8. The front end
 
 - **Pages** (`src/web/src/pages`): `Home`, `Login`, `NewParty`, `Join`, `Stage` (TV + host controls), `Play` (phone), `Watch` (the TV on a spectator's phone, with cheers), `PassAndPlay`, and the shared recaps: `Recap` (mysteries), `EscapeRecap` and `ParlorRecap`.
@@ -241,7 +257,8 @@ These rules are checked on the server where a party starts (`EscapeCatalog.FindF
     - The NPC interrogation room shows the last two.
   - **The endings are laid out in two columns:**
     - the unmasked killer beside the Inspector's verdicts, then beside the explanation;
-    - the finale beside the scores and the timeline;
+    - the finale and the timeline beside "How close were we?";
+    - a guest beside their goals;
     - the winners beside the scores.
   - **Scenes are sized to fit:** each is as wide as the screen allows while its 16:9 picture fits between the bars.
   - **Phones and small windows** keep the scrolling page.
@@ -653,6 +670,10 @@ A party has a `GameKind`: `Mystery`, `EscapeRoom` (#67) or `Parlor` (#156). Ever
 Quick games for the whole room (#156). One party is a whole **evening**: people join once, and each round is one game, picked on the TV. So there's one `GameKind` for all of them, and the lobby, latecomers, rounds and scores are written once. A new game adds its rules and its screens; [Parlor games](parlor-games.md) says how.
 
 - **The engine** (`ButlerDidIt.Parlor`) is pure, like the others: `ParlorEngine.Apply(state, decks, command)`. `ParlorState` holds the players with their scores, the round's number, the prompts already used, and each game's current round in its own property (`Relay` for Doodle Relay, `Flock` for Flock Together, `Blend` for Blend In, `Slip` for Slip-Up, `Butler` for Mind the Butler, `Blackjack`, `Poker`, `Ring` for Ring for Service, `Wit` for Best Served Witty, `House` for Nobody Leaves This House, `Pinch` for A Pinch of Truth, `Between` for Somewhere Between, `Eights` for Crazy Eights, `Cheat`). Only one is ever set. Every round is an `IParlorRound`, which says what the evening needs to know whichever game it is: who's in it, whether people are working against its clock, and whether it's over.
+- **How it goes, before the clock starts** (`HowItGoes`, #191). A game nobody has played tonight is explained first, on the TV and on every phone. The cards are dealt when everybody has tapped "Got it", or when the host starts anyway.
+  - **The round isn't dealt until then** (`ParlorState.Rules`), so no screen has a question to peek at, and the time for it hasn't begun.
+  - **Once per evening and per game** (`Explained`). A second round starts at once.
+  - **Only the TV asks for it** (`Explain`). To the engine it's a choice like the others, so a test that plays twenty rounds of a game doesn't have to read it first.
 - **Going on without somebody** (`SitOut`, #188) takes one player out of the round and leaves them in the evening, with their points. To a game it's the same as somebody leaving, so each one already knew what to do. A round can start without them as well (`Without`). `SitOutTests` does it at every moment of every game, and plays each to the end.
 - **Doodle Relay** (`DoodleRelay`): a pad per player. In step `s`, pad `i` is with player `i + s − 1`, so nobody gets the same pad twice, for as many steps as there are players (8 at most).
   - **What a player does follows from the last page with anything on it,** not from the step: words are drawn, a drawing is guessed. So a blank page (time ran out, the phone slept, the player left) never breaks the chain; the next player works from the page before.
