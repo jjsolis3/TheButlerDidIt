@@ -122,6 +122,10 @@ public sealed partial class PartyHub(PartyService parties, PartyRuntime runtime,
     /// <summary>"Who looks guiltiest?" Only totals are ever shown.</summary>
     public Task SetSuspicion(string? characterId) => AsSeat((seat, now) => new SetSuspicion(now, seat, characterId));
 
+    /// <summary>Did the guest on the big screen pull off this goal of theirs? (#184)</summary>
+    public Task CastGoalVote(Guid ownerSeatId, int goal, bool done) =>
+        AsSeat((seat, now) => new CastGoalVote(now, seat, ownerSeatId, goal, done));
+
     public Task CastAwardVote(string awardId, Guid nomineeSeatId) =>
         AsSeat((seat, now) => new CastAwardVote(now, seat, awardId, nomineeSeatId));
 

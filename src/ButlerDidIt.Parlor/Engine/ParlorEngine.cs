@@ -55,6 +55,9 @@ public static class ParlorEngine
                 break;
             case SetParlorPlayerPhoto c: (s.FindPlayer(c.SeatId) ?? throw new GameRuleException("You're not at this party.")).PhotoUrl = c.PhotoUrl; break;
             case StartRound c: Start(s, decks, c); break;
+            case HaveReadRules c: HasRead(s, decks, c); break;
+            case BeginAnyway c: BeginExplained(s, decks, c.Now); break;
+            case PickAnotherGame: PutRulesAway(s); break;
             case UseDeck c: Use(s, c.Deck); break;
             case EndEvening c: End(s, c.Now); break;
             case UseSeason c: s.SeasonId = c.SeasonId; break;
@@ -134,6 +137,9 @@ public static class ParlorEngine
     {
         ParlorTick c => NextDueAt(s) is not { } due || c.Now < due,
         HandInPage c => s.Relay is not { Stage: RelayStage.Passing } r || c.Round != s.Round || c.Step != r.Step || DoodleRelay.HasHandedIn(r, c.SeatId),
+        HaveReadRules c => s.Rules is not { } r || c.Round != s.Round + 1 || r.Ready.Contains(c.SeatId) || s.FindPlayer(c.SeatId) is null,
+        BeginAnyway c => s.Rules is null || c.Round != s.Round + 1,
+        PickAnotherGame c => s.Rules is null || c.Round != s.Round + 1,
         SitOut c => s.Current is not { IsOver: false } r || s.FindPlaying(c.SeatId) is null || r.Seats.All(x => x.SeatId != c.SeatId),
         UseSeason c => c.SeasonId == s.SeasonId,
         UseAiHost c => c.On == s.AiHost.On && (c.On && c.Voice) == s.AiHost.Voice,
@@ -301,6 +307,14 @@ public static class ParlorEngine
     /// <summary>The others shouldn't wait for someone who has left, or whose phone is away.</summary>
     private static void GoOnWithout(ParlorState s, ParlorDecks decks, Guid seat, DateTimeOffset now)
     {
+        if (s.Rules is { } rules)
+        {
+            rules.Without.Remove(seat);
+            var reading = Reading(s).ToList();
+            if (!Enough(ParlorGames.Find(rules.GameId)!, reading.Count, rules.Table)) PutRulesAway(s);
+            else if (reading.All(p => rules.Ready.Contains(p.SeatId))) BeginExplained(s, decks, now);
+            return;
+        }
         switch (s.Current)
         {
             case RelayRound r: DoodleRelay.SomeoneLeft(r, s, now); break;
@@ -322,6 +336,7 @@ public static class ParlorEngine
         if (CardGame(s) is { IsOver: false } game && game.Seats.All(x => s.FindPlaying(x.SeatId) is null)) game.CallOff();
     }
 
+    /// <summary>The host has picked a game: explained first when nobody has read about it tonight, or dealt at once.</summary>
     private static void Start(ParlorState s, ParlorDecks decks, StartRound c)
     {
         if (s.Phase == ParlorPhase.Finished) throw new GameRuleException("This evening is over.");
@@ -333,35 +348,75 @@ public static class ParlorEngine
         var left = (c.Without ?? []).Where(x => s.FindPlayer(x) is not null).Distinct().ToList();
         var people = s.Players.Count - left.Count;
         if (people == 0) throw new GameRuleException("Somebody has to play.");
-        if (people + (game.HasBots ? c.Table?.Bots ?? 0 : 0) < game.MinPlayers) throw new GameRuleException($"{game.Title} needs at least {game.MinPlayers} players.");
+        if (!Enough(game, people, c.Table)) throw new GameRuleException($"{game.Title} needs at least {game.MinPlayers} players.");
         if (c.Table is { Hands: < 1 or > CardTable.MaxHands }) throw new GameRuleException($"Play 1 to {CardTable.MaxHands} hands, or as many as you like.");
         if (c.Table is { } table && !Blackjack.DecksToChoose.Contains(table.Decks)) throw new GameRuleException($"Play with {string.Join(", ", Blackjack.DecksToChoose.SkipLast(1))} or {Blackjack.DecksToChoose[^1]} decks.");
 
+        if (c.Explain && HowItGoes.For(game, people, c.Bells) is { } rules && !s.Explained.Contains(rules.Key))
+        {
+            s.Rules = new() { GameId = game.Id, Pace = c.Pace, Table = c.Table, Bells = c.Bells, Without = left };
+            EveningHost.Opens(s, c.Now);
+            return;
+        }
+        Deal(s, decks, game, c.Pace, c.Table, c.Bells, left, c.Now);
+        EveningHost.Opens(s, c.Now);
+    }
+
+    private static bool Enough(ParlorGame game, int people, CardTable? table) => people > 0 && people + (game.HasBots ? table?.Bots ?? 0 : 0) >= game.MinPlayers;
+
+    /// <summary>Who's going to play the game on the explanation: everyone but those whose phone is away.</summary>
+    public static IEnumerable<ParlorPlayer> Reading(ParlorState s) => s.Players.Where(p => s.Rules?.Without.Contains(p.SeatId) == false);
+
+    private static void HasRead(ParlorState s, ParlorDecks decks, HaveReadRules c)
+    {
+        var rules = s.Rules!;
+        rules.Without.Remove(c.SeatId); // their phone was away, and here they are
+        rules.Ready.Add(c.SeatId);
+        if (Reading(s).All(p => rules.Ready.Contains(p.SeatId))) BeginExplained(s, decks, c.Now);
+    }
+
+    /// <summary>Everybody has read it, or the host won't wait: now it's dealt, and the clock starts.</summary>
+    private static void BeginExplained(ParlorState s, ParlorDecks decks, DateTimeOffset now)
+    {
+        var rules = s.Rules!;
+        s.Rules = null;
+        Deal(s, decks, ParlorGames.Find(rules.GameId)!, rules.Pace, rules.Table, rules.Bells, rules.Without, now);
+    }
+
+    /// <summary>Back to the picker, as if it had never been picked. What the butler was going to say about it goes too.</summary>
+    private static void PutRulesAway(ParlorState s)
+    {
+        s.Rules = null;
+        s.Cues.RemoveAll(c => c.Round > s.Round);
+    }
+
+    private static void Deal(ParlorState s, ParlorDecks decks, ParlorGame game, Pace pace, CardTable? table, RingStyle bells, List<Guid> without, DateTimeOffset now)
+    {
         s.Phase = ParlorPhase.Playing;
         s.GameId = game.Id;
-        s.Pace = c.Pace;
+        s.Pace = pace;
         s.Round++;
+        if (HowItGoes.For(game, s.Players.Count - without.Count, bells) is { } rules && !s.Explained.Contains(rules.Key)) s.Explained.Add(rules.Key);
         foreach (var p in s.Players) p.ScoreBefore = p.Score;
-        foreach (var x in left) s.FindPlayer(x)!.SatOut = s.Round;
+        foreach (var x in without) s.FindPlayer(x)!.SatOut = s.Round;
         // Each round deals its own way, and always the same way for the same party: a reloaded game can't change its prompts.
         var rng = new SeededRandom(s.Seed + 7919L * s.Round);
         s.ClearRound();
-        if (game == ParlorGames.DoodleRelay) s.Relay = DoodleRelay.Deal(s, decks, rng, c.Now);
-        else if (game == ParlorGames.FlockTogether) s.Flock = FlockTogether.Deal(s, decks, rng, c.Now);
-        else if (game == ParlorGames.BlendIn) s.Blend = BlendIn.Deal(s, decks, rng, c.Now);
+        if (game == ParlorGames.DoodleRelay) s.Relay = DoodleRelay.Deal(s, decks, rng, now);
+        else if (game == ParlorGames.FlockTogether) s.Flock = FlockTogether.Deal(s, decks, rng, now);
+        else if (game == ParlorGames.BlendIn) s.Blend = BlendIn.Deal(s, decks, rng, now);
         else if (game == ParlorGames.SlipUp) s.Slip = SlipUp.Deal(s, decks, rng);
-        else if (game == ParlorGames.MindTheButler) s.Butler = MindTheButler.Deal(s, decks, rng, c.Now);
-        else if (game == ParlorGames.Blackjack) s.Blackjack = Blackjack.Deal(s, c.Table, c.Now);
-        else if (game == ParlorGames.Poker) s.Poker = Poker.Deal(s, c.Table, rng, c.Now);
-        else if (game == ParlorGames.CrazyEights) s.Eights = CrazyEights.Deal(s, c.Table, rng, c.Now);
-        else if (game == ParlorGames.Cheat) s.Cheat = Cheat.Deal(s, c.Table, rng, c.Now);
-        else if (game == ParlorGames.RingForService) s.Ring = RingForService.Deal(s, decks, rng, c.Bells, c.Now);
-        else if (game == ParlorGames.BestServedWitty) s.Wit = BestServedWitty.Deal(s, decks, rng, c.Now);
-        else if (game == ParlorGames.NobodyLeaves) s.House = NobodyLeaves.Deal(s, decks, rng, c.Now);
-        else if (game == ParlorGames.PinchOfTruth) s.Pinch = PinchOfTruth.Deal(s, decks, rng, c.Now);
-        else if (game == ParlorGames.SomewhereBetween) s.Between = SomewhereBetween.Deal(s, decks, rng, c.Now);
+        else if (game == ParlorGames.MindTheButler) s.Butler = MindTheButler.Deal(s, decks, rng, now);
+        else if (game == ParlorGames.Blackjack) s.Blackjack = Blackjack.Deal(s, table, now);
+        else if (game == ParlorGames.Poker) s.Poker = Poker.Deal(s, table, rng, now);
+        else if (game == ParlorGames.CrazyEights) s.Eights = CrazyEights.Deal(s, table, rng, now);
+        else if (game == ParlorGames.Cheat) s.Cheat = Cheat.Deal(s, table, rng, now);
+        else if (game == ParlorGames.RingForService) s.Ring = RingForService.Deal(s, decks, rng, bells, now);
+        else if (game == ParlorGames.BestServedWitty) s.Wit = BestServedWitty.Deal(s, decks, rng, now);
+        else if (game == ParlorGames.NobodyLeaves) s.House = NobodyLeaves.Deal(s, decks, rng, now);
+        else if (game == ParlorGames.PinchOfTruth) s.Pinch = PinchOfTruth.Deal(s, decks, rng, now);
+        else if (game == ParlorGames.SomewhereBetween) s.Between = SomewhereBetween.Deal(s, decks, rng, now);
         else throw new GameRuleException($"{game.Title} isn't ready to play yet.");
-        EveningHost.Opens(s, c.Now);
     }
 
     /// <summary>
@@ -420,6 +475,7 @@ public static class ParlorEngine
     {
         if (s.Phase == ParlorPhase.Finished) throw new GameRuleException("This evening is already over.");
         s.Phase = ParlorPhase.Finished;
+        PutRulesAway(s);
         s.ClearRound();
         // Nothing will be dealt any more, and a personal deck has its host's own words in it.
         (s.Deck, s.UsedPrompts, s.Dealt) = (null, [], 0);

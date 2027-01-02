@@ -64,6 +64,7 @@ public static class GameEngine
             case ShareClue c: ShareClue(s, scenario, c); break;
             case SolvePuzzle c: SolvePuzzle(s, scenario, c); break;
             case SubmitAccusation c: SubmitAccusation(s, scenario, c); break;
+            case CastGoalVote c: CastGoalVote(s, scenario, c); break;
             case CastAwardVote c: CastAwardVote(s, c); break;
             case SetAiFeatures c: s.Ai = c.Features; break;
             case BeginNpcQuestion c: BeginNpcQuestion(s, scenario, c); break;
@@ -111,11 +112,12 @@ public static class GameEngine
     {
         Phase.Act => $"act-{s.ActIndex + 1}-{s.ActStep}",
         Phase.Reveal => $"reveal-{s.RevealStep}",
+        Phase.Goals => $"goals-{s.GoalStep}",
         _ => s.Phase.ToString(),
     };
 
-    /// <summary>Number of Advance presses the reveal takes: guesses, unmasking, each explanation paragraph, scores.</summary>
-    public static int RevealStepCount(Scenario scenario) => 3 + scenario.Solution.Explanation.Count;
+    /// <summary>From the reveal on: nothing that could still change who did well can be done any more.</summary>
+    public static bool TruthIsOut(GameState s) => s.Phase is Phase.Reveal or Phase.Goals or Phase.Awards or Phase.Finished;
 
     /// <summary>1-based number of the act in progress; 0 before the first act starts.</summary>
     public static int CurrentActNumber(GameState s) => s.Phase switch
@@ -301,6 +303,7 @@ public static class GameEngine
                 // Never lose a clue: anything still pending drops before moving on.
                 DropAllPending(s, scenario, now);
                 s.Timer = new Timer();
+                s.SuspicionsAfterAct[s.ActIndex + 1] = new(s.Suspicions);
                 if (s.ActIndex + 1 < scenario.Acts.Count)
                 {
                     EnterAct(s, s.ActIndex + 1);
@@ -318,11 +321,22 @@ public static class GameEngine
                 s.RevealStep = 0;
                 break;
 
-            case Phase.Reveal when s.RevealStep < RevealStepCount(scenario) - 1:
+            case Phase.Reveal when s.RevealStep < RevealPlan.Steps(s, scenario).Count - 1:
                 s.RevealStep++;
                 break;
 
             case Phase.Reveal:
+                // A mystery can do without goals, and then there's nothing to show.
+                s.Phase = Goals.Order(s, scenario).Count > 0 ? Phase.Goals : Phase.Awards;
+                s.GoalStep = 0;
+                s.GoalsPlayed = s.Phase == Phase.Goals;
+                break;
+
+            case Phase.Goals when s.GoalStep < Goals.Order(s, scenario).Count - 1:
+                s.GoalStep++;
+                break;
+
+            case Phase.Goals:
                 s.Phase = Phase.Awards;
                 break;
 
@@ -483,7 +497,7 @@ public static class GameEngine
 
     private static void RevealSecret(GameState s, Scenario scenario, RevealSecret c)
     {
-        if (s.Phase is Phase.Lobby or Phase.Reveal or Phase.Awards or Phase.Finished)
+        if (s.Phase == Phase.Lobby || TruthIsOut(s))
             throw new GameRuleException("Secrets can only be revealed during the investigation.");
         var player = RequirePlayer(s, c.SeatId);
         var character = RequireCharacter(scenario, player);
@@ -579,6 +593,21 @@ public static class GameEngine
         };
     }
 
+    private static void CastGoalVote(GameState s, Scenario scenario, CastGoalVote c)
+    {
+        RequirePhase(s, Phase.Goals);
+        RequirePlayer(s, c.SeatId);
+        // A vote sent just as the host moves on belongs to the guest before, and comes too late to change what the room saw.
+        if (Goals.OnStage(s, scenario) is not { } owner || owner.SeatId != c.OwnerSeatId) throw new GameRuleException("Too late: it's the next guest's turn.");
+        if (c.SeatId == owner.SeatId) throw new GameRuleException("Convince the others. You can't vote on your own goals.");
+        var goal = Goals.Judge(s, scenario, owner).FirstOrDefault(g => g.Index == c.Goal) ?? throw new GameRuleException("They don't have that goal.");
+        if (!goal.ByTable) throw new GameRuleException("That one is already decided.");
+
+        var vote = s.GoalVotes.FirstOrDefault(v => v.OwnerSeatId == owner.SeatId && v.Goal == c.Goal && v.VoterSeatId == c.SeatId);
+        if (vote is null) s.GoalVotes.Add(vote = new GoalVote { OwnerSeatId = owner.SeatId, Goal = c.Goal, VoterSeatId = c.SeatId });
+        vote.Done = c.Done;
+    }
+
     private static void CastAwardVote(GameState s, CastAwardVote c)
     {
         RequirePhase(s, Phase.Awards);
@@ -658,7 +687,7 @@ public static class GameEngine
 
     private static void SetVerdicts(GameState s, SetVerdicts c)
     {
-        if (s.Phase is not (Phase.Reveal or Phase.Awards or Phase.Finished))
+        if (!TruthIsOut(s))
             throw new GameRuleException("Verdicts are only given at the reveal.");
         foreach (var (seat, text) in c.Verdicts)
         {

@@ -31,6 +31,7 @@ import { RelayVote } from './RelayVote'
 import { RingResult } from './RingPages'
 import { RingPhone } from './RingPhone'
 import { Sketch } from './Sketch'
+import { RulesPhone } from './Rules'
 import { SeasonTable } from './SeasonTable'
 import { SlipResult } from './SlipPages'
 import { SlipPhone } from './SlipPhone'
@@ -63,7 +64,8 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
   return (
     <div className="mx-auto max-w-md space-y-5 px-4 py-5">
       <StatusPill status={status} />
-      {stage.phase === 'lobby' && (
+      {stage.rules && <RulesPhone rules={stage.rules} me={player.seatId} invoke={invoke} />}
+      {stage.phase === 'lobby' && !stage.rules && (
         <Note title={`You're in, ${me.name}.`}>Keep this page open. When the host starts, your first turn appears here. You don't need to be able to draw!</Note>
       )}
       {stage.phase === 'playing' && relay?.stage === 'passing' &&
@@ -92,7 +94,7 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
       {stage.pinch && player.pinch && <PinchPhone key={`${stage.round}-${stage.pinch.number}`} code={code} stage={stage} pinch={stage.pinch} part={player.pinch} me={player.seatId} invoke={invoke} />}
       {stage.between && player.between && <BetweenPhone key={`${stage.round}-${stage.between.number}`} code={code} stage={stage} between={stage.between} part={player.between} me={player.seatId} invoke={invoke} />}
       {stage.wit && player.wit && <WitPhone code={code} stage={stage} wit={stage.wit} part={player.wit} invoke={invoke} />}
-      {stage.phase === 'playing' && !stage.betweenRounds && !me.inRound && relay?.stage !== 'reveal' && (
+      {stage.phase === 'playing' && !stage.betweenRounds && !stage.rules && !me.inRound && relay?.stage !== 'reveal' && (
         <Note title={`You're in, ${me.name}.`}>They're in the middle of a round. You'll play from the next one.</Note>
       )}
       {((stage.phase === 'playing' && stage.betweenRounds) || stage.phase === 'finished') && (

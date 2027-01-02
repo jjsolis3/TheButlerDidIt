@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { mkdirSync } from 'node:fs'
 import { SHOTS } from './escape-play'
-import { draw, face, joinAs, newEvening, phone, turnPage } from './parlor-play'
+import { draw, face, joinAs, newEvening, phone, startGame, turnPage } from './parlor-play'
 
 // An evening of parlor games (#156), with Doodle Relay: everyone joins once, draws for real on their phone, and passes it
 // on. The TV shows who's done and nothing more until the reveal, where they vote on who guessed right (#174). Time running out hands in a drawing as it is, a
@@ -33,7 +33,7 @@ test('parlor games: draw it, pass it on, guess it, and see what became of it', a
   await expect(tv.getByTestId('parlor-players')).not.toContainText('Rudy')
   await expect(tv.getByTestId('parlor-players')).toContainText('Cleo')
   await tv.screenshot({ path: `${SHOTS}/98-parlor-lobby-tv.png` })
-  await tv.getByRole('button', { name: 'Start Doodle Relay' }).click()
+  await startGame(tv, 'Doodle Relay')
 
   // Pass 1: everyone draws their own secret phrase, which the TV never shows.
   const phrases = []

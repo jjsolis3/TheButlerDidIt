@@ -48,14 +48,28 @@ export function applyPalette(p: ThemePalette = DEFAULT_PALETTE) {
 }
 
 /**
+ * Who has coloured the page, the latest last. A guest can have the TV open over their own phone screen (#192): when it
+ * goes, the colours go back to what's underneath, not to the site's own.
+ */
+const worn: { palette: ThemePalette }[] = []
+
+/** Colours the page until the returned function is called. */
+function wear(palette: ThemePalette): () => void {
+  const mine = { palette }
+  worn.push(mine)
+  applyPalette(palette)
+  return () => {
+    worn.splice(worn.indexOf(mine), 1)
+    applyPalette(worn.at(-1)?.palette)
+  }
+}
+
+/**
  * Recolours the app with a fixed palette while the component is mounted, e.g. the escape rooms'
  * pages. A layout effect, so the page never flashes in the default colours first.
  */
 export function usePalette(palette: ThemePalette) {
-  useLayoutEffect(() => {
-    applyPalette(palette)
-    return () => applyPalette()
-  }, [palette])
+  useLayoutEffect(() => wear(palette), [palette])
 }
 
 /** Recolours the app for the party's theme while the component is mounted. */
@@ -63,14 +77,16 @@ export function useThemePalette(slug: string | undefined) {
   useEffect(() => {
     if (!slug) return
     let active = true
+    let takeOff: (() => void) | undefined
     loadThemes()
       .then((themes) => {
-        if (active) applyPalette(themes.find((t) => t.theme.slug === slug)?.theme.palette)
+        const palette = themes.find((t) => t.theme.slug === slug)?.theme.palette
+        if (active && palette) takeOff = wear(palette)
       })
       .catch(() => {})
     return () => {
       active = false
-      applyPalette()
+      takeOff?.()
     }
   }, [slug])
 }

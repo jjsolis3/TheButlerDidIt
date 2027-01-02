@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import { CheerBar, CheerOverlay } from '../components/Cheers'
 import { PeopleAsking, PeoplePanel } from '../components/PeoplePanel'
 import { RecapShare } from '../components/RecapShare'
@@ -40,6 +40,7 @@ import { PadStars, PageShown, RelayResult, Scoreboard } from './RelayPages'
 import { RemovePlayer, type Act } from './RemovePlayer'
 import { RingResult } from './RingPages'
 import { RingTv } from './RingTv'
+import { RulesTv } from './Rules'
 import { SeasonChoice } from './SeasonChoice'
 import { SeasonTable } from './SeasonTable'
 import { SlipResult } from './SlipPages'
@@ -86,6 +87,12 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
   })
   useWakeLock(stage !== null)
   useGameSounds(stage, muted)
+  // Picking a game means scrolling down a long page on a small TV. What comes next is a new screen, so it starts at its top.
+  const screen = stage && [stage.phase, stage.round, stage.rules?.round, stage.betweenRounds].join()
+  // (In braces: newer browsers return a promise from scrollTo, and React would take that for the effect's clean-up.)
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [screen])
   if (fatal) return <Centered>{fatal}</Centered>
   if (!stage) return <Centered>Sharpening the pencils…</Centered>
 
@@ -98,8 +105,8 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
     : undefined
   const relay = stage.relay
   const cardGame = stage.blackjack ?? stage.poker ?? stage.eights ?? stage.cheat
-  const joining = stage.phase === 'lobby'
-  const playing = stage.phase === 'playing' && !stage.betweenRounds
+  const joining = stage.phase === 'lobby' && !stage.rules
+  const playing = stage.phase === 'playing' && !stage.betweenRounds && !stage.rules
 
   return (
     <div className={`grain min-h-dvh ${watcher ? 'pb-28' : ''}`}>
@@ -129,7 +136,8 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
         </header>
         <ErrorText>{error}</ErrorText>
         {act && <PeopleAsking people={people} call={act} inRound={playing ? stage.players.filter((p) => p.inRound).map((p) => p.seatId) : []} />}
-        {stage.aiHost && <ButlerLine host={stage.aiHost} inPlay={stage.phase === 'playing' && !stage.betweenRounds} muted={muted} raised={!!watcher} />}
+        {stage.aiHost && <ButlerLine host={stage.aiHost} inPlay={playing} muted={muted} raised={!!watcher} />}
+        {stage.rules && <RulesTv rules={stage.rules} act={act} />}
         {joining && <Lobby stage={stage} info={info} people={people} act={act} />}
         {relay?.stage === 'passing' && <Passing stage={stage} relay={relay} act={act} />}
         {relay?.stage === 'reveal' && <Reveal round={stage.round} relay={relay} act={act} />}
@@ -201,7 +209,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
         )}
       </main>
       <CheerOverlay cheers={cheers.cheers} />
-      {watcher && <CheerBar invoke={invoke} name={watcher.name} onLeave={watcher.onLeave} />}
+      {watcher && <CheerBar invoke={invoke} watcher={watcher} />}
     </div>
   )
 }
@@ -280,7 +288,7 @@ function StartRound({ stage, people, act, again = false, children }: { stage: Pa
   const bots = table ? Math.min(table.bots, chairs) : 0
   // Bots don't play by themselves.
   const missing = Math.max(game.minPlayers - ready - bots, ready === 0 ? 1 : 0)
-  const start = () => act('ParlorStartWith', game.id, pace, { table: table ? { ...table, bots } : null, bells, without })
+  const start = () => act('ParlorStartWith', game.id, pace, { table: table ? { ...table, bots } : null, bells, without, explain: true })
 
   return (
     <div className="max-w-5xl space-y-5">

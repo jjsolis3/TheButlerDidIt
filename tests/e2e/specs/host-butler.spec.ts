@@ -1,7 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { mkdirSync } from 'node:fs'
 import { SHOTS } from './escape-play'
-import { joinAs, newEvening } from './parlor-play'
+import { joinAs, newEvening, startGame } from './parlor-play'
 
 // The AI host (#168), with the fake AI and its fake voice: it opens a round, stops the moment somebody has to be heard,
 // reads the result, and can be muted or sent away.
@@ -52,7 +52,7 @@ test('the butler opens each round and reads the result, and never talks over any
   // It opens the round in a caption, out loud, and the game is already on underneath it.
   const line = tv.getByTestId('butler-line')
   await tv.getByRole('radiogroup', { name: 'Game' }).getByText(/Blend In/).first().click()
-  await tv.getByRole('button', { name: 'Start Blend In' }).click()
+  await startGame(tv, 'Blend In')
   await expect(line).toContainText("Fake butler line for Opening: how splendid, I'm sure.")
   await expect.poll(async () => (await spy()).said.length).toBe(1)
   expect((await spy()).said[0]).toContain('/media/assets/')
@@ -83,7 +83,7 @@ test('the butler opens each round and reads the result, and never talks over any
 
   // In Slip-Up it stops as soon as somebody starts describing: they need to be heard.
   await tv.getByRole('radiogroup', { name: 'Game' }).getByText(/Slip-Up/).first().click()
-  await tv.getByRole('button', { name: 'Start Slip-Up' }).click()
+  await startGame(tv, 'Slip-Up')
   await expect(line).toContainText('Fake butler line for Opening')
   await expect.poll(async () => (await spy()).said.length).toBe(2) // not the result it was muted for
   const before = (await spy()).stopped

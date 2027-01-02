@@ -1,7 +1,7 @@
 import type { Soundscape } from './types'
 
 /** A one-off sound for something that just happened. */
-export type Sting = 'unlock' | 'stage' | 'wrong' | 'hint' | 'minute' | 'escaped' | 'failed' | 'buzzer' | 'bell'
+export type Sting = 'unlock' | 'stage' | 'wrong' | 'hint' | 'minute' | 'escaped' | 'failed' | 'buzzer' | 'bell' | 'drumroll' | 'strike' | 'unmasked'
 
 /** The presets as the editors offer them (both games), with "Silence" last. */
 export const SOUNDSCAPES: { value: Soundscape; label: string }[] = [
@@ -125,6 +125,27 @@ export class Atmosphere {
           [5980, 0.06, 0.5],
         ])
           tone(ctx, out, 'sine', f, t, s, g)
+        break
+      case 'drumroll': // a snare rolls, louder and louder, and stops dead on a boom: an accusation is about to be read out
+        for (let i = 0; i < 30; i++) noiseBurst(ctx, out, t + i * 0.045, 0.04, 1800, 0.05 + i * 0.008)
+        tone(ctx, out, 'sine', 90, t + 1.4, 0.8, 0.5, 50)
+        noiseBurst(ctx, out, t + 1.4, 0.12, 900, 0.35)
+        break
+      case 'strike': // a pen through a name
+        noiseBurst(ctx, out, t, 0.12, 3800, 0.14)
+        tone(ctx, out, 'triangle', 196, t + 0.08, 0.3, 0.16, 150)
+        break
+      case 'unmasked': // the whole orchestra, in a minor key
+        for (const [f, g] of [
+          [55, 0.4],
+          [110, 0.14],
+          [165, 0.1],
+          [220, 0.1],
+          [262, 0.09],
+          [330, 0.07],
+        ])
+          tone(ctx, out, f < 100 ? 'sine' : 'sawtooth', f, t, 3.2, g)
+        noiseSwell(ctx, out, t, 1.6, 500, 0.14)
         break
       case 'hint': // a soft, glassy chime
         tone(ctx, out, 'sine', 1320, t, 1.2, 0.12)

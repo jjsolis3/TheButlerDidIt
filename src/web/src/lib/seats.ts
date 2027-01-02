@@ -109,4 +109,9 @@ export interface WatchingAs {
   onLeave: () => void
   /** The host stopped them watching (or the party ended), so their token no longer works. */
   onRemoved: () => void
+  /**
+   * It's a guest looking at the TV on their own phone (#192), so leaving goes back to their own screen. `news`: something
+   * has changed there meanwhile. It starts without sound, since most of them are in the same room as the TV.
+   */
+  phone?: { news: boolean }
 }

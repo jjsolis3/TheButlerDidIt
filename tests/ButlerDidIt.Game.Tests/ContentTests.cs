@@ -73,6 +73,18 @@ public class ContentTests
         ViewProjector.Recap(s, scenario, now);
     }
 
+    /// <summary>Three goals each, so nobody has more points to win than anybody else, and a killer who must get away with it (#184).</summary>
+    [Theory]
+    [MemberData(nameof(ScenarioIds))]
+    public void Everybody_has_three_goals_and_the_killer_s_first_is_not_to_be_caught(string id)
+    {
+        var scenario = Load(id);
+        Assert.All(scenario.Characters, c => Assert.True(c.Private.Objectives.Count == 3, $"{c.Id} has {c.Private.Objectives.Count} goals."));
+        Assert.Equal(GoalCheck.NotCaught, scenario.FindCharacter(scenario.Solution.MurdererId)!.Private.Objectives[0].Check);
+        // The table gets something to vote on for most of the cast: that's where the goals round is fun.
+        Assert.True(scenario.Characters.Count(c => c.Private.Objectives.Any(g => g.Check is GoalCheck.Table or GoalCheck.KeepsSecret)) >= 6);
+    }
+
     [Fact]
     public void There_is_a_hand_written_mystery_on_both_the_family_and_the_adult_shelf()
     {

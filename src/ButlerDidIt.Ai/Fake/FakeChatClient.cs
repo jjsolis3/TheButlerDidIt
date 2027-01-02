@@ -118,11 +118,19 @@ public sealed partial class FakeChatClient : IChatClient
                 [target] = new JsonObject
                 {
                     ["required"] = true,
-                    ["private"] = new JsonObject { ["backstory"] = "YOU ARE THE MURDERER. A fake remix made it you." },
+                    ["private"] = new JsonObject
+                    {
+                        ["backstory"] = "YOU ARE THE MURDERER. A fake remix made it you.",
+                        ["objectives"] = new JsonArray(new JsonObject { ["text"] = "Don't get caught.", ["check"] = "notCaught" }, "Look innocent.", "Offer to help."),
+                    },
                 },
                 [oldKiller] = new JsonObject
                 {
-                    ["private"] = new JsonObject { ["backstory"] = "You are innocent tonight, though you look shifty." },
+                    ["private"] = new JsonObject
+                    {
+                        ["backstory"] = "You are innocent tonight, though you look shifty.",
+                        ["objectives"] = new JsonArray(new JsonObject { ["text"] = "Find out who did it.", ["check"] = "namesKiller" }, "Look less shifty.", "Offer to help."),
+                    },
                 },
             },
             ["clues"] = clues,

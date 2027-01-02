@@ -92,9 +92,9 @@
       "private": {
         "backstory": "YOU ARE THE MURDERER. For two years you've been skimming from the Blue Parrot: ten thousand dollars, for your mother's sanatorium. Tonight Lou told you Sal's accountants will audit the books on Monday, and you said, 'Then I'll have to balance the books first, Lou.' This afternoon, just in case, you'd bought a bottle of double-strength digitalis at the Halsted Street pharmacy. At half past twelve you took Lou the takings and measured out his usual ten drops, from the new bottle. Twice the dose. You pocketed his old bottle on the way out and dropped it in the washroom bin. You still have the receipt in your waistcoat.",
         "objectives": [
-          "Don't get caught. Point everyone at Vera's fizz, or at O'Reilly and his nightstick.",
+          { "text": "Don't get caught. Point everyone at Vera's fizz, or at O'Reilly and his nightstick.", "check": "notCaught" },
           "Get rid of the pharmacy receipt in your waistcoat.",
-          "Keep the audit from ever finding the missing ten thousand."
+          { "text": "Keep the audit from ever finding the missing ten thousand.", "check": "keepsSecret", "about": ["pike-skim"] }
         ],
         "knows": [
           "Digitalis is a heart medicine: the right dose keeps a bad heart going, and a double dose stops it.",
@@ -111,9 +111,9 @@
       "private": {
         "backstory": "Lou Moretti owns your contract for five more years, and he owns you with it. Tonight a telegram came from Paramount: a screen test in Hollywood, if Lou releases you. Lou tore it in half and said you're part of the furniture Sal Benedetto is buying on Sunday. You told him he'd be sorry. At midnight you still carried him his Velvet Fizz, straight from Frankie's bar, as you do every night, and then you sat at the piano with Ike. You did not kill him. But you said what you said, in front of people.",
         "objectives": [
-          "Clear your name. Wanting a man dead isn't the same as killing him.",
+          { "text": "Clear your name. Wanting a man dead isn't the same as killing him.", "check": "notAccused", "about": ["vera"] },
           "Get to Hollywood, one way or another.",
-          "Keep Ike out of this."
+          { "text": "Keep Ike out of this.", "check": "notAccused", "about": ["ike"] }
         ],
         "knows": [
           "At midnight Lou was in fine form. He took a sip of the fizz, said 'Sweet as you, Vera,' and reminded you that you belong to Sal now.",

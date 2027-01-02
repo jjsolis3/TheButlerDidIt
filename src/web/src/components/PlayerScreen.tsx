@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { playerGuide } from '../lib/guide'
+import { GoalCard } from './Goal'
 import { GuideButton } from './Guide'
 import { FeedbackCard } from './FeedbackCard'
 import { NpcTypingContext, useParty } from '../lib/hub'
+import { useWakeLock } from '../lib/useWakeLock'
 import { NpcAnswer } from './NpcAnswer'
 import type { CastMember, PlayerView, StageView } from '../lib/types'
 import { Portrait } from './Portrait'
@@ -11,7 +13,7 @@ import { ClueCard, Countdown, FeedToasts } from './Scene'
 import { LostSeat } from './LostSeat'
 import { Button, ErrorText, StatusPill } from './ui'
 
-type Tab = 'dossier' | 'secrets' | 'clues' | 'question' | 'notes' | 'accuse' | 'vote' | 'results'
+type Tab = 'dossier' | 'secrets' | 'clues' | 'question' | 'notes' | 'accuse' | 'goals' | 'vote' | 'results'
 
 const PHASE_LABEL: Record<StageView['phase'], string> = {
   lobby: 'Before the party',
@@ -20,6 +22,7 @@ const PHASE_LABEL: Record<StageView['phase'], string> = {
   act: 'Investigation',
   accusation: 'Accusations',
   reveal: 'The reveal',
+  goals: 'Secret goals',
   awards: 'Awards',
   finished: 'The end',
 }
@@ -44,6 +47,9 @@ export function PlayerScreen({ code, token, onLeave }: { code: string; token: st
       cancelled = true
     }
   }, [code, status])
+
+  // A phone that falls asleep misses the clue that was just handed to it, and the vote everybody is waiting for (#192).
+  useWakeLock(player !== null && !gone && player.stage.phase !== 'finished')
 
   if (gone || fatal) return <LostSeat gone={gone} fatal={fatal} onLeave={onLeave} />
   if (!player) return <p className="p-8 text-center text-muted">Finding your seat…</p>
@@ -352,6 +358,7 @@ function InGame({
   // Questioning NPCs only makes sense while there are narrator-played characters and an act is running.
   if (stage.ai.npcQuestions && stage.phase === 'act' && stage.cast.some((c) => c.isNpc)) tabs.splice(3, 0, { id: 'question', label: 'Question' })
   if (stage.phase === 'accusation') tabs.push({ id: 'accuse', label: 'Accuse' })
+  if (stage.phase === 'goals') tabs.push({ id: 'goals', label: 'Goals' })
   if (stage.phase === 'awards') tabs.push({ id: 'vote', label: 'Vote' })
   if (stage.phase === 'reveal' || stage.phase === 'finished') tabs.push({ id: 'results', label: 'Results' })
 
@@ -406,11 +413,13 @@ function InGame({
         {tab === 'question' && <QuestionTab view={view} invoke={invoke} />}
         {tab === 'notes' && <NotesTab invoke={invoke} />}
         {tab === 'accuse' && <AccuseTab view={view} run={run} />}
+        {tab === 'goals' && stage.goals && <GoalsTab key={stage.goals.seatId} view={view} goals={stage.goals} run={run} />}
         {tab === 'vote' && <VoteTab view={view} run={run} />}
         {tab === 'results' && <ResultsTab view={view} />}
-        {/* Once the whole story is out (the reveal's last step has the scores), under whichever tab: how was it? (#130) */}
-        <div className="mt-6">
-          <FeedbackCard token={token} gameOver={(stage.reveal?.scores.length ?? 0) > 0 || stage.phase === 'awards' || stage.phase === 'finished'} />
+        {/* Once the whole story is out, under whichever tab: how was it? (#130) Hidden, not gone, while there are goals to
+            vote on: that's the one thing to do then, and a half-written comment is still there afterwards. */}
+        <div className="mt-6" hidden={stage.phase === 'goals'}>
+          <FeedbackCard token={token} gameOver={stage.reveal?.stage === 'howClose' || stage.phase === 'goals' || stage.phase === 'awards' || stage.phase === 'finished'} />
         </div>
       </main>
     </div>
@@ -419,9 +428,10 @@ function InGame({
 
 function tabForPhase(phase: StageView['phase'], current: Tab): Tab {
   if (phase === 'accusation') return 'accuse'
+  if (phase === 'goals') return 'goals'
   if (phase === 'awards') return 'vote'
   if (phase === 'reveal' || phase === 'finished') return 'results'
-  const stale = current === 'accuse' || current === 'vote' || current === 'results' || (current === 'question' && phase !== 'act')
+  const stale = current === 'accuse' || current === 'goals' || current === 'vote' || current === 'results' || (current === 'question' && phase !== 'act')
   return stale ? 'dossier' : current
 }
 
@@ -500,11 +510,15 @@ function DossierTab({ view }: { view: PlayerView }) {
         <p className="text-sm leading-relaxed">{d.alibi}</p>
       </Section>
       <Section title="Your goals tonight">
-        <ul className="list-disc space-y-1 pl-5 text-sm">
+        <ul className="list-disc space-y-2 pl-5 text-sm">
           {d.objectives.map((o) => (
-            <li key={o}>{o}</li>
+            <li key={o.text}>
+              {o.text}
+              <span className="block text-xs text-muted">{o.rule}</span>
+            </li>
           ))}
         </ul>
+        {d.objectives.length > 0 && <p className="mt-3 text-xs text-accent">Each one you pull off is worth a point. Nobody hears about them until the end.</p>}
       </Section>
       {d.knows.length > 0 && (
         <Section title="What you know">
@@ -533,6 +547,7 @@ function SecretsTab({ view, run }: { view: PlayerView; run: (m: string, ...a: un
       {d.secrets.map((s) => (
         <div key={s.id} className="rounded-xl border border-line bg-surface p-4">
           <p className="text-sm leading-relaxed">{s.text}</p>
+          {s.costsGoal && !s.revealed && <p className="mt-2 text-xs text-accent">🎯 One of your goals is to keep this quiet. Tell everybody and the goal is lost.</p>}
           <div className="mt-3">
             {s.revealed ? (
               <span className="text-xs text-accent">Revealed to everyone</span>
@@ -540,7 +555,7 @@ function SecretsTab({ view, run }: { view: PlayerView; run: (m: string, ...a: un
               <button
                 className="text-xs text-muted underline hover:text-ink"
                 onClick={() => {
-                  if (confirm('Reveal this secret to everyone? You cannot take it back.')) void run('RevealSecret', s.id)
+                  if (confirm(`Reveal this secret to everyone? You cannot take it back.${s.costsGoal ? ' It also costs you a goal.' : ''}`)) void run('RevealSecret', s.id)
                 }}
               >
                 Reveal to everyone
@@ -621,7 +636,7 @@ function CluesTab({ view, invoke, run }: { view: PlayerView; invoke: Invoke; run
   )
 }
 
-/** "Who looks guiltiest right now?" Change it any time; the big screen only shows totals. */
+/** "Who looks guiltiest right now?" Change it any time; the big screen only shows totals until the reveal is over (#184). */
 function SuspicionPicker({ view, run }: { view: PlayerView; run: (m: string, ...a: unknown[]) => Promise<unknown> }) {
   const others = view.stage.cast.filter((c) => c.characterId !== view.dossier?.character.characterId)
   return (
@@ -640,7 +655,7 @@ function SuspicionPicker({ view, run }: { view: PlayerView; run: (m: string, ...
           </option>
         ))}
       </select>
-      <span className="mt-1 block text-xs text-muted">Anonymous: the big screen shows only the totals.</span>
+      <span className="mt-1 block text-xs text-muted">The big screen shows only the totals, and who picked whom only after the killer is unmasked.</span>
     </label>
   )
 }
@@ -729,6 +744,52 @@ function Choice({ title, options, value, onChange }: { title: string; options: {
         </label>
       ))}
     </fieldset>
+  )
+}
+
+/**
+ * The goals round (#184): what the guest on the big screen has been up to, and for the others a yes or a no on each goal
+ * the game can't judge by itself. Keyed on that guest, so the next one starts from the top of the page.
+ */
+function GoalsTab({ view, goals: g, run }: { view: PlayerView; goals: NonNullable<StageView['goals']>; run: (m: string, ...a: unknown[]) => Promise<unknown> }) {
+  const mine = g.seatId === view.seatId
+  const ballot = view.goalBallot
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="font-display text-2xl">{mine ? '🎤 The floor is yours!' : `Did ${g.playerName} pull it off?`}</h2>
+        <p className="mt-1 text-sm text-muted">
+          {mine
+            ? g.voters > 0
+              ? 'Your goals are on the big screen. Tell the room how you did it: they are voting, and a tie goes to you.'
+              : 'Your goals are on the big screen, and the evening has already settled them.'
+            : ballot
+              ? `${g.playerName} played ${g.characterName} and was after these all evening. Listen, then vote.`
+              : `${g.playerName} played ${g.characterName}. The evening has already settled these, so there's nothing to vote on.`}
+        </p>
+      </div>
+      <ul className="space-y-3">
+        {g.goals.map((goal, i) => (
+          <GoalCard key={goal.text} goal={goal}>
+            {ballot && goal.byTable && (
+              <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label={goal.text}>
+                {[true, false].map((done) => (
+                  <button
+                    key={String(done)}
+                    type="button"
+                    aria-pressed={ballot[i] === done}
+                    onClick={() => run('CastGoalVote', g.seatId, i, done)}
+                    className={`min-h-11 rounded-lg border px-2 text-sm ${ballot[i] === done ? 'border-accent bg-accent/10' : 'border-line hover:border-accent'}`}
+                  >
+                    {done ? '👍 Pulled it off' : '👎 Not really'}
+                  </button>
+                ))}
+              </div>
+            )}
+          </GoalCard>
+        ))}
+      </ul>
+    </div>
   )
 }
 

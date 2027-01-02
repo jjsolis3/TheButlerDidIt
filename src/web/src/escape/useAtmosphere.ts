@@ -27,11 +27,11 @@ function savePreference(on: boolean) {
  *
  * `on` is the person's choice (remembered on this device). `playing` says whether the browser
  * actually lets us play: it only allows sound after a click or tap, so until then the TV shows
- * a "turn on sound" button.
+ * a "turn on sound" button. `quiet` starts without it, whatever was chosen before.
  */
-export function useAtmosphere(stage: EscapeStageView) {
+export function useAtmosphere(stage: EscapeStageView, quiet = false) {
   const atmosphere = useMemo(() => new Atmosphere(), [])
-  const [on, setOn] = useState(readPreference)
+  const [on, setOn] = useState(() => !quiet && readPreference())
   const [playing, setPlaying] = useState(false)
   const previous = useRef<EscapeStageView | null>(null)
 

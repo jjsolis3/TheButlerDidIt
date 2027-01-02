@@ -56,8 +56,8 @@
       "private": {
         "backstory": "YOU ARE THE MURDERER. You are Reginald's half-brother, the son of the old lord and a housemaid, and the will he signed years ago acknowledged you and left you the house. But for years you have been selling his vintage port to a London dealer, and this evening he found the receipt. He struck your name from the new will in fresh ink and told you you'd be dismissed in the morning. At 9:40 you took sherry to the séance, locked the cellar door behind you, and went up the back stairs. At 9:47 you struck him with the candlestick, and the clock stopped. You wiped the candlestick and returned to the cellar before the lights failed. Your fingerprints are on it anyway: you polished it this afternoon. Say so, calmly. Point everyone at the doctor and his decanter.",
         "objectives": [
-          "Do not get caught. Your fingerprints on the candlestick are explained: you polished it this afternoon.",
-          "Steer suspicion to Dr. Finch (the decanter, the digitalis) and Captain Rafferty (the cufflink).",
+          { "text": "Do not get caught. Your fingerprints on the candlestick are explained: you polished it this afternoon.", "check": "notCaught" },
+          { "text": "Steer suspicion to Dr. Finch (the decanter, the digitalis) and Captain Rafferty (the cufflink).", "check": "accused", "about": ["finch", "rafferty"] },
           "Nobody must learn that the new will cut you out."
         ],
         "knows": [
@@ -71,9 +71,9 @@
       "private": {
         "backstory": "You did NOT kill Reginald, but you have every reason to look as if you did. Fifteen years ago you arrived drunk at the bedside of Margaret, the first Lady Blackwood, and fumbled a dose. Reginald found your old letter admitting it and has been tormenting you with it. Tonight, as his physician, you served him his usual heart drops (digitalis) in his port at 9:15. Now he is dead, and every clue that mentions medicine will point at you.",
         "objectives": [
-          "Prove you never left the séance table.",
-          "Keep the truth about Margaret's death buried if you possibly can.",
-          "Find out who really killed Reginald before the police arrive and find your letter."
+          { "text": "Prove you never left the séance table.", "check": "notAccused", "about": ["finch"] },
+          { "text": "Keep the truth about Margaret's death buried if you possibly can.", "check": "keepsSecret", "about": ["finch-margaret"] },
+          { "text": "Find out who really killed Reginald before the police arrive and find your letter.", "check": "namesKiller" }
         ],
         "alibi": "I was at the séance from 9:30 until ten, holding hands with Lady Evelyn and Madame Zelda. I never let go.",
         "lines": {

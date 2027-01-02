@@ -64,7 +64,7 @@
       "private": {
         "backstory": "YOU DID IT. Years ago the ringmaster promised, in writing on the back of the Golden Ticket, to leave the circus to the performers. Tonight he sold it to Grimsby's instead, and you told him, 'Sleep on it, Horatio.' You bring buns to the stable for Rumbles every evening, so you know where the Dreamy Dust key hangs. This evening you stirred a spoonful into lavender icing, iced one special bun, and took it to him at quarter to nine. You only meant him to sleep through Sunday's signing, so the old promise would still stand. You didn't know how weak his heart was. Now nobody must find out.",
         "objectives": [
-          "Don't get found out. Point everyone at the magic mug (it has a secret compartment!) or at Coco, who shouted at him.",
+          { "text": "Don't get found out. Point everyone at the magic mug (it has a secret compartment!) or at Coco, who shouted at him.", "check": "notCaught" },
           "Get rid of the leftover lilac icing in the cookhouse.",
           "Find the Golden Ticket and the promise on the back of it."
         ],
@@ -83,7 +83,7 @@
       "private": {
         "backstory": "Tonight the ringmaster announced he'd sold the circus to Grimsby's, and Grimsby's doesn't want a magician. You were upset, and you said something silly: 'Perhaps you should sleep on it, Horatio.' Then at twenty to nine you served his cocoa from your magic mug, as always, with a big 'Abracadabra!' It was ordinary cocoa. You did not hurt him. But your mug has a secret compartment, and people are bound to wonder.",
         "objectives": [
-          "Clear your name. A magician's secrets are not the same as a culprit's.",
+          { "text": "Clear your name. A magician's secrets are not the same as a culprit's.", "check": "notAccused", "about": ["marvello"] },
           "Keep the secret of the magic mug if you can.",
           "Find the Golden Ticket before anyone else does."
         ],

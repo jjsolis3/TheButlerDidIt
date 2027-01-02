@@ -1,7 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { mkdirSync } from 'node:fs'
 import { SHOTS } from './escape-play'
-import { gathered } from './parlor-play'
+import { gathered, startGame } from './parlor-play'
 
 // Somewhere Between (#180): a hidden point only its owner sees, a clue for it, and markers nobody else sees until it's shown.
 
@@ -24,7 +24,7 @@ test('somewhere between: a clue each, and everyone looks for the point', async (
   test.setTimeout(150_000)
   const names = ['Ada', 'Ben', 'Cleo', 'Dev']
   const { tv, phones } = await gathered(browser, 'Somewhere Between', 'No clock', names)
-  await tv.getByRole('button', { name: 'Start Somewhere Between' }).click()
+  await startGame(tv, 'Somewhere Between')
   const board = tv.getByTestId('between-tv')
   await expect(board).toContainText('Where does it belong?')
 
@@ -107,7 +107,7 @@ test('somewhere between: a clue each, and everyone looks for the point', async (
 
 test('somewhere between: two play it together', async ({ browser }) => {
   const { tv, phones } = await gathered(browser, 'Somewhere Between', 'No clock', ['Ada', 'Ben'])
-  await tv.getByRole('button', { name: 'Start Somewhere Between' }).click()
+  await startGame(tv, 'Somewhere Between')
   for (const page of phones)
     for (let line = 1; line <= 3; line++) {
       await expect(page.getByText(`Your point ${line} of 3`)).toBeVisible()

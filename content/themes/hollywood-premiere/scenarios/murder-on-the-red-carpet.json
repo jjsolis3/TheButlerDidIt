@@ -47,9 +47,9 @@
           }
         ],
         "objectives": [
-          "Don't get caught. Point everyone at Gloria's champagne, or Victor and those flickering lights.",
+          { "text": "Don't get caught. Point everyone at Gloria's champagne, or Victor and those flickering lights.", "check": "notCaught" },
           "Nobody must find your marriage certificate, or your gold stole.",
-          "Keep your engagement, and your career, alive."
+          { "text": "Keep your engagement, and your career, alive.", "check": "keepsSecret", "about": ["dolores-married"] }
         ],
         "knows": [
           "Victor Kessler, the director, was in Rex's dressing room at a quarter to nine 'checking the lights'. He used to be an electrician.",
@@ -99,7 +99,7 @@
         ],
         "objectives": [
           "Keep your job on 'Desert Kings II'.",
-          "Find out who killed Rex, before the studio decides it was the man he was about to fire.",
+          { "text": "Find out who killed Rex, before the studio decides it was the man he was about to fire.", "check": "namesKiller" },
           "Protect your picture: tonight should be its triumph."
         ],
         "knows": [
@@ -151,7 +151,7 @@
         "objectives": [
           "Find Rex's folder before anyone else does.",
           "Get the story of the century out of tonight: you're the only reporter backstage.",
-          "Find out who did it. Somebody in this theatre is going to be tomorrow's headline."
+          { "text": "Find out who did it. Somebody in this theatre is going to be tomorrow's headline.", "check": "namesKiller" }
         ],
         "knows": [
           "At nine you gave Rex a glass of champagne for your interview. He was wide awake and sneering. He mentioned 'a little visit from my wife' at half past nine, and laughed.",
@@ -202,7 +202,7 @@
         "objectives": [
           "Save the studio.",
           "Keep the scandal out of the papers, whatever it takes.",
-          "Find out who killed your biggest star."
+          { "text": "Find out who killed your biggest star.", "check": "namesKiller" }
         ],
         "knows": [
           "At half past eight Rex tore up his contract in your face. He was very much alive and very pleased with himself.",
@@ -251,8 +251,8 @@
           }
         ],
         "objectives": [
-          "Keep the cufflinks quiet.",
-          "Find out who did this to Rex. He was a pig, but he was your pig.",
+          { "text": "Keep the cufflinks quiet.", "check": "keepsSecret", "about": ["benny-cufflinks"] },
+          { "text": "Find out who did this to Rex. He was a pig, but he was your pig.", "check": "namesKiller" },
           "Look after his things. Somebody should."
         ],
         "knows": [
@@ -302,9 +302,9 @@
           }
         ],
         "objectives": [
-          "Keep the missing forty thousand hidden.",
+          { "text": "Keep the missing forty thousand hidden.", "check": "keepsSecret", "about": ["marty-money"] },
           "Protect your other clients from the scandal.",
-          "Find the killer, before the police look at who handled Rex's money."
+          { "text": "Find the killer, before the police look at who handled Rex's money.", "check": "namesKiller" }
         ],
         "knows": [
           "At a quarter to ten you knocked on Rex's door. No answer, not a sound. You thought he was napping.",
@@ -355,7 +355,7 @@
         "objectives": [
           "Get Rex's part in 'Desert Kings II'.",
           "Don't look too pleased about it.",
-          "Help catch the killer. Heroes always do."
+          { "text": "Help catch the killer. Heroes always do.", "check": "namesKiller" }
         ],
         "knows": [
           "At twenty-five to ten, through the wall, you heard a heavy thud and a woman's gasp. Then a door, and quick steps down the corridor.",
@@ -405,8 +405,8 @@
         ],
         "objectives": [
           "Get the picture of the year.",
-          "Keep your deal with Gloria quiet.",
-          "Figure out who did it. Your pictures might already know."
+          { "text": "Keep your deal with Gloria quiet.", "check": "keepsSecret", "about": ["mickey-gloria"] },
+          { "text": "Figure out who did it. Your pictures might already know.", "check": "namesKiller" }
         ],
         "knows": [
           "You photographed everyone who went down the corridor tonight. The pictures are drying in the darkroom.",

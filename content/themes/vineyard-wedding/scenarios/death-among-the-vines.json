@@ -47,8 +47,8 @@
           }
         ],
         "objectives": [
-          "Don't get caught. You're staff; nobody looks at staff. Keep it that way.",
-          "Point suspicion at the family: they all had better reasons than you.",
+          { "text": "Don't get caught. You're staff; nobody looks at staff. Keep it that way.", "check": "notCaught" },
+          { "text": "Point suspicion at the family: they all had better reasons than you.", "check": "accused", "about": ["marco", "vittoria"] },
           "Get your pruning gloves back from wherever you left them."
         ],
         "knows": [
@@ -100,8 +100,8 @@
         ],
         "objectives": [
           "Protect your inheritance.",
-          "Keep the kiss with Chiara secret, at least until after the wedding.",
-          "Find out who really killed your father, however you felt about him."
+          { "text": "Keep the kiss with Chiara secret, at least until after the wedding.", "check": "keepsSecret", "about": ["marco-chiara"] },
+          { "text": "Find out who really killed your father, however you felt about him.", "check": "namesKiller" }
         ],
         "knows": [
           "Your father told you at ten o'clock: 'Sign, or there is no wedding.'",
@@ -151,7 +151,7 @@
         ],
         "objectives": [
           "The wedding goes ahead. Tomorrow. No matter what.",
-          "Keep your gambling debts secret.",
+          { "text": "Keep your gambling debts secret.", "check": "keepsSecret", "about": ["sofia-debts"] },
           "Find out who's been lying to you tonight, starting with Marco."
         ],
         "knows": [
@@ -201,7 +201,7 @@
           }
         ],
         "objectives": [
-          "Keep the affair with Dario hidden.",
+          { "text": "Keep the affair with Dario hidden.", "check": "keepsSecret", "about": ["vittoria-affair"] },
           "Make sure you still inherit something.",
           "Enjoy watching the Morettis squirm."
         ],
@@ -253,7 +253,7 @@
         ],
         "objectives": [
           "Get paid, somehow.",
-          "Keep your affair with Vittoria quiet.",
+          { "text": "Keep your affair with Vittoria quiet.", "check": "keepsSecret", "about": ["dario-affair"] },
           "Keep the wedding on schedule. Somebody has to."
         ],
         "knows": [
@@ -305,7 +305,7 @@
         "objectives": [
           "Stop the wedding.",
           "Make Marco admit how he feels.",
-          "Keep the love potion out of sight."
+          { "text": "Keep the love potion out of sight.", "check": "keepsSecret", "about": ["chiara-potion"] }
         ],
         "knows": [
           "Marco kissed you in the olive grove at eleven. Tommy saw you both.",
@@ -354,9 +354,9 @@
           }
         ],
         "objectives": [
-          "Nobody finds out about the rings.",
+          { "text": "Nobody finds out about the rings.", "check": "keepsSecret", "about": ["tommy-rings"] },
           "Get free of Aldo's IOU now that he's dead, if you can.",
-          "Cover for your best friend Marco, whatever he's done."
+          { "text": "Cover for your best friend Marco, whatever he's done.", "check": "notAccused", "about": ["marco"] }
         ],
         "knows": [
           "You saw Marco and Chiara in the olive grove at eleven.",
@@ -406,7 +406,7 @@
         ],
         "objectives": [
           "See your daughter married, properly.",
-          "Keep the loan shark out of this.",
+          { "text": "Keep the loan shark out of this.", "check": "keepsSecret", "about": ["donatella-loan"] },
           "Finally see Aldo's sins exposed, even if he's no longer here to suffer for them."
         ],
         "knows": [

@@ -166,6 +166,7 @@ The mechanics of a game can be reused, but names, card text and artwork belong t
 6. **The live actions** in `PartyHub.Parlor.cs`: a player's take no party code (the seat token says who), and the host's take it first, so the isolation tests find them.
 7. **The recap:** what's worth telling afterwards, in `Diary.Write`. Moments are for names, scores and our own cards, and they're also what the AI host is told about the round (#168). Anything a guest wrote or drew is a `Keepsake`, and never one the host has hidden.
 8. **The screens:** a part for the TV (like `FlockTv`, shown by `ParlorStage`) and one for the phones (`FlockPhone`, shown by `ParlorPhone`) in `src/web/src/parlor/`, and its times in `PACES`. Say what to do now, on the TV and on the phones, at every moment: people play these without having read the rules.
+9. **How it goes:** what to aim for in one sentence, and at most four steps, in `HowItGoes.cs`. It's shown before the game's first round of the evening, and no clock runs yet. Write what each person *does* ("Answer it secretly on your phone"), not how the game is built. It has to fit a small TV: `how-it-goes.spec.ts` checks that.
 
 Joining, coming back on another phone, latecomers, the picker, rounds, scores, seasons, watching and cheers come with the evening.
 

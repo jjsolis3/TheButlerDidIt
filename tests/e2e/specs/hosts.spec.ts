@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 
 // Runs after ai.spec.ts, whose admin (admin@e2e.test) is the first account in this run's database.
 // This server has no email set up, so a forgetful host gets a reset link from the admin, and a new

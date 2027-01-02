@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { fileURLToPath } from 'node:url'
+import { addGuests } from './mystery-play'
 
 // Runs after ai.spec.ts, whose admin (admin@e2e.test) is the first account in this run's database.
 
@@ -8,10 +9,8 @@ const fixture = (name: string) => fileURLToPath(new URL(`../fixtures/${name}`, i
 
 test('the admin copies a hand-written mystery, edits it with live checks, adds their own media, and play-tests it', async ({ page }) => {
   test.setTimeout(120_000)
-  // The play-test asks for each pass-and-play guest's name.
   const guests = ['Ada', 'Ben', 'Cy']
-  let asked = 0
-  page.on('dialog', (d) => (d.type() === 'prompt' ? d.accept(guests[asked++ % guests.length]) : d.accept()))
+  page.on('dialog', (d) => d.accept())
   await page.goto('/login')
   await page.getByLabel('Email').fill('admin@e2e.test')
   await page.getByLabel('Password').fill('password123')
@@ -45,6 +44,20 @@ test('the admin copies a hand-written mystery, edits it with live checks, adds t
   await killer.selectOption(trueKiller)
   await expect(page.getByText('✓ Ready to play')).toBeVisible()
 
+  // ---- Goals (#184): each says how it's decided, and the checker knows when one can't be.
+  await page.getByRole('button', { name: 'Characters', exact: true }).click()
+  await page.getByRole('button', { name: '+ Add a goal' }).click()
+  const goals = page.getByRole('textbox', { name: /^Goal \d+$/ })
+  const added = await goals.count()
+  await page.getByLabel(`Goal ${added}`, { exact: true }).fill('Make sure nobody hears about the letters.')
+  await page.getByLabel(`How goal ${added} is decided`).selectOption('keepsSecret')
+  await expect(page.getByText(/thing(s)? to fix/)).toBeVisible() // which secret?
+  await page.getByRole('group', { name: 'Which secret' }).last().getByRole('checkbox').first().check()
+  await expect(page.getByText('✓ Ready to play')).toBeVisible()
+  await page.screenshot({ path: 'screenshots/50-editor-goals.png', fullPage: true })
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('button', { name: 'Saved ✓' })).toBeVisible()
+
   // ---- Their own opening video, background music and a portrait. Each applies at once: there's nothing to save.
   await page.getByRole('button', { name: '🎬 Pictures, video & music' }).click()
   const media = page.getByTestId('mystery-media')
@@ -67,7 +80,7 @@ test('the admin copies a hand-written mystery, edits it with live checks, adds t
   await expect(page.getByText('Murder at Blackwood Grange').first()).toBeVisible()
 
   // ---- The evening plays them: the music starts with the sound, and the opening scene is the video.
-  for (let i = 0; i < guests.length; i++) await page.getByRole('button', { name: 'Add a pass-and-play guest' }).click()
+  await addGuests(page, guests)
   await expect(page.getByText(`${guests.length} of up to`)).toBeVisible()
   await page.getByRole('button', { name: 'Begin the evening' }).click()
   // The cast shows the uploaded portrait, and the music plays.

@@ -130,8 +130,18 @@ public sealed class MysteryGenerator(AiGateway ai)
         var characters = s.Characters.Count;
         node["maxPlayers"] = Math.Min(Math.Max(s.MaxPlayers, request.Players), characters);
         node["minPlayers"] = Math.Clamp(s.MinPlayers, 2, Math.Min(request.Players, characters));
-        return node.Deserialize<Scenario>(GameJson.Options)!;
+        var scenario = node.Deserialize<Scenario>(GameJson.Options)!;
+        ScenarioValidator.RepairGoals(scenario);
+        return scenario;
     }
+
+    /// <summary>How the Storyteller says which goals the game can decide by itself (see Objective). Shared with <see cref="VersionRemixer"/>.</summary>
+    internal const string GoalFormat =
+        "Every character has exactly 3 \"objectives\": goals they pursue in secret, each worth a point at the end. At least one should be something fun to do " +
+        "in front of the others (get somebody to dance, tell three people a rumour), written as plain text: the table votes on it. Write a goal as an object when the game can tell: " +
+        "{\"text\": \"...\", \"check\": \"namesKiller\"} for finding out who did it (never for the murderer); \"notCaught\" for the murderer's goal not to be caught (only for the murderer); " +
+        "\"keepsSecret\" with \"about\": [one of their own secret ids] for keeping that secret hidden; \"accused\" with \"about\": [character ids] for getting somebody else accused; " +
+        "\"notAccused\" with \"about\": [character ids] for protecting somebody, or with their own id for clearing their name.";
 
     private static string StorytellerSystem(GenerationRequest r, int characters, int acts) => $$"""
         You are an award-winning writer of murder-mystery party games, like the boxed kits people play at dinner parties.
@@ -174,7 +184,7 @@ public sealed class MysteryGenerator(AiGateway ai)
             "private": {
               "backstory": "second person, what only this player reads. For the murderer start with 'YOU ARE THE MURDERER.' and explain exactly what they did.",
               "secrets": [{"id": "unique-id", "text": "first person", "unlockAct": 0}],
-              "objectives": ["..."], "knows": ["things they witnessed"], "alibi": "first person claim",
+              "objectives": ["a goal the table votes on", {"text": "...", "check": "namesKiller"}], "knows": ["things they witnessed"], "alibi": "first person claim",
               "lines": {"act1": ["a line to say aloud"], "act2": ["..."]}
             }
           }],
@@ -196,6 +206,7 @@ public sealed class MysteryGenerator(AiGateway ai)
           "puzzle": {"prompt": "riddle", "answers": ["accepted answer"], "hint": "...", "solvedText": "what it reveals"}.
         - 4-6 motives and 4-5 methods; the solution's motiveId and methodId must be among them.
         - Every character has a non-empty publicBio and alibi. The murderer has "required": true.
+        - {{GoalFormat}}
         - Cue "type" is one of: narration, image, line (with "speaker" = character id), music, sfx, video, toast. Leave out "src" (media is added later).
         - Add one playful "toast" cue per act for parties that switch on drinking games, e.g. {"type": "toast", "text": "Raise a glass to...", "alternative": "the non-alcoholic version"}.{{(r.ContentRating == ContentRating.Family ? " For this family-friendly mystery, keep toasts about lemonade and cake, never alcohol." : "")}}
         Reply with the JSON object only, no commentary.

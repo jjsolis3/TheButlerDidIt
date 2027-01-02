@@ -122,7 +122,8 @@ public sealed class CharacterPrivate
 {
     public string Backstory { get; init; } = "";
     public List<Secret> Secrets { get; init; } = [];
-    public List<string> Objectives { get; init; } = [];
+    /// <summary>What they want out of the evening. Each one pulled off is worth a point (#184).</summary>
+    public List<Objective> Objectives { get; init; } = [];
     public List<string> Knows { get; init; } = [];
     public string Alibi { get; init; } = "";
 

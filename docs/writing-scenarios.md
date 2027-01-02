@@ -46,7 +46,10 @@ When you change words that have a generated voice or picture, only those are mad
   "private": {
     "backstory": "Only this player reads this.",
     "secrets": [{ "id": "hargrove-brother", "text": "…", "unlockAct": 0 }],
-    "objectives": ["Goals for the evening"],
+    "objectives": [
+      "Make at least one excellent cocktail for a suspect.",
+      { "text": "Find out who killed Walt.", "check": "namesKiller" }
+    ],
     "knows": ["Facts they witnessed"],
     "alibi": "Where they claim to have been",
     "lines": { "act1": ["A line to say aloud in act 1"] }
@@ -57,7 +60,31 @@ When you change words that have a generated voice or picture, only those are mad
 - **`required`**: essential characters. If no guest takes one, it becomes an **NPC** and the narrator speaks its `lines` at the end of each act's cinematic. Optional characters are simply left out. **The murderer must be required.**
 - **`killerEligible`** (optional, default `true`): set it to `false` for a character who must never be the killer in any version, like the child in a Family mystery. The validator enforces it, and the AI remix never picks them.
 - **`unlockAct`**: `0` means known from the start; `2` means the secret appears on their phone when act 2 begins.
+- **`objectives`** are the character's goals for the evening. Each one pulled off is a point; see below.
 - **`lines`** are keyed by act id. Write them as things said aloud *to the room*: they're shown to the player, or voiced on stage for NPCs.
+
+### Goals
+
+Give everyone about three, and make them things to *do* at a party: find something out, keep something quiet, get somebody suspected. After the truth is out, each guest's goals go on the big screen in turn. The game decides the ones it can; about the rest the guest says how they did it and the others vote. Half the votes are enough.
+
+A goal is either plain text, which the table votes on, or an object that says how the game can tell (`check`), and what it's about (`about`):
+
+| `check` | It's pulled off when | `about` |
+|---|---|---|
+| *(plain text)* | the table says so | |
+| `namesKiller` | they name the killer in their accusation | |
+| `notCaught` | fewer than half of the other guests name them. Only for the killer, and only if they know it's them | |
+| `keepsSecret` | they don't reveal it, and the table says it stayed hidden | ids of their own secrets |
+| `accused` | another guest accuses one of these characters | character ids |
+| `notAccused` | no other guest accuses any of these, often themselves | character ids |
+
+```json
+{ "text": "Keep your romance with Danny quiet.", "check": "keepsSecret", "about": ["tina-danny"] }
+```
+
+- **Say it so that a room can judge it.** "Order three drinks in verse" is easy to vote on; "be mysterious" isn't.
+- **A goal is on the TV at the end,** word for word, so it can't be something the others would be hurt to read.
+- **Versions:** a goal about the killer changes with the killer. The killer's version of the character needs `notCaught` instead of `namesKiller`. The validator says so if you forget.
 
 ## Clues
 

@@ -16,7 +16,18 @@ public sealed record ParlorTick(DateTimeOffset Now) : ParlorCommand(Now);
 /// <param name="Table">For the card games. Without it they're played the usual way.</param>
 /// <param name="Bells">For Ring for Service: who gets to answer.</param>
 /// <param name="Without">Whose phone is away: they sit this one out, and keep their seat and their points.</param>
-public sealed record StartRound(DateTimeOffset Now, string GameId, Pace Pace, CardTable? Table = null, RingStyle Bells = RingStyle.Everyone, IReadOnlyList<Guid>? Without = null) : ParlorCommand(Now);
+/// <param name="Explain">When this game hasn't been played tonight, everybody reads how it goes first (#191). It's dealt once they all have.</param>
+public sealed record StartRound(DateTimeOffset Now, string GameId, Pace Pace, CardTable? Table = null, RingStyle Bells = RingStyle.Everyone, IReadOnlyList<Guid>? Without = null, bool Explain = false) : ParlorCommand(Now);
+
+/// <summary>A player has read how it goes. Everybody has: the round begins.</summary>
+/// <param name="Round">The round it's for, so a late tap doesn't count for the next game's.</param>
+public sealed record HaveReadRules(DateTimeOffset Now, Guid SeatId, int Round) : ParlorCommand(Now);
+
+/// <summary>The host doesn't wait for the last ones to have read it.</summary>
+public sealed record BeginAnyway(DateTimeOffset Now, int Round) : ParlorCommand(Now);
+
+/// <summary>The host would rather play something else, now that they've read it. Nothing has been dealt, so nothing is lost.</summary>
+public sealed record PickAnotherGame(DateTimeOffset Now, int Round) : ParlorCommand(Now);
 
 /// <summary>The host goes on without somebody who's gone quiet, for the rest of this round. Unlike leaving, it costs them nothing else.</summary>
 public sealed record SitOut(DateTimeOffset Now, Guid SeatId) : ParlorCommand(Now);

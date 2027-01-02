@@ -1,5 +1,6 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from './base'
 import { mkdirSync } from 'node:fs'
+import { addGuests, explain, settleGoals, unmask } from './mystery-play'
 
 // The murder mystery on a TV (#129): a full evening with eight guests, checked phase by phase on a 1080p and a 720p
 // screen. Nobody scrolls a TV, so the page must never scroll, and no phase may be so tall that it falls back to
@@ -29,7 +30,7 @@ async function fitsBothScreens(page: Page, phase: string) {
         return Math.max(inside.right - frame.right, inside.bottom - frame.bottom)
       })
     await expect.poll(spill, { message: `${phase} at ${s.name}: cut off`, timeout: 2_000 }).toBeLessThanOrEqual(1)
-    await page.screenshot({ path: `${SHOTS}/${phase}-${s.name}.png` })
+    await page.screenshot({ path: `${SHOTS}/${phase}-${s.name}.png`, animations: 'disabled' }) // as it looks when everything has appeared
   }
   await page.setViewportSize({ width: 1920, height: 1080 })
 }
@@ -47,8 +48,7 @@ test('the murder mystery fills a TV and never scrolls, from the lobby to the awa
   test.setTimeout(240_000)
   const stage = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage()
   const guests = ['Ada', 'Ben', 'Cy', 'Dee', 'Eve', 'Fay']
-  let asked = 0
-  stage.on('dialog', (d) => (d.type() === 'prompt' ? d.accept(guests[asked++ % guests.length]) : d.accept()))
+  stage.on('dialog', (d) => d.accept())
   await stage.goto('/login')
   await stage.getByRole('button', { name: 'Create an account' }).click()
   await stage.getByLabel('Your name').fill('Tilly Telly')
@@ -63,7 +63,7 @@ test('the murder mystery fills a TV and never scrolls, from the lobby to the awa
 
   // Two phones and six pass-and-play guests: a full table of eight.
   const phones = [await joinAs(browser, code, 'Alice'), await joinAs(browser, code, 'Bob')]
-  for (let i = 0; i < guests.length; i++) await stage.getByRole('button', { name: 'Add a pass-and-play guest' }).click()
+  await addGuests(stage, guests)
   await expect(stage.getByText('8 of up to')).toBeVisible()
   // The watchers panel is a chip in the top bar on the TV, not a panel under the lobby.
   const watchers = stage.getByTestId('watchers')
@@ -85,7 +85,12 @@ test('the murder mystery fills a TV and never scrolls, from the lobby to the awa
   for (const p of phones) {
     await p.getByRole('button', { name: 'Secrets' }).click()
     await p.getByRole('button', { name: 'Reveal to everyone' }).first().click()
+    await p.getByRole('button', { name: /^Clues/ }).click()
   }
+  // The cast is dealt at random and nobody can suspect themselves, so: somebody both can pick, and neither accuses later.
+  const [hers, his] = await Promise.all(phones.map((p) => p.getByLabel('Who looks guiltiest').locator('option:not([value=""])').allTextContents()))
+  const suspect = hers.find((name) => his.includes(name) && !/Finch|Hargrove/.test(name))!
+  for (const p of phones) await p.getByLabel('Who looks guiltiest').selectOption({ label: suspect })
   await stage.getByRole('button', { name: 'End Act 1' }).click()
   await stage.getByRole('button', { name: 'Start mingling' }).click()
   await stage.getByRole('button', { name: 'End Act 2' }).click()
@@ -111,17 +116,17 @@ test('the murder mystery fills a TV and never scrolls, from the lobby to the awa
   }
   await stage.getByRole('button', { name: 'Reveal the truth' }).click()
   await stage.getByRole('button', { name: '6 guests are still deciding. Reveal anyway?' }).click()
-  await fitsBothScreens(stage, '08-accusations')
-  await stage.getByRole('button', { name: 'Unmask the killer' }).click()
-  await fitsBothScreens(stage, '09-unmasked')
-  for (let step = 2; step <= 6; step++) await stage.getByRole('button', { name: 'Continue' }).click()
-  await fitsBothScreens(stage, '10-explanation')
-  await stage.getByRole('button', { name: 'Continue' }).click()
+  await unmask(stage, 2, (step) => fitsBothScreens(stage, step === 'accusations' ? '08-accusations' : '09-suspects'))
+  await fitsBothScreens(stage, '10-unmasked')
+  await explain(stage, 5, () => fitsBothScreens(stage, '11-explanation'))
+  await expect(stage.getByRole('row', { name: /^Alice/ }).getByText(suspect)).toHaveCount(3) // after every act, until they say otherwise
+  await fitsBothScreens(stage, '12-how-close')
+  await settleGoals(stage, 8, async (guest) => {
+    if (guest <= 2) await fitsBothScreens(stage, `13-goals-${guest}`)
+  })
   await expect(stage.getByRole('heading', { name: "The detectives' scores" })).toBeVisible()
-  await fitsBothScreens(stage, '11-finale-and-scores')
-  await stage.getByRole('button', { name: 'On to the awards' }).click()
-  await fitsBothScreens(stage, '12-voting')
+  await fitsBothScreens(stage, '14-voting')
   await stage.getByRole('button', { name: 'Close voting & announce' }).click()
   await expect(stage.getByRole('heading', { name: 'And the winners are…' })).toBeVisible()
-  await fitsBothScreens(stage, '13-awards')
+  await fitsBothScreens(stage, '15-awards')
 })

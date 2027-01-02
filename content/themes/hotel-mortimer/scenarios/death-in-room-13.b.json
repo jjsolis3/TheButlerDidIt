@@ -84,7 +84,7 @@
       "private": {
         "backstory": "YOU ARE THE MURDERER. You owe thirty thousand dollars to men in Chicago who break fingers, due on Monday. At dinner Aunt Cordelia announced her new will: the hotel to the city, nothing for you. You said, 'You won't live to sign it, Aunt,' and she laughed. At five to eleven you poured her sherry from the decanter everyone drank from, and tipped chloral hydrate into her glass alone, from your own silver pocket decanter. She carried it into Room 13 and drank the rest to the bride. At nine minutes past you slipped in by the ballroom door to wipe the glass. She was already on the floor.",
         "objectives": [
-          "Don't get caught. Point everyone at Madame Zora (the cord!) or Mrs. Pruitt (the key! the pillow!).",
+          { "text": "Don't get caught. Point everyone at Madame Zora (the cord!) or Mrs. Pruitt (the key! the pillow!).", "check": "notCaught" },
           "Get rid of the chemist's receipt in your coat, and rinse your pocket decanter.",
           "Get your hands on the hotel before Monday."
         ],
@@ -103,9 +103,9 @@
       "private": {
         "backstory": "Your séances are a trick: a spirit cabinet with a false back, spirit hands made of gloves on wires. Cordelia hired a detective who found it all out, and at dinner she told you she'd expose you at the end of the séance. You'd be finished. When the lights went out you stayed in your cabinet, working the spirit hands through the curtain as usual. At nine minutes past, through the curtain, you heard the ballroom door of Room 13 creak open, and a cane tapping on the floor. You did not kill her. But you had every reason to.",
         "objectives": [
-          "Clear your name without anyone looking behind your cabinet.",
+          { "text": "Clear your name without anyone looking behind your cabinet.", "check": "notAccused", "about": ["zora"] },
           "Find the detective's report before it's read aloud.",
-          "Find out who really killed Cordelia. It would make a marvellous séance."
+          { "text": "Find out who really killed Cordelia. It would make a marvellous séance.", "check": "namesKiller" }
         ],
         "knows": [
           "Cordelia drinks a sherry toast just before the séance, and Julian always pours it.",

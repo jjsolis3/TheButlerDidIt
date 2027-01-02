@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from './base'
 import { mkdirSync } from 'node:fs'
 
 /**
@@ -132,6 +132,6 @@ test('late guests, early leavers, two hosts at once and a TV with the wrong time
   await expect(remote.getByRole('button', { name: '1 guest is still deciding. Reveal anyway?' })).toBeVisible()
   await expect(tv.getByRole('heading', { name: /Who killed/ })).toBeVisible()
   await remote.getByRole('button', { name: 'Reveal anyway?' }).click()
-  await expect(tv.getByRole('heading', { name: 'The accusations' })).toBeVisible()
+  await expect(tv.getByText('The accusations · 1 of 2')).toBeVisible()
   await expect(tv.getByRole('button', { name: '👥 Guests' })).toHaveCount(0) // everyone's part is over
 })

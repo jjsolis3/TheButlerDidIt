@@ -52,6 +52,10 @@ Mysteries come in two catalogs: **Adults** (mature, not explicit) and **Family**
 
 **Lost your phone, or its connection?** In every kind of game it finds its own way back. On another phone, join with the same name and you have your seat back, with your points, clues or character. The host sees who's away, can let somebody back in or take them out at any time, and in a parlor game can go on without them.
 
+**Somebody isn't in the room with you?** Every phone has a "See the TV" button, in all three kinds of game, and it says when it's time to go back to your own screen.
+
+**Never played one of these?** The first time a game comes up in an evening, the TV and every phone explain it in a few lines. The clock starts when everybody has read it.
+
 Each has a Family deck and a cheekier Adults one, and you can write your own or have the AI write one about your evening. The last four play with ordinary cards.
 
 **The card games:** the host picks how many hands a game is, or keeps playing until it's been enough. New to one of them? Your phone has a **hint** button: it says what to do next and why. And **bots** can have the empty chairs, so you can practice alone or fill a small table. They see only their own cards, like anybody else, and take no points from the evening.
@@ -68,7 +72,11 @@ With the optional AI, each room's villain becomes a live **game master**. It tau
 
 A **🎃 Halloween** filter on each shelf shows just the spooky stories. It glows all through October. A theme joins a season by listing it in `"seasons"` in its `theme.json`.
 
-All of them play with 3–8 guests in about two hours, and **each comes in three or four versions**: the same place and suspects, but a different killer, motive and clues, like dealing a new game of Clue. With "Surprise me" the version is dealt when the evening begins: one the host hasn't played, whose killer is one of the guests whenever possible (or, if none fits, one the AI writes for tonight's cast), so even the host can play along. With the optional **AI game master**, which works with Claude, ChatGPT, Gemini or local Ollama models, hosts can:
+All of them play with 3–8 guests in about two hours, and **each comes in three or four versions**: the same place and suspects, but a different killer, motive and clues, like dealing a new game of Clue. With "Surprise me" the version is dealt when the evening begins: one the host hasn't played, whose killer is one of the guests whenever possible (or, if none fits, one the AI writes for tonight's cast), so even the host can play along.
+
+**Everyone has something to win.** Every character has goals of their own ("find out who moved the decanter", "keep the affair quiet"), and each one is worth a point at the end. The game settles some of them, and the others vote on the rest while you tell the room how you did it. That comes after a reveal made for suspense: the accusations one at a time, the innocent crossed off until two are left, the killer, and then who was on the right track, and when.
+
+With the optional **AI game master**, which works with Claude, ChatGPT, Gemini or local Ollama models, hosts can:
 - generate new mysteries for any of the thirteen themes, family-friendly or mature
 - let guests question characters nobody is playing
 - get private hints from the Inspector

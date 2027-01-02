@@ -21,8 +21,11 @@ public enum Phase
     /// <summary>Everyone locks in who, why and how.</summary>
     Accusation,
 
-    /// <summary>Step-by-step reveal of the guesses and the solution.</summary>
+    /// <summary>Step-by-step reveal of the guesses and the solution (see RevealPlan).</summary>
     Reveal,
+
+    /// <summary>One guest at a time shows the goals they were chasing, and the table decides whether they pulled them off (#184).</summary>
+    Goals,
 
     /// <summary>Vote for best performance and best costume.</summary>
     Awards,
@@ -69,8 +72,20 @@ public sealed class GameState
     /// <summary>seatId → (award id → voted-for seatId).</summary>
     public Dictionary<Guid, Dictionary<string, Guid>> AwardVotes { get; set; } = [];
 
-    /// <summary>How far into the reveal sequence the stage is (see GameEngine.RevealStepCount).</summary>
+    /// <summary>How far into the reveal sequence the stage is (see RevealPlan).</summary>
     public int RevealStep { get; set; }
+
+    /// <summary>Whose goals are on the big screen, counted in the order of <see cref="Engine.Goals.Order"/>.</summary>
+    public int GoalStep { get; set; }
+
+    /// <summary>
+    /// This evening had a goals round, so its goals count. Recaps are worked out again each time one is opened, and an
+    /// evening from before #184 must keep the scores its guests went home with.
+    /// </summary>
+    public bool GoalsPlayed { get; set; }
+
+    /// <summary>What the guests said about each other's goals: one vote per guest per goal.</summary>
+    public List<GoalVote> GoalVotes { get; set; } = [];
 
     /// <summary>A short public log of what just happened, for stage toasts.</summary>
     public List<FeedItem> Feed { get; set; } = [];
@@ -105,8 +120,11 @@ public sealed class GameState
     /// <summary>The act in which each guest last confronted someone. One confrontation per guest per act.</summary>
     public Dictionary<Guid, int> ConfrontedInAct { get; set; } = [];
 
-    /// <summary>Each guest's current "who looks guiltiest?" pick. Shown to the room only as totals.</summary>
+    /// <summary>Each guest's current "who looks guiltiest?" pick. Until the reveal, shown to the room only as totals.</summary>
     public Dictionary<Guid, string> Suspicions { get; set; } = [];
+
+    /// <summary>Act number → what <see cref="Suspicions"/> was when that act ended, for the reveal's "how close were we?" (#184).</summary>
+    public Dictionary<int, Dictionary<Guid, string>> SuspicionsAfterAct { get; set; } = [];
 
     /// <summary>
     /// The host pressed "Begin the evening" and the AI is writing a version of the mystery
@@ -161,6 +179,20 @@ public sealed class PlayerState
 
     /// <summary>A costume selfie the guest uploaded, used as their avatar.</summary>
     public string? PhotoUrl { get; set; }
+}
+
+public sealed class GoalVote
+{
+    /// <summary>Whose goal it is.</summary>
+    public Guid OwnerSeatId { get; set; }
+
+    /// <summary>Which of their goals, counting from 0.</summary>
+    public int Goal { get; set; }
+
+    public Guid VoterSeatId { get; set; }
+
+    /// <summary>"Yes, they pulled it off."</summary>
+    public bool Done { get; set; }
 }
 
 public sealed class Confrontation

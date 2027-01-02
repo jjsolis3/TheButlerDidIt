@@ -84,7 +84,7 @@
       "private": {
         "backstory": "YOU ARE THE MURDERER. Lou Moretti has paid you two hundred dollars every Friday for six years, and he wrote every payment in a little black payoff ledger. Tonight he said the ledger goes to the new District Attorney on Sunday, and at the bar you told him, 'You won't live to see Sunday, Lou.' At twenty past twelve you went into his office for your envelope. He laughed at you. You hit him once with your nightstick, on the temple, and he went down. You laid him beside the safe, wiped his hair oil on its corner so it would look like a fall, and tore the desk apart for the ledger. You couldn't find it. At twenty-five past you walked out, wiping your nightstick, and pulled the door shut behind you. In your panic you left your own envelope under the desk.",
         "objectives": [
-          "Don't get caught. It was a fall: Lou was drunk and his heart was bad. Or point everyone at Vera's fizz.",
+          { "text": "Don't get caught. It was a fall: Lou was drunk and his heart was bad. Or point everyone at Vera's fizz.", "check": "notCaught" },
           "Find the payoff ledger before anyone else does, and make it disappear.",
           "Get your nightstick clean, and your greatcoat out of sight."
         ],
@@ -103,9 +103,9 @@
       "private": {
         "backstory": "Lou Moretti owns your contract for five more years, and he owns you with it. Tonight a telegram came from Paramount: a screen test in Hollywood, if Lou releases you. Lou tore it in half and said you're part of the furniture Sal Benedetto is buying on Sunday. You told him he'd be sorry. At midnight you still carried him his Velvet Fizz, straight from Frankie's bar, as you do every night, and then you sat at the piano with Ike. You did not kill him. But you said what you said, in front of people.",
         "objectives": [
-          "Clear your name. Wanting a man dead isn't the same as killing him.",
+          { "text": "Clear your name. Wanting a man dead isn't the same as killing him.", "check": "notAccused", "about": ["vera"] },
           "Get to Hollywood, one way or another.",
-          "Keep Ike out of this."
+          { "text": "Keep Ike out of this.", "check": "notAccused", "about": ["ike"] }
         ],
         "knows": [
           "At midnight Lou was in fine form. He took a sip of the fizz, said 'Sweet as you, Vera,' and reminded you that you belong to Sal now.",

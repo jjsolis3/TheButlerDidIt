@@ -36,7 +36,7 @@ public class ScenarioVariantTests
         Assert.Equal(original.Solution.Explanation, version.Solution.Explanation); // objects merge field by field
         var edited = version.FindCharacter(newKiller)!;
         Assert.Equal("NEW ALIBI", edited.Private.Alibi);
-        Assert.Equal(["Get away with it."], edited.Private.Objectives);       // lists are replaced
+        Assert.Equal("Get away with it.", Assert.Single(edited.Private.Objectives).Text); // lists are replaced
         Assert.Equal(original.FindCharacter(newKiller)!.Private.Backstory, edited.Private.Backstory); // untouched fields kept
         Assert.Equal("NEW CLUE TEXT", version.FindClue(firstClue.Id)!.Text);
         Assert.Equal(firstClue.Title, version.FindClue(firstClue.Id)!.Title);

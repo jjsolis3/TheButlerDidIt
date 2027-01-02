@@ -47,7 +47,7 @@
           }
         ],
         "objectives": [
-          "Don't get found out. Point everyone at the candyfloss or the cinnamon bun.",
+          { "text": "Don't get found out. Point everyone at the candyfloss or the cinnamon bun.", "check": "notCaught" },
           "Keep everyone away from your magic mug's secret compartment.",
           "Find the Golden Ticket before anyone else does."
         ],
@@ -99,7 +99,7 @@
         ],
         "objectives": [
           "Keep Pepper safe.",
-          "Find out who made the ringmaster sleep forever.",
+          { "text": "Find out who made the ringmaster sleep forever.", "check": "namesKiller" },
           "Make everyone laugh at least once, even tonight."
         ],
         "knows": [
@@ -151,7 +151,7 @@
         "objectives": [
           "Find the Golden Ticket, and the promise on the back of it.",
           "Keep the circus family together.",
-          "Find out who did this. Nobody eats one of your buns and comes to harm. Nobody."
+          { "text": "Find out who did this. Nobody eats one of your buns and comes to harm. Nobody.", "check": "namesKiller" }
         ],
         "knows": [
           "You took the cinnamon bun at quarter to nine. The magic mug was already on the table, empty.",
@@ -200,9 +200,9 @@
           }
         ],
         "objectives": [
-          "Find out who hurt the ringmaster.",
+          { "text": "Find out who hurt the ringmaster.", "check": "namesKiller" },
           "Protect the animals, whatever happens on Sunday.",
-          "Keep the key's hiding place secret, unless telling helps catch the culprit."
+          { "text": "Keep the key's hiding place secret, unless telling helps catch the culprit.", "check": "keepsSecret", "about": ["tilly-key"] }
         ],
         "knows": [
           "At nine the ringmaster said goodnight through his window, yawning like a hippo. 'Marvello's cocoa is extra dreamy tonight,' he said.",
@@ -254,7 +254,7 @@
         "objectives": [
           "Decide whether to take Grimsby's offer.",
           "Look after your circus family tonight.",
-          "Find out what happened to the ringmaster."
+          { "text": "Find out what happened to the ringmaster.", "check": "namesKiller" }
         ],
         "knows": [
           "You found the ringmaster at ten, when you went to wake him for the fireworks. His cocoa mug was empty, and so was the Golden Ticket's frame.",
@@ -305,7 +305,7 @@
         "objectives": [
           "Become the star of the show, one way or another.",
           "Return the top hat before anyone notices.",
-          "Help solve the mystery. Detectives get applause too."
+          { "text": "Help solve the mystery. Detectives get applause too.", "check": "namesKiller" }
         ],
         "knows": [
           "At half past nine you saw Professor Pockets tiptoe out of the star wagon with something gold in his hand.",
@@ -356,7 +356,7 @@
         "objectives": [
           "Keep the Golden Ticket safe from Grimsby's.",
           "Decide when to admit you took it.",
-          "Find out what really happened to the ringmaster."
+          { "text": "Find out what really happened to the ringmaster.", "check": "namesKiller" }
         ],
         "knows": [
           "At half past nine the ringmaster was fast asleep in his chair, very still. You tiptoed in and took the Golden Ticket.",
@@ -406,8 +406,8 @@
         ],
         "objectives": [
           "Save your grandpa's circus.",
-          "Keep Gilbert a secret, for now.",
-          "Find out who did this to Grandpa."
+          { "text": "Keep Gilbert a secret, for now.", "check": "keepsSecret", "about": ["wanda-gilbert"] },
+          { "text": "Find out who did this to Grandpa.", "check": "namesKiller" }
         ],
         "knows": [
           "At quarter past nine Grandpa was nodding off in his chair. He said, 'Too much cocoa, Wanda. That magician makes it far too dreamy.'",

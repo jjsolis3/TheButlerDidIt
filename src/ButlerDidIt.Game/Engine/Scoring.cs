@@ -29,7 +29,7 @@ public static class Scoring
 
             if (player.SeatId == murdererSeat)
             {
-                // The killer scores by fooling people: +1 for every guest who accused someone else.
+                // The killer scores by fooling people: +1 for every guest who didn't name them.
                 var fooled = s.Players.Count(p =>
                     p.SeatId != murdererSeat &&
                     (!s.Accusations.TryGetValue(p.SeatId, out var a) || a.SuspectId != solution.MurdererId));
@@ -51,6 +51,13 @@ public static class Scoring
             {
                 points += puzzles * PuzzleSolved;
                 why.Add($"Cracked {puzzles} puzzle{(puzzles == 1 ? "" : "s")} (+{puzzles * PuzzleSolved})");
+            }
+
+            var goals = s.GoalsPlayed ? Goals.Count(s, scenario, player) : 0;
+            if (goals > 0)
+            {
+                points += goals * Goals.Points;
+                why.Add($"Pulled off {goals} goal{(goals == 1 ? "" : "s")} (+{goals * Goals.Points})");
             }
 
             lines.Add(new ScoreLine(player.SeatId, player.Name, character?.Name, points, why));

@@ -195,29 +195,103 @@ public class ViewProjectorTests
         Assert.False(ViewProjector.Player(s, scenario, Alice, T0).Dossier!.IsMurderer);
     }
 
+    /// <summary>Alice is right, Cara accuses the maid, and Bob (the cook) points at the butler. Then it's time for the reveal.</summary>
+    private static (GameState State, Scenario Scenario) AtTheReveal()
+    {
+        var (s, scenario) = StartedGame();
+        while (s.Phase != Phase.Accusation) s = GameEngine.Apply(s, scenario, new Advance(T0));
+        s = GameEngine.Apply(s, scenario, new SubmitAccusation(T0, Alice, "cook", "money", "poison"));
+        s = GameEngine.Apply(s, scenario, new SubmitAccusation(T0, Bob, "butler", "love", "knife"));
+        s = GameEngine.Apply(s, scenario, new SubmitAccusation(T0, Cara, "maid", "money", "knife"));
+        return (GameEngine.Apply(s, scenario, new Advance(T0)), scenario);
+    }
+
     [Fact]
     public void Reveal_discloses_the_solution_one_step_at_a_time()
     {
-        var (s, scenario) = StartedGame();
-        while (s.Phase != Phase.Reveal) s = GameEngine.Apply(s, scenario, new Advance(T0));
+        var (s, scenario) = AtTheReveal();
+        RevealView Now() => ViewProjector.Stage(s, scenario, T0).Reveal!;
+        void Next() => s = GameEngine.Apply(s, scenario, new Advance(T0));
 
-        var step0 = ViewProjector.Stage(s, scenario, T0).Reveal!;
-        Assert.Null(step0.MurdererName);
-        Assert.Empty(step0.Explanation);
+        // One accusation at a time. The ones to come aren't even sent.
+        Assert.Equal((RevealStage.Accusation, 1), (Now().Stage, Now().Guesses.Count));
+        Next();
+        Assert.Equal(["Alice", "Bob"], Now().Guesses.Select(g => g.PlayerName));
+        Next();
+        Assert.Equal((RevealStage.Accusation, 3), (Now().Stage, Now().Guesses.Count));
+        Assert.All(Now().Guesses, g => Assert.Null(g.Correct));
+        Assert.Empty(Now().CrossedOff);
 
-        s = GameEngine.Apply(s, scenario, new Advance(T0));
-        var step1 = ViewProjector.Stage(s, scenario, T0).Reveal!;
-        Assert.Equal("Chef Cook", step1.MurdererName);
-        Assert.Empty(step1.Explanation);
+        Next();
+        Assert.Equal(RevealStage.Suspects, Now().Stage);
+        Assert.Single(Now().CrossedOff); // three suspects: one goes, two are left
+        Assert.DoesNotContain("cook", Now().CrossedOff);
+        Assert.Null(Now().MurdererId);
+        Assert.DoesNotContain("\"murdererId\":\"cook\"", StageJson(s, scenario));
 
-        s = GameEngine.Apply(s, scenario, new Advance(T0));
-        Assert.Equal(["SOLUTION_PARAGRAPH_1"], ViewProjector.Stage(s, scenario, T0).Reveal!.Explanation);
+        Next();
+        Assert.Equal((RevealStage.Killer, "Chef Cook"), (Now().Stage, Now().MurdererName));
+        Assert.Equal([true, false, false], Now().Guesses.Select(g => g.Correct));
+        Assert.Empty(Now().Explanation);
+
+        Next();
+        Assert.Equal(["SOLUTION_PARAGRAPH_1"], Now().Explanation);
+        Assert.Null(Now().Close);
 
         s = AdvanceTimes(s, scenario, 2);
-        var final = ViewProjector.Stage(s, scenario, T0).Reveal!;
-        Assert.Equal(2, final.Explanation.Count);
-        Assert.NotEmpty(final.Scores);
-        Assert.NotEmpty(final.Timeline);
+        Assert.Equal(RevealStage.HowClose, Now().Stage);
+        Assert.Equal(2, Now().Explanation.Count);
+        Assert.NotEmpty(Now().Timeline);
+        Assert.NotNull(Now().Close);
+        Assert.Empty(Now().Scores); // the goals are points too, so the scores wait for them
+
+        while (s.Phase != Phase.Awards) Next();
+        Assert.NotEmpty(Now().Scores);
+    }
+
+    [Fact]
+    public void Goals_reach_the_big_screen_one_guest_at_a_time_and_never_before_their_turn()
+    {
+        var (s, scenario) = AtTheReveal();
+        while (s.Phase == Phase.Reveal)
+        {
+            Assert.DoesNotContain("_OBJECTIVE", StageJson(s, scenario));
+            s = GameEngine.Apply(s, scenario, new Advance(T0));
+        }
+        // Alice (the maid), then Cara (the butler), and the killer last.
+        foreach (var (seat, goal, later) in new[] { (Alice, "MAID_OBJECTIVE", "BUTLER_OBJECTIVE"), (Cara, "BUTLER_OBJECTIVE", "COOK_OBJECTIVE"), (Bob, "COOK_OBJECTIVE", "MAID_OBJECTIVE") })
+        {
+            Assert.Equal(Phase.Goals, s.Phase);
+            Assert.Equal(seat, ViewProjector.Stage(s, scenario, T0).Goals!.SeatId);
+            Assert.Contains(goal, StageJson(s, scenario));
+            Assert.DoesNotContain(later, StageJson(s, scenario));
+            s = GameEngine.Apply(s, scenario, new Advance(T0));
+        }
+        Assert.Equal(Phase.Awards, s.Phase);
+        Assert.Null(ViewProjector.Stage(s, scenario, T0).Goals);
+    }
+
+    [Fact]
+    public void Who_suspected_whom_stays_a_secret_until_the_killer_is_known()
+    {
+        var (s, scenario) = StartedGame();
+        s = AdvanceTimes(s, scenario, 3); // act 1 mingle
+        s = GameEngine.Apply(s, scenario, new SetSuspicion(T0, Alice, "butler"));
+        s = AdvanceTimes(s, scenario, 2); // act 2 mingle
+        s = GameEngine.Apply(s, scenario, new SetSuspicion(T0, Alice, "cook"));
+        while (ViewProjector.Stage(s, scenario, T0).Reveal is not { Stage: RevealStage.HowClose })
+        {
+            Assert.Null(ViewProjector.Stage(s, scenario, T0).Reveal?.Close);
+            s = GameEngine.Apply(s, scenario, new Advance(T0));
+        }
+
+        var close = ViewProjector.Stage(s, scenario, T0).Reveal!.Close!;
+        Assert.Equal(2, close.Acts);
+        var alice = close.Rows.Single(r => r.PlayerName == "Alice");
+        Assert.Equal(["butler", "cook"], alice.Suspects); // what she thought when each act ended, not only at the end
+        Assert.Null(alice.Accused);
+        Assert.Equal([null, null], close.Rows.Single(r => r.PlayerName == "Cara").Suspects);
+        Assert.Equal("Bob", Assert.Single(close.Rows, r => r.IsKiller).PlayerName);
     }
 
     [Fact]

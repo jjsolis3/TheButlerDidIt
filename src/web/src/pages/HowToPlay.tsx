@@ -41,7 +41,8 @@ export default function HowToPlay() {
               ['The prologue', '5 min', 'The narrator sets the scene. The murder happens.'],
               ['Each act (usually 3)', '25–30 min each', 'A short scene on the big screen, then mingling: question each other while the timer runs. New clues arrive at the start and halfway.'],
               ['Accusations', '5 min', 'Everyone secretly names the killer, the motive and the method on their phone.'],
-              ['The reveal', '10 min', 'Everyone’s guesses, then the unmasking and the true story.'],
+              ['The reveal', '10 min', 'The accusations one by one, the innocent crossed off, then the killer and the true story.'],
+              ['Secret goals', '10 min', 'Each guest’s goals in turn. Tell the room how you did it, and everyone else votes.'],
               ['Awards', '5 min', 'Vote for the best performance and the best costume. Scores are announced.'],
             ].map(([when, time, what]) => (
               <tr key={when}>
@@ -60,11 +61,12 @@ export default function HowToPlay() {
         <Item label="Clues">Evidence as it’s found. Some clues are given only to you; you can keep them or share them.</Item>
         <Item label="Notes">Your private notebook: who was where, who’s lying.</Item>
         <Item label="Accuse">Opens at the end: choose who did it, why and how.</Item>
+        <Item label="Goals">After the killer is unmasked, everyone’s goals go on the big screen, one guest at a time. Say how you did it; the others vote.</Item>
       </Section>
 
       <Section title="Playing your part">
         <ul className="list-disc space-y-2 pl-5">
-          <li>Stay in character, talk to everyone, and follow your goals.</li>
+          <li>Stay in character, talk to everyone, and follow your goals: each one you pull off is a point at the end.</li>
           <li>
             <b>Lines:</b> when your phone shows “Say this aloud during this act”, say it during that act’s mingling, whenever it fits: when you’re questioned,
             when the topic comes up, or when the host puts you in the spotlight.
@@ -104,6 +106,7 @@ export default function HowToPlay() {
           <li>During introductions and mingling, use Spotlight so quieter guests get a turn.</li>
           <li>Watch the timer: pause or add time if the room is buzzing, move on if it goes quiet. A bell rings when it ends, but nothing moves on until you say so.</li>
           <li>Someone late, or leaving early? Late guests join with the same code. For a guest who goes, press “Had to leave” under “👥 Guests”.</li>
+          <li>A guest who isn’t in the room? They press “📺 See the TV” on their own phone to follow the big screen, and go back to their dossier the same way.</li>
           <li>After: share the recap page with your guests.</li>
         </ul>
       </Section>

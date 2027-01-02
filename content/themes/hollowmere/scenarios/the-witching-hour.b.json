@@ -92,7 +92,7 @@
       "private": {
         "backstory": "YOU ARE THE MURDERER. Your resort in the Thorne Woods needs Josiah's vote, and you've borrowed three million dollars against it. Tonight he told you he'd vote no, at midnight, in front of everyone. You said, 'Then you'd better enjoy your cider, Josiah.' At half past ten you dug up a water hemlock root on the bank of Mill Pond. At eleven, at the inn, while Molly went for cinnamon sticks, you scraped some into his pewter flask. At a quarter to twelve you went into the mill to make sure. You poured a circle of salt and left the poppet you'd bought from Morgana's shop, and on your way out you threw the rest of the root into the pond.",
         "objectives": [
-          "Don't get caught. Point everyone at the witch (the salt! the poppet!) or at Prudence and her bridle.",
+          { "text": "Don't get caught. Point everyone at the witch (the salt! the poppet!) or at Prudence and her bridle.", "check": "notCaught" },
           "Get rid of your leather gloves, and clean your loafers.",
           "Get the resort approved."
         ],
@@ -112,9 +112,9 @@
       "private": {
         "backstory": "The museum's star exhibit, the 1692 Hollowmere Charter, is your forgery, made in 1978 to save the museum. Tonight Josiah told you he'd had the paper tested, and he'd announce it at midnight. You were terrified. At twenty to twelve you went into the mill to fit his costume's iron bridle, as every year. He was sweating and twitching, clutching his flask, and he said the cider 'tasted like parsnips'. You thought he'd had too much. You left at a quarter to twelve. You did not kill him. But you had every reason to.",
         "objectives": [
-          "Clear your name without anyone finding out about the Charter.",
+          { "text": "Clear your name without anyone finding out about the Charter.", "check": "notAccused", "about": ["prudence"] },
           "Keep your museum office locked.",
-          "Find out who really killed Josiah."
+          { "text": "Find out who really killed Josiah.", "check": "namesKiller" }
         ],
         "lines": {
           "act3": [

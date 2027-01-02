@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from './base'
 import { mkdirSync } from 'node:fs'
 
 // Payments (#101), through the fake provider (playwright.config.ts): its "checkout" and "billing" pages stand in for

@@ -60,7 +60,7 @@
       "private": {
         "backstory": "YOU DID IT. You've wanted Hollow Hill House for your Museum of Magic for years. Tonight Mr. Bramble told you, 'Not while I'm alive, Zandini,' and said he'd announce it at the parade. You said, 'Then you'll sleep through your parade, Barnaby.' At a quarter past eight you slipped into the kitchen to 'borrow some ice' and took his Sleepy Syrup from the high cupboard. You hid it in your hollow magic wand, and at ten to nine, with a big 'Abracadabra!', you squirted it into his punch. You only meant him to snooze through the parade. You didn't know how weak his heart was. Now nobody must find out.",
         "objectives": [
-          "Don't get found out. Point everyone at the caramel apple (Betty cheated!) or the soup.",
+          { "text": "Don't get found out. Point everyone at the caramel apple (Betty cheated!) or the soup.", "check": "notCaught" },
           "Clean out your magic wand, and your top hat.",
           "Get Hollow Hill House, one way or another."
         ],
@@ -79,9 +79,9 @@
       "private": {
         "backstory": "This year your pumpkin didn't carve properly, so you secretly bought a ready-carved one from Mrs. Stitch's shop and entered it as your own. Mr. Bramble found the price sticker underneath and told you he'd announce it at the parade. You were mortified. You still took him his caramel apple at half past eight, plain vanilla caramel as always. You did not hurt him. But you've got a secret, and people are bound to wonder.",
         "objectives": [
-          "Clear your name. Cheating at pumpkins isn't the same as spooking Mr. Bramble.",
-          "Keep the shop-bought pumpkin quiet, if you can.",
-          "Find out who really did it."
+          { "text": "Clear your name. Cheating at pumpkins isn't the same as spooking Mr. Bramble.", "check": "notAccused", "about": ["betty"] },
+          { "text": "Keep the shop-bought pumpkin quiet, if you can.", "check": "keepsSecret", "about": ["betty-shop"] },
+          { "text": "Find out who really did it.", "check": "namesKiller" }
         ],
         "knows": [
           "Mr. Bramble had three treats tonight: your caramel apple, Mr. Hodge's pumpkin soup and Zandini's witch's-brew punch.",

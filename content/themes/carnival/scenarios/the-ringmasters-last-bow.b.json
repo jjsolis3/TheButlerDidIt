@@ -56,8 +56,8 @@
       "private": {
         "backstory": "YOU ARE THE MURDERER. Twenty years ago your wife, Lottie, fell from the trapeze on a frayed rope you'd begged Silas three times to replace. Tonight at eleven, filling his seltzer siphon as you have every night for twenty-five years, you found the old repair estimate in the back of his ledger: 'New trapeze rope, fourteen dollars. DECLINED. S.C.' Fourteen dollars. You fetched the tin of Rough-on-Rats from the cookhouse shelf, stirred it into the siphon, and went on with your act. He drank it after he left the ring. You hid the empty tin in your trunk of spare noses.",
         "objectives": [
-          "Don't get caught. You fill that siphon every night; that's your cover, and your danger.",
-          "Point suspicion at Mysterio (his impossible alibi, his empty dagger slot) and at Bertha (her threat).",
+          { "text": "Don't get caught. You fill that siphon every night; that's your cover, and your danger.", "check": "notCaught" },
+          { "text": "Point suspicion at Mysterio (his impossible alibi, his empty dagger slot) and at Bertha (her threat).", "check": "accused", "about": ["mysterio", "bertha"] },
           "Get rid of that tin before anyone looks in your trunk."
         ],
         "knows": [
@@ -75,9 +75,9 @@
       "private": {
         "backstory": "For twelve years your Vanishing Cabinet has sold Silas Crane's tickets. Last month Silas sold its secret, the trapdoor and the mirrors, to Barlow Brothers for two thousand dollars, and tonight he told you you're finished after Sunday. You could have killed him. You didn't. During the trick you did what you always do: dropped through the trapdoor and crouched in the dust under the stage for ten minutes, breathing sawdust, until it was time to reappear. Your real dagger isn't in its case because you pawned it in Dayton last month to pay the rent. You'd rather die than admit either of those things.",
         "objectives": [
-          "Protect the secret of the cabinet. The trapdoor is your whole career.",
+          { "text": "Protect the secret of the cabinet. The trapdoor is your whole career.", "check": "keepsSecret", "about": ["mysterio-trapdoor"] },
           "Don't let anyone learn you pawned the real dagger.",
-          "Find out who really killed Silas, before your 'impossible' alibi starts looking suspicious."
+          { "text": "Find out who really killed Silas, before your 'impossible' alibi starts looking suspicious.", "check": "namesKiller" }
         ],
         "knows": [
           "Silas always drinks a glass of seltzer with his ulcer powder after the show. Bingo fills the siphon.",

@@ -92,7 +92,7 @@
       "private": {
         "backstory": "YOU ARE THE MURDERER. You were raised in this hotel. Your mother was Eliza, the bride who 'vanished' from Room 13 in 1901. This afternoon, making up the bridal bed, you found a letter behind the headboard in old Mr. Mortimer's hand: your mother never left Room 13. And Cordelia had always known. At dinner you told her, 'You'll greet her tonight, Miss Cordelia. In person.' At six minutes past eleven you left the ballroom door 'for candles', went through the linen room and the servants' passage, and in through Room 13's side door. You took a pillow from the bed you had made, and held it over her face.",
         "objectives": [
-          "Don't get caught. Point everyone at Madame Zora (the cord! the passage!) or at Julian and the sherry.",
+          { "text": "Don't get caught. Point everyone at Madame Zora (the cord! the passage!) or at Julian and the sherry.", "check": "notCaught" },
           "Brush the feathers off your apron and your keys.",
           "Let the truth about your mother come out, but not the truth about tonight."
         ],
@@ -111,9 +111,9 @@
       "private": {
         "backstory": "Your séances are a trick: a spirit cabinet with a false back, spirit hands made of gloves on wires. Cordelia hired a detective who found it all out, and at dinner she told you she'd expose you at the end of the séance. You'd be finished. When the lights went out you stayed in your cabinet, working the spirit hands through the curtain as usual. At seven minutes past, through the back of your cabinet, you heard keys jingling in the servants' passage, heading towards Room 13. You did not kill her. But you had every reason to.",
         "objectives": [
-          "Clear your name without anyone looking behind your cabinet.",
+          { "text": "Clear your name without anyone looking behind your cabinet.", "check": "notAccused", "about": ["zora"] },
           "Find the detective's report before it's read aloud.",
-          "Find out who really killed Cordelia. It would make a marvellous séance."
+          { "text": "Find out who really killed Cordelia. It would make a marvellous séance.", "check": "namesKiller" }
         ],
         "knows": [
           "Cordelia drinks a sherry toast just before the séance, and Julian always pours it.",

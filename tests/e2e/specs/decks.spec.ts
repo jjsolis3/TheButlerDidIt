@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { SHOTS } from './escape-play'
-import { joinAs, newEvening, phone } from './parlor-play'
+import { joinAs, newEvening, phone, startGame } from './parlor-play'
 
 // A host's own decks (#164): the AI writes one about their evening (here the fake AI, which always writes the same), the
 // games deal from it, and the host can read it, change it, write another by hand, and swap decks on the TV.
@@ -71,7 +71,7 @@ test('parlor decks: one written about the evening is dealt, and one by hand take
   await tv.getByLabel('🎴 Cards').selectOption({ label: written.title })
   await expect(tv.getByText(`🎴 ${written.title}`)).toBeVisible()
   await tv.screenshot({ path: `${SHOTS}/99-decks-lobby-tv.png` })
-  await tv.getByRole('button', { name: 'Start Doodle Relay' }).click()
+  await startGame(tv, 'Doodle Relay')
   for (const p of phones) expect(written.doodleRelay).toContain((await p.getByTestId('phrase').textContent())!.replace(/[“”]/g, ''))
 
   // The next evening, with the games' own cards: those are remembered, and can be dealt afresh.
@@ -80,7 +80,7 @@ test('parlor decks: one written about the evening is dealt, and one by hand take
   await tv.waitForURL(/\/stage\/[A-Z0-9]{6}$/)
   const next = tv.url().split('/').pop()!
   for (const name of ['Dev', 'Eve', 'Fay']) await joinAs(browser, next, name)
-  await tv.getByRole('button', { name: 'Start Doodle Relay' }).click()
+  await startGame(tv, 'Doodle Relay')
   await expect(tv.getByTestId('passing')).toBeVisible()
   await tv.goto('/parlor/decks')
   await expect(tv.getByTestId('cards-seen')).toContainText('Your parties have had 3 of')

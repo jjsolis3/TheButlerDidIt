@@ -47,9 +47,9 @@
           }
         ],
         "objectives": [
-          "Don't get caught. The door was chained from inside: let them believe the killer came over the roof.",
+          { "text": "Don't get caught. The door was chained from inside: let them believe the killer came over the roof.", "check": "notCaught" },
           "Nobody must look at the connecting door's bolt, or in your sewing kit.",
-          "Point everyone at the doctor, the secretary or the colonel. Each of them had a reason."
+          { "text": "Point everyone at the doctor, the secretary or the colonel. Each of them had a reason.", "check": "accused", "about": ["doctor", "edith", "blake"] }
         ],
         "knows": [
           "Dr. Lacroix gives Vane an injection every night on this journey, 'to help him sleep'.",
@@ -98,8 +98,8 @@
           }
         ],
         "objectives": [
-          "Keep your past buried. If it comes out, you'll never practise again.",
-          "Find out who killed Vane before someone looks too closely at your bag.",
+          { "text": "Keep your past buried. If it comes out, you'll never practise again.", "check": "keepsSecret", "about": ["doctor-struck"] },
+          { "text": "Find out who killed Vane before someone looks too closely at your bag.", "check": "namesKiller" },
           "Help the living, if you can: you are still a doctor."
         ],
         "knows": [
@@ -149,9 +149,9 @@
           }
         ],
         "objectives": [
-          "Keep your real name secret.",
+          { "text": "Keep your real name secret.", "check": "keepsSecret", "about": ["edith-father"] },
           "Find Vane's private papers before anyone else does.",
-          "Find out who killed him. You'd like to thank them."
+          { "text": "Find out who killed him. You'd like to thank them.", "check": "namesKiller" }
         ],
         "knows": [
           "At a quarter past twelve Vane dictated a letter about selling the Volkov emerald in Istanbul. Then he unbolted the connecting door to Compartment 8 and said, 'A royal visitor, at one.'",
@@ -200,9 +200,9 @@
           }
         ],
         "objectives": [
-          "Keep the emerald, if you can.",
+          { "text": "Keep the emerald, if you can.", "check": "keepsSecret", "about": ["pierre-emerald"] },
           "Protect the good name of the Company: this train has never had a murder.",
-          "Find out who did it before the police board at the next station."
+          { "text": "Find out who did it before the police board at the next station.", "check": "namesKiller" }
         ],
         "knows": [
           "At a quarter to one Vane rang, told you nobody was to disturb him until Istanbul, and locked and chained his door in front of you. He was alive and in a very good mood.",
@@ -251,8 +251,8 @@
           }
         ],
         "objectives": [
-          "Keep your marriage to Vane a secret, at least until the will is read.",
-          "Find out who killed him before anyone decides it was the widow.",
+          { "text": "Keep your marriage to Vane a secret, at least until the will is read.", "check": "keepsSecret", "about": ["pamela-married"] },
+          { "text": "Find out who killed him before anyone decides it was the widow.", "check": "namesKiller" },
           "Get a good chapter out of this. Murder sells."
         ],
         "knows": [
@@ -303,7 +303,7 @@
         ],
         "objectives": [
           "Get your IOUs back before anyone reads them.",
-          "Find the killer. You've faced worse than this at Kut.",
+          { "text": "Find the killer. You've faced worse than this at Kut.", "check": "namesKiller" },
           "Protect the ladies, whatever they may say about needing protection."
         ],
         "knows": [
@@ -354,8 +354,8 @@
         ],
         "objectives": [
           "Find the Volkov emerald.",
-          "Keep your other line of business quiet.",
-          "Find the killer, so nobody looks too closely at the jeweller."
+          { "text": "Keep your other line of business quiet.", "check": "keepsSecret", "about": ["rinaldi-fence"] },
+          { "text": "Find the killer, so nobody looks too closely at the jeweller.", "check": "namesKiller" }
         ],
         "knows": [
           "At midnight in the dining car Vane showed you the Volkov emerald on his tie pin and asked twice what it was worth.",
@@ -406,7 +406,7 @@
         "objectives": [
           "Get the story.",
           "Keep your notes safe: half this train is in them.",
-          "Find the killer first. That's the headline."
+          { "text": "Find the killer first. That's the headline.", "check": "namesKiller" }
         ],
         "knows": [
           "At ten to one you tried Vane's door. It was locked, and you heard him humming inside. He was alive.",

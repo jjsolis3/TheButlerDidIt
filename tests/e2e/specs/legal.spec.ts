@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { mkdirSync } from 'node:fs'
 
 // Terms, privacy and refunds (#103). This server runs with none of the owner's details set and the starter drafts, as a

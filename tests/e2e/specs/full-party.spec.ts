@@ -1,5 +1,6 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from './base'
 import { mkdirSync } from 'node:fs'
+import { addGuests, explain, settleGoals, unmask } from './mystery-play'
 
 const SHOTS = 'screenshots'
 mkdirSync(SHOTS, { recursive: true })
@@ -172,22 +173,45 @@ test('a full dinner party: join, play three acts, accuse, reveal and vote', asyn
   // The reveal, step by step.
   await hostNext(stage, 'Reveal the truth')
   await hostNext(stage, '1 guest is still deciding. Reveal anyway?')
-  await expect(stage.getByRole('heading', { name: 'The accusations' })).toBeVisible()
-  await hostNext(stage, 'Unmask the killer')
+  await unmask(stage, 3, async (step) => {
+    // Nobody's phone knows more than the TV does.
+    for (const p of [alice, bob, cara, dan]) await expect(p.getByText('The killer was')).toHaveCount(0)
+    await stage.screenshot({ path: `${SHOTS}/09-stage-${step}.png`, animations: 'disabled' })
+  })
   await expect(stage.getByRole('heading', { name: 'Dr. Cornelius Finch' })).toBeVisible()
-  await stage.screenshot({ path: `${SHOTS}/09-stage-unmasked.png` })
-  // Five explanation paragraphs, then the scores: six more steps.
-  for (let step = 2; step <= 7; step++) {
-    await hostNext(stage, 'Continue')
-    if (step < 7) await expect(stage.locator('p.font-display.text-xl')).toHaveCount(step - 1)
-  }
-  await expect(stage.getByRole('heading', { name: "The detectives' scores" })).toBeVisible()
-  // Bob named the killer, motive and method: 3 + 1 + 1.
-  await expect(stage.locator('li', { hasText: 'Bob' }).getByText('5', { exact: true })).toBeVisible()
-  await stage.screenshot({ path: `${SHOTS}/10-stage-scores.png` })
+  await stage.screenshot({ path: `${SHOTS}/09-stage-unmasked.png`, animations: 'disabled' })
+  await explain(stage, 5)
+  // Whom each of them suspected, act by act, and that Bob had it right in the end.
+  await expect(stage.getByRole('row', { name: /^Bob/ }).getByText('(the killer)')).toHaveCount(1)
+  await stage.screenshot({ path: `${SHOTS}/10-stage-how-close.png`, animations: 'disabled', fullPage: true })
 
-  // Awards.
-  await hostNext(stage, 'On to the awards')
+  // ---- Everybody's secret goals: the evening has settled some, and the others vote on the rest.
+  let votedOn = 0
+  await settleGoals(stage, 4, async (guest) => {
+    const phones = [alice, bob, cara, dan]
+    for (const p of phones) await expect(p.getByRole('button', { name: 'Goals' })).toBeVisible()
+    const owner = (await stage.getByRole('heading', { level: 1 }).textContent())!
+    const mine = phones[['Alice', 'Bob', 'Cara', 'Dan'].indexOf(owner)]
+    await expect(mine.getByRole('heading', { name: '🎤 The floor is yours!' })).toBeVisible()
+    await expect(mine.getByRole('button', { name: '👍 Pulled it off' })).toHaveCount(0) // never about your own
+    const voters = phones.filter((p) => p !== mine)
+    if (guest === 1) await mine.screenshot({ path: `${SHOTS}/10-phone-my-goals.png` })
+    for (const p of voters) {
+      await expect(p.getByRole('heading', { name: `Did ${owner} pull it off?` })).toBeVisible()
+      for (const yes of await p.getByRole('button', { name: '👍 Pulled it off' }).all()) {
+        await yes.click()
+        await expect(yes).toHaveAttribute('aria-pressed', 'true')
+        votedOn++
+      }
+    }
+    if (guest === 1) await voters[0].screenshot({ path: `${SHOTS}/10-phone-goal-votes.png` })
+    await stage.screenshot({ path: `${SHOTS}/10-stage-goals-${guest}.png`, animations: 'disabled' })
+  })
+  expect(votedOn).toBeGreaterThan(0)
+
+  // Awards, with the scores beside them. Bob named the killer, motive and method, and his goals count as well.
+  await expect(stage.getByRole('heading', { name: "The detectives' scores" })).toBeVisible()
+  await expect(stage.locator('li', { hasText: 'Bob' })).toContainText(/Named the killer.*goal/i)
   await expect(bob.getByRole('heading', { name: 'Cast your votes' })).toBeVisible()
   await bob.getByRole('button', { name: /Alice/ }).first().click()
   await alice.getByRole('button', { name: /Bob/ }).first().click()
@@ -204,7 +228,8 @@ test('a full dinner party: join, play three acts, accuse, reveal and vote', asyn
   await reader.goto(recapLink)
   await expect(reader.getByRole('heading', { name: 'Death at Blackwood Manor' })).toBeVisible()
   await expect(reader.getByText('played by Alice')).toBeVisible()
-  await expect(reader.getByText('The killer')).toBeVisible()
+  await expect(reader.getByText('The killer', { exact: true })).toBeVisible()
+  await expect(reader.getByRole('heading', { name: 'How close were we?' })).toBeVisible()
   await expect(reader.getByRole('heading', { name: "Everyone's secrets" })).toBeVisible()
   await reader.screenshot({ path: `${SHOTS}/14-recap.png`, fullPage: true })
 
@@ -218,14 +243,16 @@ test('pass and play: one device, private hand-offs', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true })
   const stage = await ctx.newPage()
   const names = ['Grandma', 'Uncle Ted', 'Priya']
-  let n = 0
-  stage.on('dialog', (d) => d.accept(names[n++ % names.length]))
   const code = await hostCreatesParty(stage, 'Pass & play')
 
-  for (let i = 0; i < 3; i++) {
-    await stage.getByRole('button', { name: 'Add a pass-and-play guest' }).click()
-    await expect(stage.getByText(`${i + 1} of up to 8 guests`)).toBeVisible()
-  }
+  // The form for a guest without a phone, opened by mistake and closed again.
+  await stage.getByRole('button', { name: 'Add a pass-and-play guest' }).click()
+  await expect(stage.getByLabel("Guest's name")).toBeFocused()
+  await stage.screenshot({ path: `${SHOTS}/12-pass-form.png`, animations: 'disabled' })
+  await stage.getByRole('button', { name: 'Cancel' }).click()
+  await expect(stage.getByTestId('add-seat')).toHaveCount(0)
+  await addGuests(stage, names)
+  await expect(stage.getByText('3 of up to 8 guests')).toBeVisible()
   await hostNext(stage, 'Begin the evening')
   await expect(stage.getByRole('heading', { name: 'The suspects', exact: true })).toBeVisible()
 

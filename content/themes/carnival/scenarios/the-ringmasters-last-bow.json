@@ -47,8 +47,8 @@
           }
         ],
         "objectives": [
-          "Don't get caught. Your alibi is perfect: three hundred people watched you vanish and reappear.",
-          "Steer suspicion toward Bingo (his seltzer siphon was on the desk) and Bertha (she threatened Silas at dinner).",
+          { "text": "Don't get caught. Your alibi is perfect: three hundred people watched you vanish and reappear.", "check": "notCaught" },
+          { "text": "Steer suspicion toward Bingo (his seltzer siphon was on the desk) and Bertha (she threatened Silas at dinner).", "check": "accused", "about": ["bingo", "bertha"] },
           "Nobody must find that dagger, or learn how the cabinet really works."
         ],
         "knows": [
@@ -98,8 +98,8 @@
           }
         ],
         "objectives": [
-          "Find out who killed Silas. Hating a man isn't the same as killing him.",
-          "Keep the free tickets quiet.",
+          { "text": "Find out who killed Silas. Hating a man isn't the same as killing him.", "check": "namesKiller" },
+          { "text": "Keep the free tickets quiet.", "check": "keepsSecret", "about": ["bingo-dimes"] },
           "Make sure the clowns still have a home after Sunday."
         ],
         "knows": [
@@ -150,7 +150,7 @@
         ],
         "objectives": [
           "You will be nobody's exhibit, whatever happens to Crane's.",
-          "Keep Samson out of trouble.",
+          { "text": "Keep Samson out of trouble.", "check": "notAccused", "about": ["samson"] },
           "Find your contract and tear it to pieces."
         ],
         "knows": [
@@ -201,8 +201,8 @@
         ],
         "objectives": [
           "Keep Crane's alive. Without the sale, maybe you can.",
-          "Protect Leo.",
-          "Find out who killed your father. You didn't love him, but he was yours."
+          { "text": "Protect Leo.", "check": "notAccused", "about": ["leo"] },
+          { "text": "Find out who killed your father. You didn't love him, but he was yours.", "check": "namesKiller" }
         ],
         "knows": [
           "Your father left the ring at 11:35 to wire Barlow's. He handed you the top hat and said, 'Try not to ruin it.'",
@@ -251,9 +251,9 @@
           }
         ],
         "objectives": [
-          "Protect Bertha, whatever she's done.",
-          "Keep the Dayton match quiet.",
-          "Find out who killed Silas before the sheriff decides it was the big fellow."
+          { "text": "Protect Bertha, whatever she's done.", "check": "notAccused", "about": ["bertha"] },
+          { "text": "Keep the Dayton match quiet.", "check": "keepsSecret", "about": ["samson-dayton"] },
+          { "text": "Find out who killed Silas before the sheriff decides it was the big fellow.", "check": "namesKiller" }
         ],
         "knows": [
           "You found Silas at one o'clock, slumped over his ledger. The seltzer siphon was beside him and the stove was ticking.",
@@ -303,7 +303,7 @@
         ],
         "objectives": [
           "Get your quarter of the carnival.",
-          "Keep your marriage secret, unless telling helps you.",
+          { "text": "Keep your marriage secret, unless telling helps you.", "check": "keepsSecret", "about": ["esmeralda-wife"] },
           "Read the room. Someone here is lying beautifully."
         ],
         "knows": [
@@ -354,8 +354,8 @@
         ],
         "objectives": [
           "Save Sultan.",
-          "Protect Ruby.",
-          "Keep the engagement secret, at least until the sheriff has gone."
+          { "text": "Protect Ruby.", "check": "notAccused", "about": ["ruby"] },
+          { "text": "Keep the engagement secret, at least until the sheriff has gone.", "check": "keepsSecret", "about": ["leo-ruby"] }
         ],
         "knows": [
           "At quarter to twelve, Sultan growled at the straw at the back of his wagon. You thought it was rats.",
@@ -404,7 +404,7 @@
           }
         ],
         "objectives": [
-          "Keep the missing money hidden.",
+          { "text": "Keep the missing money hidden.", "check": "keepsSecret", "about": ["horace-skim"] },
           "Get rid of those ledger pages.",
           "Make sure the sheriff looks anywhere but the books."
         ],

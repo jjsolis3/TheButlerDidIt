@@ -64,7 +64,7 @@
       "private": {
         "backstory": "YOU DID IT. Tonight the ringmaster told you Pepper, your clever circus dog, would be sent to a farm three states away on Sunday. All week you've been helping Tilly feed Rumbles the elephant, right beside the nail where the Dreamy Dust key hangs. This evening you borrowed a spoonful, mixed it into the pink sugar of your candyfloss machine, and at ten to nine you brought the ringmaster his candyfloss as usual. You only meant him to sleep through Sunday morning, so Pepper's papers would never be signed. You didn't know how weak his heart was. Now nobody must find out.",
         "objectives": [
-          "Don't get found out. Point everyone at the magic mug: it has a secret compartment!",
+          { "text": "Don't get found out. Point everyone at the magic mug: it has a secret compartment!", "check": "notCaught" },
           "Get rid of the lavender-smelling sugar in your candyfloss machine.",
           "Keep Pepper safe, whatever happens."
         ],
@@ -78,7 +78,7 @@
       "private": {
         "backstory": "Tonight the ringmaster announced he'd sold the circus to Grimsby's, and Grimsby's doesn't want a magician. You were upset, and you said something silly: 'Perhaps you should sleep on it, Horatio.' Then at twenty to nine you served his cocoa from your magic mug, as always, with a big 'Abracadabra!' It was ordinary cocoa. You did not hurt him. But your mug has a secret compartment, and people are bound to wonder.",
         "objectives": [
-          "Clear your name. A magician's secrets are not the same as a culprit's.",
+          { "text": "Clear your name. A magician's secrets are not the same as a culprit's.", "check": "notAccused", "about": ["marvello"] },
           "Keep the secret of the magic mug if you can.",
           "Find the Golden Ticket before anyone else does."
         ],

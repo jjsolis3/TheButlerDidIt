@@ -24,6 +24,7 @@ export const EVENING = [
   { id: 'act', label: 'Acts: a scene, then mingling' },
   { id: 'accusation', label: 'Accusations' },
   { id: 'reveal', label: 'The reveal' },
+  { id: 'goals', label: 'Secret goals' },
   { id: 'awards', label: 'Awards' },
 ] as const
 
@@ -108,7 +109,20 @@ export function stageGuide(stage: StageView, host: boolean): Guide {
     case 'reveal':
       return {
         title: 'The reveal',
-        steps: ['Watch the big screen: first everyone’s guesses, then the killer is unmasked and the whole story is told.', ...(host ? ['Press "Unmask the killer", then "Continue" through each step, then "On to the awards".'] : [])],
+        steps: [
+          'Watch the big screen: the accusations one by one, then the innocent are crossed off until two are left, and then the killer is unmasked and the whole story is told.',
+          ...(host ? ['The button always says what comes next. Take your time: let people gasp, and let the accused say something.'] : []),
+        ],
+      }
+    case 'goals':
+      return {
+        title: 'Secret goals',
+        steps: [
+          'One guest at a time: everybody finally sees the goals they were chasing all evening.',
+          'The game settles the ones it can. For the others, that guest says how they did it, and everybody else votes on their phone. A tie goes to the guest.',
+          'Every goal pulled off is a point.',
+          ...(host ? ['Press "Next guest" when the votes are in, and "On to the awards" after the last one.'] : []),
+        ],
       }
     case 'awards':
       return {
@@ -124,7 +138,7 @@ export function stageGuide(stage: StageView, host: boolean): Guide {
 }
 
 /** People can come and go until the truth is out. After that everyone's part is over. */
-export const canComeAndGo = (stage: StageView) => stage.phase !== 'reveal' && stage.phase !== 'awards' && stage.phase !== 'finished'
+export const canComeAndGo = (stage: StageView) => stage.phase !== 'reveal' && stage.phase !== 'goals' && stage.phase !== 'awards' && stage.phase !== 'finished'
 
 /** What the host is asked before taking somebody out (#188), or null once it's too late for that. */
 export function whenSomebodyLeaves(stage: StageView): ((person: { seatId: string }) => string) | null {
@@ -180,7 +194,7 @@ export function playerGuide(view: PlayerView): Guide {
           lines.length
             ? `You have ${lines.length} line${lines.length === 1 ? '' : 's'} to say aloud this act (on your Dossier tab). Say ${lines.length === 1 ? 'it' : 'them'} when the moment feels right: when someone questions you, or when the spotlight is on you.`
             : 'You have no scripted lines this act: improvise in character.',
-          'Talk to everyone. Ask about alibis and motives; work towards your goals.',
+          'Talk to everyone. Ask about alibis and motives; work towards your goals (on your Dossier tab): each is worth a point.',
           `Check the Clues tab${view.myClues.some((c) => c.isPrivate) ? ': some clues were given only to you. Share one with everyone if it helps you' : ''}.`,
           view.canConfront
             ? 'Found something damning? Press "⚖️ Confront someone with this" under a clue: it goes on the big screen and they must answer. Once per act.'
@@ -198,6 +212,13 @@ export function playerGuide(view: PlayerView): Guide {
           ? ['Accuse someone else to cover your tracks. You earn a point for every guest you fool.']
           : ['On the Accuse tab, choose who did it, why and how, then lock it in. You can change it until the reveal.', 'Points: 3 for the killer, 1 for the motive, 1 for the method.'],
       }
+    case 'goals':
+      if (stage.goals?.seatId === view.seatId)
+        return {
+          title: 'The floor is yours',
+          steps: ['Everybody can see your goals now. Tell them how you pulled each one off: the best moment to brag you will ever have.', 'The others vote. A tie goes to you, and every goal is a point.'],
+        }
+      return stageGuide(stage, false)
     default:
       return stageGuide(stage, false)
   }
@@ -215,7 +236,11 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Is there a penalty for revealing a secret?',
-    a: 'No. Secrets aren’t scored. Most of them make you look guilty without making you the killer, so confessing one can be a smart move. Only the killer’s real secret is truly dangerous to reveal.',
+    a: 'Only if keeping it is one of your goals: your Secrets tab says so next to it, and telling it costs you that point. Most secrets make you look guilty without making you the killer, so confessing one can still be a smart move. Only the killer’s real secret is truly dangerous to reveal.',
+  },
+  {
+    q: 'What are my goals for?',
+    a: 'Everybody has three, and nobody knows yours. Each one you pull off is worth a point. Your Dossier tab says how each is decided: some the game can tell by itself (naming the killer, staying out of trouble), and for the rest you tell your story at the end and the table votes.',
   },
   {
     q: 'Can I lie?',
@@ -235,7 +260,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'What is “Who looks guiltiest?”',
-    a: 'During the acts, everyone can pick the character they currently suspect most, on the Clues tab. Change it as often as you like. The big screen shows only the totals, never who picked whom. It’s for fun and for drama; only your final accusation scores.',
+    a: 'During the acts, everyone can pick the character they currently suspect most, on the Clues tab. Change it as often as you like. The big screen shows only the totals. Once the killer is unmasked, “How close were we?” shows whom everybody suspected and when. It’s for fun and for drama; only your final accusation scores.',
   },
   {
     q: 'Can the host run the evening from their phone?',
@@ -246,7 +271,11 @@ export const FAQ: { q: string; a: string }[] = [
     a: 'Somebody who arrives after the evening has begun joins with the same code and takes over a character nobody is playing, right up to the accusations. If a guest has to go, the host presses “Had to leave” next to their name (under “👥 Guests” on the big screen, or on the remote): the narrator takes over their character, and the clues only they had go to the table so nothing is lost.',
   },
   {
+    q: 'I’m not in the room with the others. How do I see the big screen?',
+    a: 'Press “📺 See the TV” at the top of your phone. You get what’s on the big screen, and can send a cheer. “📱 Back to my phone” takes you to your dossier again, just as you left it; the button says so when there’s something new there. The sound starts off: turn it on at the top if nobody near you has the TV on.',
+  },
+  {
     q: 'How does scoring work?',
-    a: 'At the accusation: 3 points for naming the killer, 1 for the motive, 1 for the method, plus 1 per puzzle solved. The killer scores 1 for every guest who accused someone else. Everyone also votes for best performance and best costume.',
+    a: 'At the accusation: 3 points for naming the killer, 1 for the motive, 1 for the method, plus 1 per puzzle solved. The killer scores 1 for every guest who didn’t name them. Everybody gets 1 for each of their secret goals they pull off. Everyone also votes for best performance and best costume.',
   },
 ]

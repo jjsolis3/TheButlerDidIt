@@ -8,7 +8,7 @@ Party games for one room and everyone's phones (murder mysteries, escape rooms, 
 - Live AI checks: `dotnet test tests/ButlerDidIt.Ai.LiveTests` calls the real providers only when `LIVE_ANTHROPIC_KEY` / `LIVE_OPENAI_KEY` / `LIVE_GEMINI_KEY` / `LIVE_OLLAMA_URL` are set (skipped otherwise); see docs/verifying-providers.md
 - Run API: `dotnet run --project src/ButlerDidIt.Api` (http://localhost:5080)
 - Front end: `cd src/web && npm run dev` (http://localhost:5173, proxies to :5080); `npx tsc -b`, `npm run lint`, `npm run build` (builds into src/ButlerDidIt.Api/wwwroot)
-- E2E: build the front end first, then `cd tests/e2e && npx playwright test`
+- E2E: build the front end first, then `cd tests/e2e && npx playwright test` (specs import from `./base`, which closes each test's windows when it ends)
 - New migration: `dotnet ef migrations add <Name> --project src/ButlerDidIt.Api --output-dir Data/Migrations`
 
 ## Conventions

@@ -88,7 +88,7 @@
       "private": {
         "backstory": "YOU ARE THE MURDERER. Camp Blackwater is the only home you've ever had, and tonight Walt announced he's selling it for condos on Monday. You know his will: if he died before the sale, the camp would go to Danny, who'd never sell. You told Walt, 'Over my dead body, Walt. Or yours.' At half past eleven you went to the boathouse to beg one last time. He laughed at you. You swung your canoe paddle, the one with your name burned into the handle, and he fell at the edge of the slip. You threw the paddle into the reeds. At ten to midnight you came back in the burlap mask from the unlocked crafts cabin and left it on the dock.",
         "objectives": [
-          "Don't get caught. Point everyone at Dana and the 1962 report, or at the legend.",
+          { "text": "Don't get caught. Point everyone at Dana and the 1962 report, or at the legend.", "check": "notCaught" },
           "Get your paddle out of the reeds before the boat slip is dragged.",
           "Save Camp Blackwater. That was the whole point."
         ],
@@ -108,9 +108,9 @@
       "private": {
         "backstory": "In the summer of 1962 a boy called Tommy Vail drowned in Blackwater Lake while the lifeguard on duty, your father Ed Reyes, slept at his post. Walt kept the report in his safe for twenty-two years, and tonight he told you it was going to the Vail family's lawyer on Monday. At a quarter past eleven, tying up the canoes in the storm, you looked into the boathouse. You were furious, and you'd have said something you'd regret. You did not kill him. But you have the best reason of anyone to hate him, and you snagged your red jacket on a nail on the dock.",
         "objectives": [
-          "Clear your name without anyone reading the 1962 report.",
-          "Protect your father.",
-          "Find out who really killed Walt."
+          { "text": "Clear your name without anyone reading the 1962 report.", "check": "notAccused", "about": ["dana"] },
+          { "text": "Protect your father.", "check": "keepsSecret", "about": ["dana-father"] },
+          { "text": "Find out who really killed Walt.", "check": "namesKiller" }
         ],
         "knows": [
           "Walt is diabetic. Nurse Brenda gives him his insulin shot every night at a quarter to eleven.",

@@ -46,7 +46,8 @@ public static class ViewProjector
             PendingClues: s.PendingClueIds.Count,
             Feed: s.Feed.TakeLast(12).ToList(),
             Accusation: s.Phase == Phase.Accusation ? new AccusationProgress(s.Accusations.Count, s.Players.Count) : null,
-            Reveal: s.Phase is Phase.Reveal or Phase.Awards or Phase.Finished ? BuildReveal(s, scenario) : null,
+            Reveal: GameEngine.TruthIsOut(s) ? BuildReveal(s, scenario) : null,
+            Goals: Goals.OnStage(s, scenario) is { } owner ? BuildGoals(s, scenario, owner) : null,
             Awards: s.Phase is Phase.Awards or Phase.Finished ? BuildAwards(s, scenario) : null,
             Ai: s.Ai,
             Interrogations: s.Interrogations.TakeLast(30).Select(i =>
@@ -67,8 +68,8 @@ public static class ViewProjector
             LateGuestsWelcome: GameEngine.OpenToLatecomers(s, scenario),
             // Like the cues, only what belongs to now: a later act's track could say how the evening turns.
             // The reveal and the finale are left in silence (or the finale's own video).
-            MusicUrl: s.Phase is Phase.Reveal or Phase.Awards or Phase.Finished ? null : act?.Music ?? scenario.Music,
-            Soundscape: s.Phase is Phase.Reveal or Phase.Awards or Phase.Finished ? Soundscape.Silence
+            MusicUrl: GameEngine.TruthIsOut(s) ? null : act?.Music ?? scenario.Music,
+            Soundscape: GameEngine.TruthIsOut(s) ? Soundscape.Silence
                 : act?.Soundscape ?? scenario.Soundscape ?? Soundscape.Drone);
     }
 
@@ -85,7 +86,8 @@ public static class ViewProjector
                 c.Id, c.Name, c.Title, c.Portrait, player?.Name, player?.PhotoUrl,
                 IsNpc: member?.IsNpc ?? false,
                 IsMurderer: c.Id == scenario.Solution.MurdererId,
-                Secrets: c.Private.Secrets.Select(x => x.Text).ToList());
+                Secrets: c.Private.Secrets.Select(x => x.Text).ToList(),
+                Goals: player is null || !s.GoalsPlayed ? [] : Goals.Judge(s, scenario, player).Select(ToGoalView).ToList());
         })
         // Characters nobody played and nobody met (optional roles left out) aren't part of the story.
         .Where(c => c.PlayedBy is not null || c.IsNpc)
@@ -129,6 +131,9 @@ public static class ViewProjector
                     scenario.Accusation.Motives,
                     scenario.Accusation.Methods,
                     s.Accusations.GetValueOrDefault(seatId))
+                : null,
+            GoalBallot: Goals.OnStage(s, scenario) is { } owner && owner.SeatId != seatId && Goals.Judge(s, scenario, owner) is var goals && goals.Any(g => g.ByTable)
+                ? goals.Select(g => s.GoalVotes.FirstOrDefault(v => v.OwnerSeatId == owner.SeatId && v.Goal == g.Index && v.VoterSeatId == seatId)?.Done).ToList()
                 : null,
             AwardBallot: s.Phase == Phase.Awards
                 ? new AwardBallot(
@@ -181,7 +186,7 @@ public static class ViewProjector
         {
             Phase.Prologue => scenario.Prologue,
             Phase.Act when s.ActStep == ActStep.Cinematic && act is not null => ActCinematic(s, scenario, act),
-            Phase.Reveal when s.RevealStep == GameEngine.RevealStepCount(scenario) - 1 => scenario.Finale,
+            Phase.Reveal when RevealPlan.Steps(s, scenario)[s.RevealStep] == RevealStage.HowClose => scenario.Finale,
             _ => [],
         };
 
@@ -289,9 +294,10 @@ public static class ViewProjector
             IsMurderer: scenario.MurdererKnows && scenario.Solution.MurdererId == c.Id,
             c.Private.Backstory,
             c.Private.Alibi,
-            c.Private.Objectives,
+            c.Private.Objectives.Select(g => new DossierGoal(g.Text, Goals.Rule(scenario, c, g))).ToList(),
             c.Private.Knows,
-            unlocked.Select(x => new DossierSecret(x.Id, x.Text, s.RevealedSecrets.Any(r => r.SecretId == x.Id))).ToList(),
+            unlocked.Select(x => new DossierSecret(x.Id, x.Text, s.RevealedSecrets.Any(r => r.SecretId == x.Id),
+                CostsGoal: c.Private.Objectives.Any(g => g.Check == GoalCheck.KeepsSecret && g.About.Contains(x.Id)))).ToList(),
             LockedSecrets: c.Private.Secrets.Count - unlocked.Count,
             LinesThisAct: lines);
     }
@@ -299,23 +305,26 @@ public static class ViewProjector
     private static RevealView BuildReveal(GameState s, Scenario scenario)
     {
         var solution = scenario.Solution;
-        var stepCount = GameEngine.RevealStepCount(scenario);
-        // After the reveal phase everything is shown.
-        var step = s.Phase == Phase.Reveal ? s.RevealStep : stepCount - 1;
-        var unmasked = step >= 1;
-        var final = step == stepCount - 1;
+        var steps = RevealPlan.Steps(s, scenario);
+        // After the reveal phase everything is shown. The step is clamped because a game saved by an older server counted other steps.
+        var step = s.Phase == Phase.Reveal ? Math.Min(s.RevealStep, steps.Count - 1) : steps.Count - 1;
+        var stage = steps[step];
+        var unmasked = stage >= RevealStage.Killer; // the stages are declared in the order they're played
+        var final = stage == RevealStage.HowClose;
 
         string? OptionText(List<Option> options, string id) => options.FirstOrDefault(o => o.Id == id)?.Text;
 
-        var guesses = s.Players.Select(p =>
+        // While they're being read out, only those that have been. The rest would be there for anyone who looks.
+        var heard = stage == RevealStage.Accusation ? RevealPlan.Accusers(s).Take(step + 1) : s.Players;
+        var guesses = heard.Select(p =>
         {
             var character = p.CharacterId is { } id ? scenario.FindCharacter(id)?.Name : null;
             // The Inspector's verdict mentions the solution, so it only appears once the killer is unmasked.
             var verdict = unmasked ? s.Verdicts.GetValueOrDefault(p.SeatId) : null;
             if (!s.Accusations.TryGetValue(p.SeatId, out var a))
-                return new GuessView(p.Name, character, null, null, null, null, verdict);
+                return new GuessView(p.Name, character, null, null, null, null, null, verdict);
             return new GuessView(
-                p.Name, character,
+                p.Name, character, a.SuspectId,
                 scenario.FindCharacter(a.SuspectId)?.Name,
                 OptionText(scenario.Accusation.Motives, a.MotiveId),
                 OptionText(scenario.Accusation.Methods, a.MethodId),
@@ -326,17 +335,51 @@ public static class ViewProjector
         // Only copy solution fields in once the reveal has reached them.
         return new RevealView(
             step,
-            stepCount,
+            steps.Count,
+            stage,
             guesses,
+            stage == RevealStage.Suspects ? RevealPlan.CrossedOff(s, scenario) : [],
             unmasked ? solution.MurdererId : null,
             unmasked ? scenario.FindCharacter(solution.MurdererId)?.Name : null,
             unmasked ? OptionText(scenario.Accusation.Motives, solution.MotiveId) : null,
             unmasked ? OptionText(scenario.Accusation.Methods, solution.MethodId) : null,
-            solution.Explanation.Take(Math.Max(0, step - 1)).ToList(),
+            // The paragraphs up to this one: as many as there have been explanation steps so far.
+            solution.Explanation.Take(steps.Take(step + 1).Count(x => x == RevealStage.Explanation)).ToList(),
             final ? solution.Timeline : [],
-            final ? Scoring.Compute(s, scenario) : [],
+            final ? HowClose(s, scenario) : null,
+            s.Phase is Phase.Awards or Phase.Finished ? Scoring.Compute(s, scenario) : [],
             VerdictsPending: s.Phase == Phase.Reveal && s.Ai.Verdicts && s.Verdicts.Count == 0);
     }
+
+    /// <summary>Who suspected whom. Until now the room only ever saw totals, so this is for after the killer is known.</summary>
+    private static CloseView? HowClose(GameState s, Scenario scenario)
+    {
+        if (s.SuspicionsAfterAct.Count == 0) return null; // an evening from before they were kept
+        var acts = Enumerable.Range(1, scenario.Acts.Count).Select(act => s.SuspicionsAfterAct.GetValueOrDefault(act) ?? []).ToList();
+        return new CloseView(acts.Count, s.Players.Select(p => new CloseRow(
+            p.Name,
+            IsKiller: p.CharacterId == scenario.Solution.MurdererId,
+            acts.Select(act => act.GetValueOrDefault(p.SeatId)).ToList(),
+            s.Accusations.GetValueOrDefault(p.SeatId)?.SuspectId)).ToList());
+    }
+
+    private static GoalsView BuildGoals(GameState s, Scenario scenario, PlayerState owner)
+    {
+        var goals = Goals.Judge(s, scenario, owner);
+        return new GoalsView(
+            s.GoalStep,
+            Goals.Order(s, scenario).Count,
+            owner.SeatId,
+            owner.Name,
+            owner.CharacterId!,
+            scenario.FindCharacter(owner.CharacterId!)!.Name,
+            IsKiller: owner.CharacterId == scenario.Solution.MurdererId,
+            goals.Select(ToGoalView).ToList(),
+            Goals.Voted(s, scenario, owner),
+            goals.Any(g => g.ByTable) ? Goals.Voters(s, owner).Count() : 0);
+    }
+
+    private static GoalView ToGoalView(GoalResult g) => new(g.Goal.Text, g.Done, g.ByTable, g.Yes, g.No, g.Why);
 
     private static AwardsView BuildAwards(GameState s, Scenario scenario)
     {

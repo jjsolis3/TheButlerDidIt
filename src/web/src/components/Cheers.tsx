@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CHEERS, type FloatingCheer } from '../lib/cheers'
+import type { WatchingAs } from '../lib/seats'
 
 type Invoke = <T = void>(method: string, ...args: unknown[]) => Promise<T>
 
@@ -22,9 +23,10 @@ export function CheerOverlay({ cheers }: { cheers: FloatingCheer[] }) {
 
 /**
  * The bar along the bottom of a watcher's phone: the cheers to send, and a way to stop watching. A cheer
- * can go every couple of seconds (the server drops any faster), so the buttons rest in between.
+ * can go every couple of seconds (the server drops any faster), so the buttons rest in between. A guest who's only
+ * having a look at the TV (#192) goes back to their own screen from here, and hears when there's something new on it.
  */
-export function CheerBar({ invoke, name, onLeave }: { invoke: Invoke; name: string; onLeave: () => void }) {
+export function CheerBar({ invoke, watcher: { name, onLeave, phone } }: { invoke: Invoke; watcher: WatchingAs }) {
   const [resting, setResting] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const cheer = (emoji: string) => {
@@ -36,7 +38,16 @@ export function CheerBar({ invoke, name, onLeave }: { invoke: Invoke; name: stri
   return (
     <nav aria-label="Cheer" className="fixed inset-x-0 bottom-0 z-[55] border-t border-line bg-bg/95 px-3 pt-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] backdrop-blur">
       <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <p className="text-xs text-muted">👀 Watching as {name}</p>
+        {phone ? (
+          <button
+            onClick={onLeave}
+            className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${phone.news ? 'border-accent bg-accent text-bg' : 'border-accent text-accent hover:bg-accent/10'}`}
+          >
+            {phone.news ? '📱 Something new on my phone' : '📱 Back to my phone'}
+          </button>
+        ) : (
+          <p className="text-xs text-muted">👀 Watching as {name}</p>
+        )}
         <div className="flex gap-1">
           {CHEERS.map((emoji) => (
             <button
@@ -50,10 +61,18 @@ export function CheerBar({ invoke, name, onLeave }: { invoke: Invoke; name: stri
             </button>
           ))}
         </div>
-        <button onClick={onLeave} className="min-h-11 text-xs text-muted underline hover:text-ink">
-          Stop watching
-        </button>
+        {!phone && (
+          <button onClick={onLeave} className="min-h-11 text-xs text-muted underline hover:text-ink">
+            Stop watching
+          </button>
+        )}
       </div>
+      {/* Said out loud by a screen reader when it happens. Beside the button, not in it: in it, the button would have no name. */}
+      {phone && (
+        <p role="status" className="sr-only">
+          {phone.news && 'There’s something new on your phone.'}
+        </p>
+      )}
       {note && (
         <p role="alert" className="mx-auto max-w-3xl text-xs text-red-200">
           {note}

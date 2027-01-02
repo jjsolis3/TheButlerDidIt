@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { mkdirSync } from 'node:fs'
 
 // Phase 3: prepared voices and pictures, the printable kit, costume selfies and toast cues.

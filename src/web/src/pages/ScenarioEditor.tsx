@@ -6,7 +6,7 @@ import { Button, ErrorText, Eyebrow, Shell, inputClass } from '../components/ui'
 import { newId } from '../lib/newId'
 import { SOUNDSCAPES } from '../lib/sound'
 import { api } from '../lib/api'
-import type { CueType, DocAct, DocCharacter, DocClue, DocCue, ScenarioDoc } from '../lib/scenarioDoc'
+import { goalFrom, goalParts, type CueType, type DocAct, type DocCharacter, type DocClue, type DocCue, type DocGoal, type GoalCheck, type ScenarioDoc } from '../lib/scenarioDoc'
 import { useThemes } from '../lib/theme'
 import type { Soundscape, ValidationResult } from '../lib/types'
 
@@ -293,7 +293,7 @@ function CharactersTab({ doc, update }: { doc: ScenarioDoc; update: Update }) {
           <Text label="What to wear" area rows={2} value={c.costumeTips} onChange={(v) => edit((x) => void (x.costumeTips = v))} />
           <Text label="Backstory (private)" area rows={4} value={c.private.backstory} onChange={(v) => edit((x) => void (x.private.backstory = v))} />
           <Text label="Alibi (private)" area rows={2} value={c.private.alibi} onChange={(v) => edit((x) => void (x.private.alibi = v))} />
-          <Lines label="Goals tonight" value={c.private.objectives} onChange={(v) => edit((x) => void (x.private.objectives = v))} />
+          <GoalsField character={c} characters={doc.characters} onChange={(goals) => edit((x) => void (x.private.objectives = goals))} />
           <Lines label="What they know" value={c.private.knows} onChange={(v) => edit((x) => void (x.private.knows = v))} />
           <div className="space-y-2">
             <span className="text-xs font-semibold tracking-wider text-accent uppercase">Secrets</span>
@@ -330,6 +330,73 @@ function CharactersTab({ doc, update }: { doc: ScenarioDoc; update: Update }) {
         <p className="text-muted">Pick a character on the left.</p>
       )}
     </ListDetail>
+  )
+}
+
+const GOAL_CHECKS: { value: GoalCheck; label: string }[] = [
+  { value: 'table', label: 'The table votes' },
+  { value: 'namesKiller', label: 'They name the killer' },
+  { value: 'notCaught', label: 'Fewer than half name them (the killer only)' },
+  { value: 'keepsSecret', label: 'They never tell a secret' },
+  { value: 'accused', label: 'Somebody else gets accused' },
+  { value: 'notAccused', label: 'Nobody accuses…' },
+]
+
+/** A character's goals: what they're after, and how it's decided whether they did it (#184). Each is worth a point. */
+function GoalsField({ character, characters, onChange }: { character: DocCharacter; characters: DocCharacter[]; onChange: (goals: DocGoal[]) => void }) {
+  const goals = character.private.objectives.map(goalParts)
+  const set = (i: number, change: Partial<(typeof goals)[number]>) => onChange(goals.map((g, j) => goalFrom(j === i ? { ...g, ...change } : g)))
+  return (
+    <div className="space-y-3">
+      <span className="text-xs font-semibold tracking-wider text-accent uppercase">Goals tonight (a point each)</span>
+      {goals.map((g, i) => {
+        // What the goal is about: one of their own secrets, or somebody in the cast (themselves too: clearing their name).
+        const choices =
+          g.check === 'keepsSecret'
+            ? character.private.secrets.map((s, n) => ({ id: s.id, label: s.text.length > 60 ? `${s.text.slice(0, 60)}…` : s.text || `Secret ${n + 1}` }))
+            : g.check === 'accused' || g.check === 'notAccused'
+              ? characters.map((x) => ({ id: x.id, label: x.id === character.id ? `${x.name} (themselves)` : x.name }))
+              : []
+        return (
+          <div key={i} className="space-y-2 rounded-lg border border-line p-3">
+            <textarea className={inputClass} rows={2} value={g.text} aria-label={`Goal ${i + 1}`} onChange={(e) => set(i, { text: e.target.value })} />
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <label className="text-xs text-muted">
+                Decided by
+                {/* Another check is about other things, so what was ticked before goes. */}
+                <select className={inputClass} value={g.check} aria-label={`How goal ${i + 1} is decided`} onChange={(e) => set(i, { check: e.target.value as GoalCheck, about: [] })}>
+                  {GOAL_CHECKS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" className="text-xs text-muted underline" aria-label={`Remove goal ${i + 1}`} onClick={() => onChange(character.private.objectives.filter((_, j) => j !== i))}>
+                Remove
+              </button>
+            </div>
+            {choices.length > 0 && (
+              <div className="flex flex-wrap gap-3" role="group" aria-label={g.check === 'keepsSecret' ? 'Which secret' : 'Who'}>
+                {choices.map((o) => (
+                  <label key={o.id} className="flex items-center gap-1 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={g.about.includes(o.id)}
+                      onChange={(e) => set(i, { about: e.target.checked ? [...g.about, o.id] : g.about.filter((x) => x !== o.id) })}
+                    />
+                    {o.label}
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      })}
+      <Button variant="ghost" onClick={() => onChange([...character.private.objectives, ''])}>
+        + Add a goal
+      </Button>
+    </div>
   )
 }
 

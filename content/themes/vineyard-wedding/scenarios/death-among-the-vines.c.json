@@ -56,8 +56,8 @@
       "private": {
         "backstory": "YOU ARE THE MURDERER. You gambled away ninety thousand euros at the casino in Sanremo, and the casino wrote to Aldo. At half past nine he cornered you: be 'nice' to him, or he'd tell Marco after the toast and there'd be no wedding. You slapped him; everyone saw that. At half past eleven you slipped out of the bridal suite, took the little 'love potion' bottle from Chiara's handbag on the terrace bench (foxglove, the village woman's speciality), emptied it into a glass of vin santo and gave it to Aldo as a peace offering. Then you put the empty bottle back in her bag. Let them blame the ex.",
         "objectives": [
-          "Do not get caught. Your slap is public; your motive must not be.",
-          "Steer suspicion to Chiara (she came to ruin the wedding) and to Luca (the chalice).",
+          { "text": "Do not get caught. Your slap is public; your motive must not be.", "check": "notCaught" },
+          { "text": "Steer suspicion to Chiara (she came to ruin the wedding) and to Luca (the chalice).", "check": "accused", "about": ["chiara", "luca"] },
           "The wedding goes ahead. Tomorrow. No matter what."
         ],
         "knows": [
@@ -71,9 +71,9 @@
       "private": {
         "backstory": "You are really Luca Ferrante. Twenty years ago Aldo Moretti sold fake vintages under his own label and, when he was caught, blamed your father. The Ferrante vineyard was ruined. You took this job to get close to Aldo and make him pay, but when the moment came you couldn't do it. Instead you've been quietly swapping his precious bottles for cheap wine and selling the real ones. At half past eleven you borrowed the pruning gloves to cut roses for the bridal table. You did NOT kill Aldo, but if anyone learns your real name, you're the obvious suspect.",
         "objectives": [
-          "Keep your real name secret.",
-          "Keep the bottle-swapping quiet.",
-          "Find out who really killed Aldo. Justice for your father should be a trial, not a poisoning."
+          { "text": "Keep your real name secret.", "check": "keepsSecret", "about": ["luca-ferrante"] },
+          { "text": "Keep the bottle-swapping quiet.", "check": "keepsSecret", "about": ["luca-bottles"] },
+          { "text": "Find out who really killed Aldo. Justice for your father should be a trial, not a poisoning.", "check": "namesKiller" }
         ],
         "alibi": "From half past eleven I was cutting roses and then in the cellar choosing tomorrow's wines. I came up only to pour the midnight Riserva.",
         "lines": {

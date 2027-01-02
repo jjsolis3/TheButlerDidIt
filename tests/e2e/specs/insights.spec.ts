@@ -1,5 +1,6 @@
-import { expect, test, type Browser } from '@playwright/test'
+import { expect, test, type Browser } from './base'
 import { mkdirSync } from 'node:fs'
+import { explain, unmask } from './mystery-play'
 
 // Runs after ai.spec.ts, whose admin (admin@e2e.test) is the first account in this run's database: a hand-written
 // mystery's insights are the admin's to see.
@@ -43,10 +44,10 @@ test('guests rate the game on their phones, and the admin reads it on the myster
     await phone.getByRole('button', { name: 'Lock in my accusation' }).click()
   }
   await host.getByRole('button', { name: 'Reveal the truth' }).click()
-  await host.getByRole('button', { name: 'Unmask the killer' }).click()
+  await unmask(host, 3)
   await expect(ada.getByText('The killer was')).toBeVisible()
   await expect(ada.getByTestId('feedback-card')).toHaveCount(0) // not in the middle of the story
-  for (let step = 2; step <= 7; step++) await host.getByRole('button', { name: 'Continue' }).click()
+  await explain(host, 5)
 
   // Once the whole story is out, each phone asks how it was: stars, how hard, and (an Adults story) a word or two.
   const card = ada.getByTestId('feedback-card')

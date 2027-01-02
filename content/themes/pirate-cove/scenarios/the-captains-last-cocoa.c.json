@@ -52,8 +52,8 @@
       "private": {
         "backstory": "YOU DID IT. At supper the captain gave you a single coin as your share: 'Cooks don't dig.' You've fed this crew three times a day for three years! You didn't want to hurt him. You only wanted him to sleep through the share-out at dawn so you could take a fairer share from the chest. So you stirred a whole jar of Grandma Pottage's Sleepy Spice into his ten o'clock cocoa. It was too much for his weak old heart. Now you've told everyone that Nutmeg the monkey stole the sugar while the cocoa sat alone. Stick to that story.",
         "objectives": [
-          "Don't get caught. Stick to the monkey story: anyone could have got at the cocoa.",
-          "Point suspicion at Flint (the map, the medicine chest) and Grace (the angry words).",
+          { "text": "Don't get caught. Stick to the monkey story: anyone could have got at the cocoa.", "check": "notCaught" },
+          { "text": "Point suspicion at Flint (the map, the medicine chest) and Grace (the angry words).", "check": "accused", "about": ["flint", "grace"] },
           "Get rid of the empty Sleepy Spice jar."
         ],
         "knows": [
@@ -79,9 +79,9 @@
       "private": {
         "backstory": "For years you have shaved a coin or two off every crew member's share and buried your stash under the tall palm. This week the captain checked your sums and said you'd be marooned on Skull Rock after the feast. So at half past eleven you crept into his cabin to steal the second half of the treasure map. He was so still in his chair you thought he was fast asleep. You took the map and buried it with your stash. You did NOT hurt the captain, but if anyone finds that map, they'll think you did.",
         "objectives": [
-          "Keep your stash and the stolen map hidden.",
-          "Prove you never harmed the captain: you only stole from him.",
-          "Find out who really did it, before the crew blames you."
+          { "text": "Keep your stash and the stolen map hidden.", "check": "keepsSecret", "about": ["flint-stash"] },
+          { "text": "Prove you never harmed the captain: you only stole from him.", "check": "notAccused", "about": ["flint"] },
+          { "text": "Find out who really did it, before the crew blames you.", "check": "namesKiller" }
         ],
         "alibi": "At ten I was in the storeroom counting shares with Mr. Ledger. From half past ten I led the sea shanties at the bonfire, apart from a quick walk at half past eleven.",
         "lines": {

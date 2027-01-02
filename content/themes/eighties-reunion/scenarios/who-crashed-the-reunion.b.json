@@ -64,9 +64,9 @@
       "private": {
         "backstory": "YOU DID IT. In 1986 you counted the prom-queen votes yourself, and added a few extra for you. Tonight Principal Plunkett told you he'd found the real ballots in the time capsule, and at ten he'd set the record straight. You told him, 'Maybe you should sleep on it, Principal.' At ten past eight you went into the kitchen for the cake knife and borrowed the nurse's key from Dotty's key ring. You scooped some Sleepy Salts into your jar of '86 sprinkles with your silver cake server, and at quarter to nine you gave him a specially sprinkled first slice. You only meant him to nap through the time capsule. You didn't know how weak his heart was. Now nobody must find out.",
         "objectives": [
-          "Don't get found out. Point everyone at the Volcano Fizz, or at Rocky's Victory Cup.",
+          { "text": "Don't get found out. Point everyone at the Volcano Fizz, or at Rocky's Victory Cup.", "check": "notCaught" },
           "Get rid of your jar of sprinkles.",
-          "Keep your crown, and your secret."
+          { "text": "Keep your crown, and your secret.", "check": "keepsSecret", "about": ["crystal-votes"] }
         ],
         "knows": [
           "The nurse's Sleepy Salts are a fine green grit that smells of peppermint. A thick layer of sprinkles hides it.",
@@ -95,9 +95,9 @@
           }
         ],
         "objectives": [
-          "Clear your name. A scientist's secret is not the same as a culprit's.",
+          { "text": "Clear your name. A scientist's secret is not the same as a culprit's.", "check": "notAccused", "about": ["nina"] },
           "Get your old science-fair notebook out of the time capsule before anyone reads it.",
-          "Find out who really did this."
+          { "text": "Find out who really did this.", "check": "namesKiller" }
         ],
         "knows": [
           "The principal had three treats tonight: your Volcano Fizz, Crystal's cake and Rocky's Victory Cup of punch.",

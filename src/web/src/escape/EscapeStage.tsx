@@ -80,6 +80,7 @@ export function EscapeStage({ info, token, watcher }: { info: PartyInfo; token?:
         invoke={invoke}
         tv={tvLayout}
         inset={!!watcher}
+        quiet={!!watcher?.phone}
         people={info.isHost && <PeoplePanel people={people} call={call} leaves={() => (stage.phase === 'playing' ? 'Their clues go to the others.' : 'Take them off the list?')} />}
         asking={asking}
         watchers={info.isHost && <WatchersPanel code={info.code} refresh={audience} variant="chip" />}
@@ -90,7 +91,7 @@ export function EscapeStage({ info, token, watcher }: { info: PartyInfo; token?:
         </div>
       )}
       <CheerOverlay cheers={cheers.cheers} />
-      {watcher && <CheerBar invoke={invoke} name={watcher.name} onLeave={watcher.onLeave} />}
+      {watcher && <CheerBar invoke={invoke} watcher={watcher} />}
     </div>
   )
 }
@@ -111,7 +112,7 @@ function WatchEnded({ onLeave }: { onLeave: () => void }) {
  * Split out so the sound hook only runs once there is a room to play. `tv` is the full-screen layout (#116): while
  * the clock runs, the room fills the screen, with the sound switch, the host's people and watchers in its header.
  * `asking` is what the host has to answer now: somebody wants their seat back (#188).
- * `inset` leaves room for a watcher's cheer bar along the bottom.
+ * `inset` leaves room for a watcher's cheer bar along the bottom. `quiet` starts without sound (#192).
  */
 function Tv({
   stage,
@@ -122,6 +123,7 @@ function Tv({
   asking,
   watchers,
   inset,
+  quiet,
 }: {
   stage: EscapeStageView
   info: PartyInfo
@@ -131,8 +133,9 @@ function Tv({
   asking: ReactNode
   watchers: ReactNode
   inset: boolean
+  quiet: boolean
 }) {
-  const sound = useAtmosphere(stage)
+  const sound = useAtmosphere(stage, quiet)
   const over = stage.phase === 'escaped' || stage.phase === 'failed'
   // Each new stage after the first opens with a reveal (#110), once per TV: the intro already covered the first.
   const [seen, setSeen] = useState(() => readSeen('tv', info.code))

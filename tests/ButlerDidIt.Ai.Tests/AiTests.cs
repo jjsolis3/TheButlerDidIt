@@ -171,6 +171,23 @@ public class GeneratorTests
         Assert.Contains("nobody", repair);
     }
 
+    /// <summary>The goals a model writes are checked like everything else, but a made-up id isn't worth a second call (#184).</summary>
+    [Fact]
+    public async Task A_goal_about_a_secret_that_does_not_exist_goes_to_the_table_without_a_repair()
+    {
+        var good = new StreamReader(typeof(MysteryGenerator).Assembly.GetManifestResourceStream("ButlerDidIt.Ai.Fake.FakeScenario.json")!).ReadToEnd();
+        var client = new ScriptedChatClient("{\"title\":\"x\"}", good.Replace("\"about\": [\"niece-will\"]", "\"about\": [\"made-up\"]"), "{\"suspectId\":\"colonel\"}");
+        var ai = new TestAi { Client = client };
+
+        var result = await new MysteryGenerator(ai.Gateway()).GenerateAsync(Request(), TestAi.Context, null, CancellationToken.None);
+
+        Assert.Equal(3, client.Calls.Count); // the outline, the mystery and the test player: nothing was sent back
+        Assert.Contains("keepsSecret", string.Join("\n", client.Calls[1].Select(m => m.Text))); // and the writer was told how goals work
+        var goals = result.Scenario.Characters.SelectMany(c => c.Private.Objectives).ToList();
+        Assert.Equal(GoalCheck.Table, goals.Single(g => g.Text == "Hide that you read the will.").Check);
+        Assert.Contains(goals, g => g.Check == GoalCheck.NotCaught);
+    }
+
     [Fact]
     public async Task Gives_up_cleanly_after_repeated_failures()
     {

@@ -92,7 +92,7 @@
       "private": {
         "backstory": "YOU ARE THE MURDERER. Your ancestor, Judge Obadiah Ward, condemned Abigail Thorne in 1692 and took her family's land for the church. Tonight Josiah showed you the deed, and said he'd announce it at midnight. You told him, 'Let the dead lie, Josiah, or join them.' At ten to twelve he let you into the mill to bless the reenactment. You took the hangman's rope from its hook on the wall and strangled him with it. You poured a circle of salt and left the poppet you'd bought from Morgana's shop, and slipped out with the rope under your cloak. The TV camera, you later learned, was being changed.",
         "objectives": [
-          "Don't get caught. Point everyone at the witch (the salt! the poppet!) or at Prudence and Grant, who went in before you.",
+          { "text": "Don't get caught. Point everyone at the witch (the salt! the poppet!) or at Prudence and Grant, who went in before you.", "check": "notCaught" },
           "Get the rope out of the vestry, and find your missing cassock button.",
           "Keep the church, and your family's name."
         ],
@@ -112,9 +112,9 @@
       "private": {
         "backstory": "The museum's star exhibit, the 1692 Hollowmere Charter, is your forgery, made in 1978 to save the museum. Tonight Josiah told you he'd had the paper tested, and he'd announce it at midnight. You were terrified. At twenty to twelve you went into the mill to fit his costume's iron bridle, as every year. He was cheerful, and teased you about the Charter the whole time. You left at a quarter to twelve. You did not kill him. But you had every reason to.",
         "objectives": [
-          "Clear your name without anyone finding out about the Charter.",
+          { "text": "Clear your name without anyone finding out about the Charter.", "check": "notAccused", "about": ["prudence"] },
           "Keep your museum office locked.",
-          "Find out who really killed Josiah."
+          { "text": "Find out who really killed Josiah.", "check": "namesKiller" }
         ],
         "lines": {
           "act3": [

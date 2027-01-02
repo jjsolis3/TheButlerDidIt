@@ -1,7 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { mkdirSync } from 'node:fs'
 import { SHOTS } from './escape-play'
-import { gathered } from './parlor-play'
+import { gathered, startGame } from './parlor-play'
 
 // Crazy Eights and Cheat, and the bots that can have the empty chairs (#181).
 
@@ -19,7 +19,7 @@ test('crazy eights: lay, draw, ask for a suit, and a bot plays along', async ({ 
   // A full table, for how it fits on the TV.
   await tv.getByLabel('Bots').selectOption('10')
   await tv.screenshot({ path: `${SHOTS}/181-eights-lobby-tv.png` })
-  await tv.getByRole('button', { name: 'Start Crazy Eights' }).click()
+  await startGame(tv, 'Crazy Eights')
   const table = tv.getByTestId('eights-tv')
   await expect(table.getByTestId('card-seat')).toHaveCount(12)
   await expect(table.getByText('One hand')).toBeVisible()
@@ -30,7 +30,7 @@ test('crazy eights: lay, draw, ask for a suit, and a bot plays along', async ({ 
   const small = await gathered(browser, 'Crazy Eights', 'No clock', ['Ada', 'Ben'])
   await small.tv.getByLabel('Hands').selectOption('1')
   await small.tv.getByLabel('Bots').selectOption('1')
-  await small.tv.getByRole('button', { name: 'Start Crazy Eights' }).click()
+  await startGame(small.tv, 'Crazy Eights')
   const game = small.tv.getByTestId('eights-tv')
   await expect(game.getByTestId('card-seat')).toHaveCount(3)
   await Promise.all(small.phones.map((p) => expect(p.getByTestId('hand')).toHaveAttribute('data-count', /\d/)))
@@ -109,7 +109,7 @@ test('cheat: put something down, say what it is, and get caught', async ({ brows
   await expect(tv.getByText('Cheat needs at least 3 players: 1 more to go. Or let bots have the empty chairs.')).toBeVisible()
   await expect(tv.getByRole('button', { name: 'Start Cheat' })).toBeDisabled()
   await tv.getByLabel('Bots').selectOption('2')
-  await tv.getByRole('button', { name: 'Start Cheat' }).click()
+  await startGame(tv, 'Cheat')
   const table = tv.getByTestId('cheat-tv')
   await expect(table.getByTestId('card-seat')).toHaveCount(4)
   await Promise.all(phones.map((p) => expect(p.getByTestId('cheat-phone')).toBeVisible()))

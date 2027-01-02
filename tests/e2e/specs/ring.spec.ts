@@ -1,7 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { SHOTS } from './escape-play'
-import { gathered } from './parlor-play'
+import { gathered, startGame } from './parlor-play'
 
 // Ring for Service (#176), in both ways: everybody answers once there's been time to read the question (#186), and the
 // first to ring, whose ring stops the question, and who has the answers to themselves.
@@ -19,7 +19,7 @@ test('ring for service: everybody answers, nobody too early, and the fastest rig
   await expect(tv.getByText('20 seconds to answer')).toBeVisible()
   await expect(tv.getByRole('radiogroup', { name: 'Who gets to answer' }).getByRole('radio', { name: /Everybody answers/ })).toBeChecked()
   await tv.screenshot({ path: `${SHOTS}/99-ring-lobby-tv.png` })
-  await tv.getByRole('button', { name: 'Start Ring for Service' }).click()
+  await startGame(tv, 'Ring for Service')
   const board = tv.getByTestId('ring-tv')
   await expect(board).toContainText('Everybody answers!')
   await expect(ada.getByTestId('ring-phone')).toContainText('The fastest right answer earns 3 tips')
@@ -77,7 +77,7 @@ test('ring for service, first to ring: one answers, and the others get the rest 
   const { tv, phones } = await gathered(browser, 'Ring for Service', 'Relaxed', ['Ada', 'Ben', 'Cleo'])
   const [ada, ben, cleo] = phones
   await tv.getByRole('radiogroup', { name: 'Who gets to answer' }).getByText('First to ring').click()
-  await tv.getByRole('button', { name: 'Start Ring for Service' }).click()
+  await startGame(tv, 'Ring for Service')
 
   const board = tv.getByTestId('ring-tv')
   const question = tv.getByTestId('ring-question')

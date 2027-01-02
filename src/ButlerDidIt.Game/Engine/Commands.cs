@@ -46,6 +46,8 @@ public sealed record Confront(DateTimeOffset Now, Guid SeatId, string ClueId, st
 
 /// <summary>A guest's current pick for "who looks guiltiest?" (null to take it back). Only totals are shown.</summary>
 public sealed record SetSuspicion(DateTimeOffset Now, Guid SeatId, string? CharacterId) : Command(Now);
+/// <summary>Did the guest on the big screen pull off this goal of theirs? Until the next guest's turn a vote can be changed.</summary>
+public sealed record CastGoalVote(DateTimeOffset Now, Guid SeatId, Guid OwnerSeatId, int Goal, bool Done) : Command(Now);
 public sealed record CastAwardVote(DateTimeOffset Now, Guid SeatId, string AwardId, Guid NomineeSeatId) : Command(Now);
 
 /// <summary>Thrown when a command breaks a game rule. The message is safe to show to players.</summary>
