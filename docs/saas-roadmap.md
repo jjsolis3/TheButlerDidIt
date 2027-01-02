@@ -57,7 +57,7 @@ With `ALLOW_REGISTRATION=false` the site is invite-only. The admin makes an invi
 - **Stored like seat tokens:** only a SHA-256 hash of the token is kept, so a database leak doesn't leak working invites.
 - **Used up in the same transaction that creates the user**, so one link can't make two accounts if it's clicked twice.
 - **Two modes, not three.** The plan was `Open`, `InviteOnly` and `Closed`. But "closed even to invites" only blocks an admin from their own invites, so the existing switch stays: open, or invite-only.
-- **Plan grants come with plans** (step 5): an invite will be able to carry "Both games, free for a year".
+- **Plan grants came with plans** (step 5): an invite says which games the account gets, in any mix, and whether they're a free trial or free for good (#189, #194).
 
 ### 3. Account hub (#98, done)
 
@@ -75,7 +75,7 @@ A header menu on every page (Your account, Your parties, My mysteries, admin pag
 
 Escape rooms used to be only inside `/host/new?game=escape`, behind sign-in, so a visitor couldn't see them at all.
 
-- **`/`** is the front door for both games: "I have a party code" and two big cards, **Murder Mystery** (`/mystery`) and **Escape Room** (`/escape`), each in its game's own colours. "Your parties" stays here, marked Mystery or Escape room.
+- **`/`** is the front door for both games: "I have a party code" and two big cards, **Murder Mystery** (`/mystery`) and **Escape Room** (`/escape`), each in its game's own colours. "Your parties" stays here, marked Mystery or Escape room. (A third card, for the parlor games at `/parlor`, came with #194.)
 - **`/mystery`** has the old home page: the hero and the themes.
 - **`/escape`** has its own colours and copy:
   - "How it works" in three steps;
@@ -102,7 +102,7 @@ This is the heart of "pay for murder, escape, or both".
   - This replaced the one-row-per-host `SubscriptionEntity` first sketched here, because a trial, a pass and a subscription can overlap.
   - Stripe (#101, step 6) writes `Subscription` and `Pass` grants.
 - **The check:** a `RequireGame(GameKind)` endpoint filter on the four create endpoints. The admin always passes.
-- **The admin gives or removes free access** on the Hosts page, and an invite can carry it instead of the trial. It can be to some of the games only (#189).
+- **The admin gives or removes free access** on the Hosts page, and an invite can carry it instead of the trial. It can be to some of the games only (#189), and so can an invite's trial (#194).
 - **`/api/auth/me` carries the host's access.** The host page says what's locked, and the account page shows the plan. As everywhere else in this app, the page only displays the answer; the server enforces it.
 - **The AI budget per plan** is still one budget for every host; a budget per plan is a follow-up to step 6 (#147).
 
@@ -139,14 +139,14 @@ How to set it up: "Payments with Stripe" in [deploy-coolify.md](deploy-coolify.m
 ### 7. Settings and admin hubs (#102)
 
 - **`/settings`** ("Party settings", every host; built): the defaults the create-party pages start from.
-  - **What it covers:** which game the page opens on, and for each game the party mode, the shelf and the AI. Mysteries add the tone, drinking prompts and "rewrite Surprise me". Escape rooms add the length, the difficulty and fresh puzzles or today's challenge.
+  - **What it covers:** which game the page opens on, and for each game the party mode, the shelf and the AI. Mysteries add the tone, drinking prompts and "rewrite Surprise me". Escape rooms add the length, the difficulty and fresh puzzles or today's challenge. Parlor games (#194) add how long everyone gets, who answers in Ring for Service, and the card games' hands, decks and hints, which are also what the TV starts from before each round.
   - **Saving them:** the host page has a "Save these as my usual settings" link that saves the current choices for that game.
   - **Links still win:** a link that names a room, length or difficulty, such as "Play this room again", overrides the saved settings.
   - **Storage:** `AppUser.Preferences` is one jsonb document (`HostPreferences`), read and written whole, so a new setting needs no migration. The server checks every value (a Family tone on the Family shelf, 30/45/60 minutes), and the data export includes them.
   - **Not included:** the TV's sound switch stays on each device, because it belongs to the TV, not the host.
 - **`/admin`** ("Admin hub", admin only; built): one frame with six tabs.
   - **Overview:** hosts (new this week, active this month), plans, parties this week and games under way now, games played per week, AI spend this month, ratings and votes, and a checklist of the server's setup (email, media, servers, AI).
-  - **Games:** every mystery and room with plays, rating, solve rate and votes. It flags the ones that need a look and links to their insights.
+  - **Games:** every mystery, room and parlor game with plays, rating, solve rate and votes. It flags the ones that need a look and links to their insights.
   - **Hosts:** today's page, with search, a plan filter, and when each host joined and last hosted.
   - **Sign-ups:** a switch between "anyone" and "invites only", stored in the database (`SiteSettings`) so it needs no redeploy and overrides `Auth:AllowRegistration`; the invites are below it.
   - **AI:** today's page.

@@ -153,13 +153,13 @@ The hub accepts both identities at once (`AuthPolicies.PartyMember`), so the hos
 
 | Kind | Games | Lasts | Comes from |
 |---|---|---|---|
-| `Trial` | both | `Plans:TrialDays` (14) | signing up |
+| `Trial` | every game, or the ones on the invite (#194) | `Plans:TrialDays` (14) | signing up |
 | `Comp` | the ones the admin picks (every game, unless they say otherwise, #189) | for good | the admin (Hosts page), an invite with free access, or having had an account before plans (the migration) |
 | `Pass` | one | e.g. 72 hours | buying a party pass (#101) |
 | `Subscription` | the plan's | the paid period | the payment provider (#101) |
 
 - **A host's access is every grant in effect put together** (`Access.From`, pure and unit-tested), so sources overlap without special cases: a pass bought during a trial, a subscription on top of a pass. Grants aren't edited into something else: they end, or are revoked, and new ones are added.
-- **"Only parlor games" ends a free trial** (#189). A trial is of every game, so the admin's choice would mean nothing until it ran out. What a host pays for stays, whatever the admin gives besides. A new party then opens on a game they do have, and the others say they're locked.
+- **"Only parlor games" ends a free trial** (#189). A trial can have more games than that, so the admin's choice would mean nothing until it ran out. What a host pays for stays, whatever the admin gives besides. A new party then opens on a game they do have, and the others say they're locked.
 - **The code checks games, never plan names.** The filter `Access.RequireGame(GameKind)` sits beside `RequireConfirmedHost` on the four endpoints that start something: a mystery party, an escape party, and the two AI writers. The admin always passes.
 - **Only starting is gated.** Guests, joining, a party already created (a trial that ends mid-evening never stops one), recaps and the host's own content never are.
 - **The pages show the answer:** `MeResponse.Access` carries it. The host page says what's locked (`AccessNotice`), and the account and Hosts pages show the plan. The server is still what enforces it.
@@ -187,6 +187,7 @@ The hub accepts both identities at once (`AuthPolicies.PartyMember`), so the hos
 - **Stored like seat tokens.** The link carries a random 256-bit token, and the database keeps only its SHA-256 hash. The admin's list never shows a link again, and a copy of the database can't be used to sign up.
 - **Used once, in the sign-up's own transaction.** `POST /api/auth/register` claims the invite with one `UPDATE … WHERE UsedAt IS NULL` inside the transaction that creates the account. The UPDATE locks the row, so if two people use one link at the same moment, the second waits, then finds it used. If creating the account fails (a weak password, an email already taken), the rollback leaves the invite unused.
 - **Optional limits:** an invite can be for one email address only (compared the way Identity normalises emails), and it expires after 1 to 30 days.
+- **Which games, and for how long** (#194). Every invite says which games the account gets, in any mix, and whether that's a free trial or free for good. The games are one field for both (`InviteEntity.Games`), copied to the account's first grant at sign-up. The sign-up page says what the account comes with, and a game that was left out says so on the host page. It's only where they start: what they buy, or are given later, is another grant on top.
 - **No separate "closed" mode.** An invite works whether or not sign-ups are open. An admin who wants no new hosts simply makes no invites.
 
 **The sign-up check** (`Auth/HumanCheck.cs`, #103). With `Turnstile:SiteKey` and `Turnstile:SecretKey` set, the sign-up form shows Cloudflare's Turnstile widget (`components/Turnstile.tsx`, which loads Cloudflare's script only then), and `POST /api/auth/register` sends its one-time token to Cloudflare's `siteverify` before anything else. No answer from Cloudflare means no account. Behind `IHumanCheck`, like `IEmailSender`: `TurnstileCheck`, or `NoHumanCheck` without keys; tests swap in their own.
@@ -206,10 +207,10 @@ The hub accepts both identities at once (`AuthPolicies.PartyMember`), so the hos
   - **hosts:** the total, new this week (from `AppUser.CreatedAt`) and active this month;
   - **plans:** every host's grants put together with `Access.From`, as on the Hosts page, since SQL can't combine grants;
   - **parties this week:** the ones that left the lobby, with their seats, plus the games under way now;
-  - **games played per week:** from `PlayRecords`, not `Parties`, because the retention job deletes abandoned parties but the records stay;
+  - **games played per week:** from `PlayRecords`, not `Parties`, because the retention job deletes abandoned parties but the records stay. An evening of parlor games counts once, however many rounds it had;
   - **AI spend this month, ratings and votes from the last 30 days;**
   - **the server:** email, media storage and size, one server or several, AI providers and roles. These come from configuration, so the page only reports them.
-- **Games** lists every mystery (a version's games count on its mystery, as on My mysteries) and every room, built-in and hosts' own, with plays, ★, solve rate and the votes. The page flags a game that needs a look (a low rating, votes saying too hard or too easy, few solving it) once it has at least 3 games or votes, and links to its insights, which link back to the list.
+- **Games** lists every mystery (a version's games count on its mystery, as on My mysteries) and every room, built-in and hosts' own, and each parlor game (#194), with plays, ★, solve rate and the votes. The page flags a game that needs a look (a low rating, votes saying too hard or too easy, few solving it) once it has at least 3 games or votes, and links to its insights, which link back to the list.
 - **Sign-ups switch:** `SiteSettings`, one row (id 1) whose `AllowRegistration` is null until the admin chooses. `SignUps.OpenAsync` reads it on every sign-up and sign-in-page load (the admin's choice, else `Auth:AllowRegistration`), so a switch reaches every server at once with no redeploy. "Use the server's setting" sets it back to null.
 - **`AppUser.CreatedAt`** is set at sign-up. The migration gave older accounts the date of their first grant or party, whichever came first.
 
@@ -246,7 +247,7 @@ These rules are checked on the server where a party starts (`EscapeCatalog.FindF
 ## 8. The front end
 
 - **Pages** (`src/web/src/pages`): `Home`, `Login`, `NewParty`, `Join`, `Stage` (TV + host controls), `Play` (phone), `Watch` (the TV on a spectator's phone, with cheers), `PassAndPlay`, and the shared recaps: `Recap` (mysteries), `EscapeRecap` and `ParlorRecap`.
-- **Front doors** (#99): `/` (`Home`) offers both games, with a card for each in that game's colours, plus "Your parties". Each game has its own page for visitors who haven't signed in: `/mystery` (`MysteryLanding`: the themes) and `/escape` (`EscapeLanding`: how it works, then the room shelf with filters and each room's leaderboards). Each also has a printable how-to-play sheet, `/how-to-play` and `/how-to-play/escape`. "Host" links go through sign-in with `?next=`, so a visitor lands on the host page with the room they picked.
+- **Front doors** (#99): `/` (`Home`) offers the three kinds of game, with a card for each in its own colours, plus "Your parties". Each has its own page for visitors who haven't signed in: `/mystery` (`MysteryLanding`: the themes), `/escape` (`EscapeLanding`: how it works, then the room shelf with filters and each room's leaderboards) and `/parlor` (`ParlorLanding`, #194: how an evening goes, then every game with its rules, from `/api/parlor-games`, and a filter for how many people you are). Mysteries and escape rooms also have a printable how-to-play sheet, `/how-to-play` and `/how-to-play/escape`. "Host" links go through sign-in with `?next=`, so a visitor lands on the host page with the room they picked.
 - **`PlayerScreen`** is the whole phone experience. Pass-and-play reuses it for each local seat.
 - **The mystery's TV layout** (#129): nobody scrolls a TV, so on a screen at least 1024×600 (`TV_LAYOUT`, the escape TV's test), `Stage` becomes a full-height frame: the top bar, then the phase, then the host bar (part of the frame rather than floating over it). The watchers panel becomes the top bar's 👀 chip.
   - **The phase is wrapped in `FitToScreen`.** It measures the content's natural height and scales it down to fit when it's a little too tall, but never below 0.6. Below that it's unreadable from the sofa, so the box scrolls instead, as a last resort that `mystery-tv.spec.ts` checks never happens. `data-fit` says which it did.
@@ -400,12 +401,13 @@ Piper and Stable Diffusion are logged as free, like Ollama. "Test connection" on
   - **Mysteries:** written when the accusations become final, as the game moves from accusation to reveal. It holds:
     - how many guests accused, and how many named the killer;
     - who got accused, by character.
+  - **Parlor games** (#194): one record for each round, as soon as its result is in, because an evening goes through several games and often ends with somebody switching off the TV. `Round` is part of the key; it's 0 for the other two, which are one game per party. It holds who was dealt in (bots don't count) and how long it took, both from the round's note (`RoundNote`). A round that's called off leaves no note, so it isn't a play. The migration counted the evenings played before this, from their notes; how long those rounds took isn't known, so they're left out of the average length.
   - **Escape rooms:** written next to the leaderboard's `EscapeResult` when the clock stops. It holds:
     - escaped or not, the difficulty, the length and the hints;
     - for each puzzle played (`RoomFor`), the seconds from its stage opening to its solving, the hints shown, and whether time ran out with it in front of the group.
-  - **Built by a pure function:** `PlayRecords.ForMystery` and `ForEscape`, from state the reveal or the ending already showed the table.
+  - **Built by a pure function:** `PlayRecords.ForMystery`, `ForEscape` and `ForParlor`, from state the reveal or the ending already showed the table.
   - **Kept apart from the party,** which `RetentionWorker` strips, so a mystery's history outlives its parties.
-- **One verdict per guest** (`PlayFeedback`, keyed by party and seat):
+- **One verdict per guest** (`PlayFeedback`, keyed by party, seat and what was played):
   - **What they give:** 1 to 5 stars, too easy, just right or too hard, and on Adults content only a comment of up to 280 characters.
   - **Why no comments on Family:** Family games may be played by children, so they're never asked for free text, and the server drops any text sent anyway.
   - **When it's accepted:**
@@ -413,10 +415,12 @@ Piper and Stable Diffusion are logged as free, like Ollama. "Test connection" on
     - a guest can change their answer;
     - a watcher's token has no seat, so watchers can't rate.
   - **It's anonymous:** no names are stored.
-- **Insights:** `GET /api/insights/{mystery|escape}/{id}`.
-  - **Who can see them:** the same rule as the editors. A mystery's or room's owner sees them, and so does the admin; built-in content is admin only. Anyone else gets 404.
+  - **Parlor games** (#194) have their own card (`RateGames`, `/api/seat/parlor-feedback`): when the evening is over, stars for each game this guest played. It doesn't ask how hard a game was, which is up to the others at the table, or for words, which would be about the evening and not about one game. A tap is sent at once.
+- **Insights:** `GET /api/insights/{mystery|escape|parlor}/{id}`.
+  - **Who can see them:** the same rule as the editors. A mystery's or room's owner sees them, and so does the admin; built-in content, the parlor games included, is admin only. Anyone else gets 404.
   - **A mystery's versions add up,** and each version is shown on its own, since each has its own killer.
   - **For escape rooms:** a per-puzzle table with the average time, the hint rate and where groups ran out of time. The slowest and most-hinted puzzles are badged with an icon and words.
+  - **For parlor games:** on how many evenings people wanted another round of it, which says more than a rating does.
   - **Library cards:** `PlaySummary` puts ★ and plays on the My mysteries and My escape rooms cards.
 - **Deleting an account:**
   - records and feedback about their own content go with it;
