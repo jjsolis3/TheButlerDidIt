@@ -128,6 +128,14 @@ public class AdminHubTests(AdminHubFactory app) : IClassFixture<AdminHubFactory>
                 Record(GameKind.Mystery, Blackwood, now), Record(GameKind.EscapeRoom, "the-workshop", now, escaped: true),
                 Record(GameKind.Mystery, Blackwood, now.AddDays(-7)),
                 Record(GameKind.Mystery, Blackwood, now.AddDays(-90))); // too long ago for the chart
+            // An evening of three rounds is one evening.
+            var evening = Guid.NewGuid();
+            db.PlayRecords.AddRange(Enumerable.Range(1, 3).Select(round =>
+            {
+                var r = Record(GameKind.Parlor, "blackjack", now);
+                (r.PartyId, r.Round) = (evening, round);
+                return r;
+            }));
             return Task.CompletedTask;
         });
 
@@ -136,6 +144,7 @@ public class AdminHubTests(AdminHubFactory app) : IClassFixture<AdminHubFactory>
         Assert.Equal(DateOnly.FromDateTime(AdminHubEndpoints.Monday(now).UtcDateTime), after.Weeks[^1].Week);
         Assert.Equal(before.Weeks[^1].Mysteries + 1, after.Weeks[^1].Mysteries);
         Assert.Equal(before.Weeks[^1].EscapeRooms + 1, after.Weeks[^1].EscapeRooms);
+        Assert.Equal(before.Weeks[^1].Parlor + 1, after.Weeks[^1].Parlor);
         Assert.Equal(before.Weeks[^2].Mysteries + 1, after.Weeks[^2].Mysteries);
         Assert.Equal(before.Weeks.Sum(w => w.Mysteries) + 2, after.Weeks.Sum(w => w.Mysteries));
     }

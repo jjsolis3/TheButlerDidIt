@@ -6,6 +6,13 @@ import { FEEL } from '../lib/feel'
 import { ago, percent } from '../lib/numbers'
 import type { AdminGameRow, ContentOrigin } from '../lib/types'
 
+/** How each kind of game looks in the list, and where its insights and its editor are. Parlor games are ours: no editor. */
+const KINDS: Record<AdminGameRow['kind'], { icon: string; insights: string; editor?: string; solved?: string }> = {
+  mystery: { icon: '🔎', insights: 'mystery', editor: '/mysteries', solved: 'named the killer' },
+  escapeRoom: { icon: '🔐', insights: 'escape', editor: '/escape/rooms', solved: 'escaped' },
+  parlor: { icon: '✏️', insights: 'parlor' },
+}
+
 const ORIGINS: Record<ContentOrigin, string> = { builtIn: 'Built in', shared: 'Shared', host: "A host's own" }
 
 type Sort = 'attention' | 'plays' | 'best' | 'worst'
@@ -71,7 +78,7 @@ function FeltBar({ g }: { g: AdminGameRow }) {
 }
 
 /**
- * Admin → Games: every mystery and escape room on the site, built-in and hosts' own, with how its games went. The
+ * Admin → Games: every mystery, escape room and parlor game on the site, built-in and hosts' own, with how its games went. The
  * place to find what to improve next; each row opens its insights, where the detail is, and its editor.
  */
 export default function AdminGames() {
@@ -100,7 +107,8 @@ export default function AdminGames() {
       <div>
         <Heading>Games</Heading>
         <p className="mt-1 max-w-3xl text-sm text-muted">
-          Every mystery and escape room, with how its games went. Guests rate a game on their phones when it ends. A game is flagged once it has {ENOUGH}{' '}
+          Every mystery, escape room and parlor game, with how its games went (each round of a parlor game counts). Guests rate what they played on their
+          phones when it ends. A game is flagged once it has {ENOUGH}{' '}
           games or votes that point the same way.
           {games && ` ${flagged ? `${flagged} need${flagged === 1 ? 's' : ''} a look.` : 'Nothing needs a look yet.'}`}
         </p>
@@ -115,6 +123,9 @@ export default function AdminGames() {
         </FilterChip>
         <FilterChip on={kind === 'escapeRoom'} onClick={() => setKind('escapeRoom')}>
           🔐 Escape rooms
+        </FilterChip>
+        <FilterChip on={kind === 'parlor'} onClick={() => setKind('parlor')}>
+          ✏️ Parlor games
         </FilterChip>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -141,19 +152,20 @@ export default function AdminGames() {
       {games && shown.length === 0 && <p className="text-muted">No games match.</p>}
 
       {shown.length > 0 && (
-        // A wide table scrolls inside its own box on a phone; the page itself never scrolls sideways. `relative` makes
+        // A phone has room for the name and two numbers: there, the rest goes under the name instead of off the screen.
+        // On a tablet the table scrolls inside its own box; the page itself never scrolls sideways. `relative` makes
         // the box the containing block of the header's visually-hidden label (absolutely positioned), which would
         // otherwise escape the box's clipping and widen the whole page.
         <div className="relative overflow-x-auto rounded-xl border border-line bg-surface">
-          <table className="w-full min-w-[46rem] text-left text-sm" data-testid="admin-games">
+          <table className="w-full text-left sm:min-w-[46rem] text-sm" data-testid="admin-games">
             <thead className="text-xs tracking-widest text-muted uppercase">
               <tr>
                 <th className="px-4 py-3 font-normal">Game</th>
                 <th className="px-3 py-3 text-right font-normal">Games</th>
                 <th className="px-3 py-3 text-right font-normal">Rating</th>
-                <th className="px-3 py-3 text-right font-normal">Solved</th>
-                <th className="px-3 py-3 font-normal">Felt</th>
-                <th className="px-4 py-3 font-normal">
+                <th className="px-3 py-3 text-right font-normal max-sm:hidden">Solved</th>
+                <th className="px-3 py-3 font-normal max-sm:hidden">Felt</th>
+                <th className="px-4 py-3 font-normal max-sm:hidden">
                   <span className="sr-only">Links</span>
                 </th>
               </tr>
@@ -161,17 +173,34 @@ export default function AdminGames() {
             <tbody>
               {shown.map((g) => {
                 const flags = concerns(g)
-                const insights = `/insights/${g.kind === 'mystery' ? 'mystery' : 'escape'}/${encodeURIComponent(g.id)}`
-                const editor = g.kind === 'mystery' ? `/mysteries/${encodeURIComponent(g.id)}` : `/escape/rooms/${encodeURIComponent(g.id)}`
+                const kind = KINDS[g.kind]
+                const solved = g.solveRate === null ? null : `${Math.round(g.solveRate * 100)}%`
+                const links = (
+                  <>
+                    <Link
+                      to={`/insights/${kind.insights}/${encodeURIComponent(g.id)}`}
+                      state={{ from: { to: '/admin/games', label: 'Admin · Games' } }}
+                      className="text-accent underline"
+                      aria-label={`Insights for ${g.title}`}
+                    >
+                      Insights
+                    </Link>
+                    {kind.editor && (
+                      <Link to={`${kind.editor}/${encodeURIComponent(g.id)}`} className="ml-3 text-muted underline hover:text-ink" aria-label={`Open ${g.title}`}>
+                        Open
+                      </Link>
+                    )}
+                  </>
+                )
                 return (
                   <tr key={`${g.kind}:${g.id}`} className="border-t border-line align-top" data-testid="admin-game">
                     <td className="px-4 py-3">
                       <p className="font-semibold text-ink">
-                        <span aria-hidden>{g.kind === 'mystery' ? '🔎 ' : '🔐 '}</span>
+                        <span aria-hidden>{kind.icon} </span>
                         {g.title}
                       </p>
                       <p className="text-xs text-muted">
-                        {g.shelf === 'family' ? '🧸 Family' : '🍷 Adults'} · {ORIGINS[g.origin]}
+                        {g.shelf !== 'family' ? '🍷 Adults' : g.kind === 'parlor' ? '🧸🍷 Family and Adults' : '🧸 Family'} · {ORIGINS[g.origin]}
                         {g.owner && `, ${g.owner}`}
                         {g.hidden && ' · off the shelf'}
                         {g.lastPlayed && ` · last played ${ago(g.lastPlayed)}`}
@@ -185,6 +214,15 @@ export default function AdminGames() {
                           ))}
                         </p>
                       )}
+                      <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted sm:hidden">
+                        <span className="text-sm">{links}</span>
+                        {solved && (
+                          <span>
+                            {solved} {kind.solved}
+                          </span>
+                        )}
+                        {g.tooEasy + g.justRight + g.tooHard > 0 && <FeltBar g={g} />}
+                      </p>
                     </td>
                     <td className="px-3 py-3 text-right tabular-nums">
                       {g.plays}
@@ -192,23 +230,16 @@ export default function AdminGames() {
                     </td>
                     <td className="px-3 py-3 text-right tabular-nums">
                       {g.rating === null ? <span className="text-muted">—</span> : `★ ${g.rating}`}
-                      {g.ratings > 0 && <span className="block text-xs text-muted">{g.ratings} votes</span>}
+                      {g.ratings > 0 && <span className="block text-xs text-muted">{g.ratings === 1 ? '1 vote' : `${g.ratings} votes`}</span>}
                     </td>
-                    <td className="px-3 py-3 text-right tabular-nums">
-                      {g.solveRate === null ? <span className="text-muted">—</span> : `${Math.round(g.solveRate * 100)}%`}
-                      {g.solveRate !== null && <span className="block text-xs text-muted">{g.kind === 'mystery' ? 'named the killer' : 'escaped'}</span>}
+                    <td className="px-3 py-3 text-right tabular-nums max-sm:hidden">
+                      {solved ?? <span className="text-muted">—</span>}
+                      {solved && <span className="block text-xs text-muted">{kind.solved}</span>}
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-3 max-sm:hidden">
                       <FeltBar g={g} />
                     </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <Link to={insights} state={{ from: { to: '/admin/games', label: 'Admin · Games' } }} className="text-accent underline" aria-label={`Insights for ${g.title}`}>
-                        Insights
-                      </Link>
-                      <Link to={editor} className="ml-3 text-muted underline hover:text-ink" aria-label={`Open ${g.title}`}>
-                        Open
-                      </Link>
-                    </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap max-sm:hidden">{links}</td>
                   </tr>
                 )
               })}

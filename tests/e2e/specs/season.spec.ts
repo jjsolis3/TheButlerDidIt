@@ -61,7 +61,17 @@ test('an evening ends with a recap to share, and its scores go on at the next on
   await expect(tv.getByTestId('season').locator('li')).toHaveCount(3)
   await expect(tv.getByTestId('butler-line')).toContainText('Fake butler line for Farewell') // the AI host (#168) says good night
   await expect(phones[0].getByTestId('season')).toContainText('Ada (you)')
+
+  // Each phone asks what they thought of what they played (#194): a tap is the whole answer.
+  const rate = phones[0].getByTestId('rate-games')
+  await expect(rate.getByRole('heading', { name: 'How was it?' })).toBeVisible()
+  const rated = phones[0].waitForResponse((r) => r.url().endsWith('/api/seat/parlor-feedback') && r.request().method() === 'POST')
+  await rate.getByRole('radiogroup', { name: 'Stars for Doodle Relay' }).getByRole('radio', { name: '4 stars' }).tap()
+  expect((await rated).ok()).toBeTruthy()
+  await expect(rate.getByRole('heading', { name: 'Thanks for rating!' })).toBeVisible()
   await phones[0].screenshot({ path: `${SHOTS}/105-season-phone.png`, fullPage: true })
+  await phones[0].reload()
+  await expect(rate.getByRole('radio', { name: '4 stars' })).toBeChecked() // and it was kept
 
   // At a Family party nothing anyone drew or wrote is on the page until the host puts it there.
   const list = tv.getByRole('list', { name: 'Drawings and answers' })

@@ -139,10 +139,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
         });
 
-        // Insights (#130): one record per game, one verdict per guest; both read by what was played.
+        // Insights (#130): one record per game, one verdict per guest and game; both read by what was played.
         b.Entity<PlayRecord>(e =>
         {
-            e.HasKey(x => x.PartyId);
+            e.HasKey(x => new { x.PartyId, x.Round });
             e.HasIndex(x => new { x.Kind, x.ContentId });
             e.HasIndex(x => x.HostUserId);
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
@@ -151,7 +151,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
         });
         b.Entity<PlayFeedback>(e =>
         {
-            e.HasKey(x => new { x.PartyId, x.SeatId });
+            e.HasKey(x => new { x.PartyId, x.SeatId, x.ContentId });
             e.HasIndex(x => new { x.Kind, x.ContentId });
             e.HasIndex(x => x.HostUserId);
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);

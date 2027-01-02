@@ -751,7 +751,8 @@ export interface AdminOverview {
   plans: { plan: AccessPlan; hosts: number }[]
   parties: { liveNow: number; mysteries: number; escapeRooms: number; parlor: number; guests: number }
   /** Games played to the end, per week (Monday, UTC), oldest first. */
-  weeks: { week: string; mysteries: number; escapeRooms: number }[]
+  /** parlor: evenings, whatever was played on them */
+  weeks: { week: string; mysteries: number; escapeRooms: number; parlor: number }[]
   ai: { spentUsd: number; budgetPerHostUsd: number; calls: number; failed: number }
   ratings: { average: number | null; count: number; tooEasy: number; justRight: number; tooHard: number }
   signUps: SignUpsView
@@ -812,7 +813,7 @@ export interface AdminGameRow {
   lastPlayed: string | null
   rating: number | null
   ratings: number
-  /** Mysteries: the share of accusations that named the killer. Escape rooms: the share of games escaped. */
+  /** Mysteries: the share of accusations that named the killer. Escape rooms: the share of games escaped. Parlor games: null */
   solveRate: number | null
   tooEasy: number
   justRight: number
@@ -1597,6 +1598,19 @@ export interface SeatFeedbackView {
   given: FeedbackRequest | null
 }
 
+/** For the phone, when an evening of parlor games is over (#194): what this guest played, and the stars they gave */
+export interface ParlorFeedbackView {
+  open: boolean
+  games: RatedGame[]
+}
+
+export interface RatedGame {
+  id: string
+  title: string
+  icon: string
+  rating: number | null
+}
+
 /** A card's summary on My mysteries or My escape rooms */
 export interface PlaySummary {
   plays: number
@@ -1617,6 +1631,14 @@ export interface InsightsView {
   comments: { rating: number; difficulty: FeedbackDifficulty; comment: string; at: string }[]
   mystery: MysteryInsights | null
   escape: EscapeInsights | null
+  parlor: ParlorInsights | null
+}
+
+export interface ParlorInsights {
+  /** Evenings it was played on */
+  evenings: number
+  /** Of them, those where people wanted another round of it */
+  again: number
 }
 
 export interface MysteryInsights {

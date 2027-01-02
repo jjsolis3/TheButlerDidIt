@@ -1,11 +1,12 @@
 import { expect, test, type Browser } from './base'
 import { mkdirSync } from 'node:fs'
 import { explain, unmask } from './mystery-play'
+import { startGame } from './parlor-play'
 
 // Runs after ai.spec.ts, whose admin (admin@e2e.test) is the first account in this run's database: a hand-written
 // mystery's insights are the admin's to see.
 const SHOTS = 'screenshots'
-mkdirSync(SHOTS, { recursive: true })
+mkdirSync(`${SHOTS}/admin-hub`, { recursive: true })
 
 async function joinAs(browser: Browser, code: string, name: string) {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage()
@@ -80,4 +81,64 @@ test('guests rate the game on their phones, and the admin reads it on the myster
   await host.screenshot({ path: `${SHOTS}/86-insights.png`, fullPage: true })
   await host.setViewportSize({ width: 390, height: 844 })
   await host.screenshot({ path: `${SHOTS}/87-insights-phone.png`, fullPage: true })
+})
+
+test('a round of a parlor game is counted and rated, and the admin sees how every one of them does', async ({ browser }) => {
+  test.setTimeout(120_000)
+  const admin = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage()
+  admin.on('dialog', (d) => d.accept())
+  await admin.goto('/login')
+  await admin.getByLabel('Email').fill('admin@e2e.test')
+  await admin.getByLabel('Password').fill('password123')
+  await admin.getByRole('button', { name: 'Sign in' }).click()
+  await admin.waitForURL('**/host/new')
+  await admin.goto('/host/new?game=parlor')
+  await admin.getByRole('radiogroup', { name: "Who's playing?" }).getByText(/Adults/).click()
+  await admin.getByRole('button', { name: 'Start the evening and get the invite code' }).click()
+  await admin.waitForURL(/\/stage\/[A-Z0-9]{6}$/)
+  const code = admin.url().split('/').pop()!
+  const [ada, ben] = [await joinAs(browser, code, 'Ada'), await joinAs(browser, code, 'Ben')]
+
+  // One hand of blackjack: bet, stand, and on to the scores.
+  await admin.getByRole('radiogroup', { name: 'Game' }).getByText('Blackjack').click()
+  await admin.getByRole('radiogroup', { name: 'How long everyone gets' }).getByText('No clock').click()
+  await startGame(admin, 'Blackjack')
+  await admin.getByRole('button', { name: 'Make this the last hand' }).click()
+  for (const p of [ada, ben]) await p.getByRole('button', { name: 'Bet 25' }).click()
+  for (const p of [ada, ben]) {
+    await expect(p.getByTestId('blackjack-phone')).not.toHaveAttribute('data-stage', 'betting')
+    const stand = p.getByRole('button', { name: 'Stand' })
+    if (await stand.isVisible()) await stand.click() // unless they were dealt a blackjack
+  }
+  await ada.getByRole('button', { name: 'See the scores' }).click()
+  await expect(admin.getByRole('heading', { name: 'Scores so far' })).toBeVisible()
+  await admin.getByRole('button', { name: 'End the evening' }).click()
+  const given = ada.waitForResponse((r) => r.url().endsWith('/api/seat/parlor-feedback') && r.request().method() === 'POST')
+  await ada.getByRole('radiogroup', { name: 'Stars for Blackjack' }).getByRole('radio', { name: '5 stars' }).tap()
+  expect((await given).ok()).toBeTruthy()
+
+  // Admin → Games has all of them (#194), and the one that was just played has its numbers.
+  await admin.goto('/admin/games')
+  await admin.getByRole('button', { name: '✏️ Parlor games' }).click()
+  await expect(admin.getByTestId('admin-game')).toHaveCount(14)
+  const blackjack = admin.getByTestId('admin-game').filter({ hasText: 'Blackjack' })
+  await expect(blackjack).toContainText('last played today')
+  await expect(blackjack).toContainText('★')
+  await admin.screenshot({ path: `${SHOTS}/admin-hub/08-games-parlor.png`, fullPage: true })
+  await admin.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(() => admin.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  // On a phone every link is on the screen, not past its edge.
+  await expect(blackjack.getByRole('link', { name: 'Insights for Blackjack' })).toBeInViewport({ ratio: 1 })
+  await admin.screenshot({ path: `${SHOTS}/admin-hub/08-phone-games-parlor.png`, fullPage: true })
+  await blackjack.getByRole('link', { name: 'Insights for Blackjack' }).click()
+  await expect(admin.getByRole('heading', { name: 'Blackjack' })).toBeVisible()
+  const stats = admin.getByTestId('insights-stats')
+  await expect(stats).toContainText('Rounds')
+  await expect(stats).toContainText('Wanted another')
+  await expect(admin.getByText('How hard did it feel?')).toHaveCount(0) // nobody was asked
+  await admin.screenshot({ path: `${SHOTS}/87-insights-parlor-phone.png`, fullPage: true })
+  await admin.setViewportSize({ width: 1440, height: 900 })
+  await admin.screenshot({ path: `${SHOTS}/87-insights-parlor.png`, fullPage: true })
+  await admin.getByRole('link', { name: '← Admin · Games' }).click()
+  await expect(admin.getByRole('heading', { name: 'Games', exact: true })).toBeVisible()
 })

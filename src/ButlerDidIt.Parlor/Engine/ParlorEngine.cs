@@ -124,7 +124,7 @@ public static class ParlorEngine
             case NextHand c: OnToTheNextHand(s, c); break;
             default: throw new GameRuleException($"Unknown command {command.GetType().Name}.");
         }
-        if (state.Current is not { IsOver: true } && s.Current is { IsOver: true } over && Diary.Write(s, over) is { } note) EveningHost.TellsTheResult(s, note, command.Now);
+        if (state.Current is not { IsOver: true } && s.Current is { IsOver: true } over && Diary.Write(s, over, command.Now) is { } note) EveningHost.TellsTheResult(s, note, command.Now);
         s.Version++;
         return s;
     }
@@ -396,6 +396,7 @@ public static class ParlorEngine
         s.GameId = game.Id;
         s.Pace = pace;
         s.Round++;
+        s.BeganAt = now;
         if (HowItGoes.For(game, s.Players.Count - without.Count, bells) is { } rules && !s.Explained.Contains(rules.Key)) s.Explained.Add(rules.Key);
         foreach (var p in s.Players) p.ScoreBefore = p.Score;
         foreach (var x in without) s.FindPlayer(x)!.SatOut = s.Round;

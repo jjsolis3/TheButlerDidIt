@@ -84,13 +84,15 @@ public sealed class ParlorSession(ParlorState state, ParlorDecks decks, SeasonSo
     public override string? PhotoUrl(Guid seatId) => State.FindPlayer(seatId)?.PhotoUrl;
 
     /// <summary>
-    /// Adds the evening's scores to its season when it ends (#167), and remembers which of our cards this change dealt
-    /// (#164), so the host's next evening starts with others. Only ours: a host's own deck is theirs to play as often as
-    /// they like. Both in the same save as the change itself, so they can't disagree with it.
+    /// Records a round that has just been played (#194), adds the evening's scores to its season when it ends (#167), and
+    /// remembers which of our cards this change dealt (#164), so the host's next evening starts with others. Only ours: a
+    /// host's own deck is theirs to play as often as they like. All in the same save as the change itself, so they can't
+    /// disagree with it.
     /// </summary>
     public override void OnSaving(AppDbContext db, Party party, GameSession previous)
     {
         var before = ((ParlorSession)previous).State;
+        db.PlayRecords.AddRange(State.Notes.Skip(before.Notes.Count).Select(round => ButlerDidIt.Api.Insights.PlayRecords.ForParlor(round, party)));
         // The evening is over, or it was and the host has just said which season it's for. An evening where nothing was
         // played doesn't count as one.
         if (State is { Phase: ParlorPhase.Finished, SeasonId: { } seasonId, Round: > 0 } && season is not null && (before.Phase != ParlorPhase.Finished || before.SeasonId != seasonId))

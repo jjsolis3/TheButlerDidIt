@@ -14,6 +14,7 @@ import type {
   Leaderboard,
   PuzzleChoice,
   HostPreferences,
+  ParlorFeedbackView,
   SeatFeedbackView,
   FeedbackRequest,
   InsightsView,
@@ -310,7 +311,9 @@ export const api = {
   seatFeedback: (token: string) => request<SeatFeedbackView>('GET', '/api/seat/feedback', undefined, token),
   sendFeedback: (token: string, feedback: FeedbackRequest) => request<SeatFeedbackView>('POST', '/api/seat/feedback', feedback, token),
   /** What happened in every game of a mystery or room, for its owner or the admin (#130). */
-  insights: (kind: 'mystery' | 'escape', id: string) => request<InsightsView>('GET', `/api/insights/${kind}/${encodeURIComponent(id)}`),
+  parlorFeedback: (token: string) => request<ParlorFeedbackView>('GET', '/api/seat/parlor-feedback', undefined, token),
+  rateParlorGame: (token: string, gameId: string, rating: number) => request<ParlorFeedbackView>('POST', '/api/seat/parlor-feedback', { gameId, rating }, token),
+  insights: (kind: 'mystery' | 'escape' | 'parlor', id: string) => request<InsightsView>('GET', `/api/insights/${kind}/${encodeURIComponent(id)}`),
   party: (code: string) => request<PartyInfo>('GET', `/api/parties/${encodeURIComponent(code)}`),
   join: (code: string, name: string) => request<SeatResponse>('POST', `/api/parties/${encodeURIComponent(code)}/join`, { name }),
   /** Back into a seat that's there already (#188): whose phone is away, "that's me", and what the host said. */

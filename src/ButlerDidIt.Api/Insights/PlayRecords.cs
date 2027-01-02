@@ -4,6 +4,7 @@ using ButlerDidIt.Escape.Rooms;
 using ButlerDidIt.Game;
 using ButlerDidIt.Game.Engine;
 using ButlerDidIt.Game.Scenarios;
+using ButlerDidIt.Parlor.Engine;
 
 namespace ButlerDidIt.Api.Insights;
 
@@ -79,6 +80,26 @@ public static class PlayRecords
             Minutes = s.Minutes ?? template.TimeLimitMinutes,
             HintsUsed = s.HintsUsed,
             Details = GameJson.Serialize(new PlayDetails(Puzzles: puzzles)),
+        };
+    }
+
+    /// <summary>
+    /// One round of a parlor game (#194), when its result is in. An evening goes through several games, and often ends with
+    /// somebody switching off the TV, so each round counts as soon as it's been played.
+    /// </summary>
+    public static PlayRecord ForParlor(RoundNote round, Party party)
+    {
+        var ended = round.EndedAt ?? party.UpdatedAt;
+        return new PlayRecord
+        {
+            PartyId = party.Id,
+            Round = round.Round,
+            Kind = GameKind.Parlor,
+            ContentId = round.GameId,
+            HostUserId = party.HostUserId,
+            FinishedAt = ended,
+            PlayerCount = round.Played.Count,
+            DurationSeconds = round.BeganAt is { } began ? Math.Max(0, (int)(ended - began).TotalSeconds) : 0,
         };
     }
 }

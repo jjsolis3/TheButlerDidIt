@@ -29,16 +29,17 @@ const weekLabel = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateStri
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 /**
- * Games played to the end each week, as columns: one series (the total), so no legend. The split between mysteries
- * and escape rooms is in each column's label, which screen readers read, and in its tooltip.
+ * Games played to the end each week, as columns: one series (the total), so no legend. The split between the three
+ * kinds of game is in each column's label, which screen readers read, and in its tooltip.
  */
 function Weeks({ weeks }: { weeks: Overview['weeks'] }) {
-  const max = Math.max(1, ...weeks.map((w) => w.mysteries + w.escapeRooms))
+  const all = (w: Overview['weeks'][number]) => w.mysteries + w.escapeRooms + w.parlor
+  const max = Math.max(1, ...weeks.map(all))
   return (
     <ol className="grid h-44 grid-cols-8 items-end gap-1.5 sm:gap-3" data-testid="weekly-games">
       {weeks.map((w, i) => {
-        const total = w.mysteries + w.escapeRooms
-        const label = `${i === weeks.length - 1 ? 'This week' : `Week of ${weekLabel(w.week)}`}: ${plural(total, 'game')} (${plural(w.mysteries, 'mystery', 'mysteries')}, ${plural(w.escapeRooms, 'escape room')})`
+        const total = all(w)
+        const label = `${i === weeks.length - 1 ? 'This week' : `Week of ${weekLabel(w.week)}`}: ${plural(total, 'game')} (${plural(w.mysteries, 'mystery', 'mysteries')}, ${plural(w.escapeRooms, 'escape room')}, ${plural(w.parlor, 'parlor evening')})`
         return (
           <li key={w.week} aria-label={label} title={label} className="flex h-full flex-col items-center justify-end gap-1">
             <span className="text-xs text-muted tabular-nums">{total || ''}</span>
@@ -129,7 +130,7 @@ export default function AdminOverview() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Section
           title="Games played"
-          hint={`Each week (Monday to Sunday, UTC), the mysteries that reached the reveal and the escape rooms whose clock stopped. This week so far: ${plural(thisWeek.mysteries, 'mystery', 'mysteries')}, ${plural(thisWeek.escapeRooms, 'escape room')}.`}
+          hint={`Each week (Monday to Sunday, UTC), the mysteries that reached the reveal, the escape rooms whose clock stopped and the evenings with a parlor game played. This week so far: ${plural(thisWeek.mysteries, 'mystery', 'mysteries')}, ${plural(thisWeek.escapeRooms, 'escape room')}, ${plural(thisWeek.parlor, 'parlor evening')}.`}
         >
           <Weeks weeks={view.weeks} />
         </Section>

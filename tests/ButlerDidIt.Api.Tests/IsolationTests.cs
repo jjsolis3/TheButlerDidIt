@@ -526,6 +526,7 @@ public class IsolationTests(IsolationFactory app) : IClassFixture<IsolationFacto
         Refused(HttpStatusCode.NotFound, await RoomMedia.UploadAsync(b, id, EscapeArt.Cover, RoomMedia.Png(64, 48), "image/png"), "replace A's cover");
         Refused(HttpStatusCode.NotFound, await b.DeleteAsync($"/api/escape-rooms/{id}/media/{EscapeArt.Cover}"), "remove A's cover");
         Refused(HttpStatusCode.NotFound, await b.GetAsync($"/api/insights/escape/{id}"), "A's room's insights");
+        Refused(HttpStatusCode.NotFound, await b.GetAsync("/api/insights/parlor/blackjack"), "how our parlor games do, which is the admin's to see");
         Refused(HttpStatusCode.BadRequest, await b.PostAsJsonAsync("/api/parties/escape", new CreateEscapePartyRequest(id, PartyMode.SharedScreen, UseAi: false), GameJson.Options),
             "play A's room");
 

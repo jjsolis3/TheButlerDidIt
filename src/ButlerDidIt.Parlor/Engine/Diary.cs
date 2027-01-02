@@ -14,6 +14,13 @@ public sealed class RoundNote
     public List<RoundSeat> Winners { get; set; } = [];
 
     public List<Moment> Moments { get; set; } = [];
+
+    /// <summary>Who was dealt in, without the bots. Empty, like the times, for rounds from before these were kept (#194).</summary>
+    public List<Guid> Played { get; set; } = [];
+
+    /// <summary>From when it was dealt until its result was in.</summary>
+    public DateTimeOffset? BeganAt { get; set; }
+    public DateTimeOffset? EndedAt { get; set; }
 }
 
 /// <summary>
@@ -59,7 +66,7 @@ internal static class Diary
     public const int MaxKeepsakes = 24;
 
     /// <returns>What was written, or null for a round that was called off.</returns>
-    public static RoundNote? Write(ParlorState s, IParlorRound round)
+    public static RoundNote? Write(ParlorState s, IParlorRound round, DateTimeOffset now)
     {
         var (moments, keepsakes) = round switch
         {
@@ -82,7 +89,7 @@ internal static class Diary
         // Called off: there's nothing to tell.
         if (round is BlendRound { Outcome: BlendOutcome.CalledOff } or ButlerRound { Outcome: ButlerOutcome.CalledOff } or HouseRound { Outcome: HouseOutcome.CalledOff }) return null;
 
-        var note = new RoundNote { Round = s.Round, GameId = s.GameId!, Winners = Winners(s), Moments = moments };
+        var note = new RoundNote { Round = s.Round, GameId = s.GameId!, Winners = Winners(s), Moments = moments, Played = round.Seats.Where(x => !x.IsBot).Select(x => x.SeatId).ToList(), BeganAt = s.BeganAt, EndedAt = now };
         s.Notes.Add(note);
         foreach (var k in keepsakes)
         {
