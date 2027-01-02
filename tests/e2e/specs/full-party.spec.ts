@@ -117,7 +117,9 @@ test('a full dinner party: join, play three acts, accuse, reveal and vote', asyn
   await expect(stage.getByRole('heading', { name: /Act One/ })).toBeVisible()
   await stage.screenshot({ path: `${SHOTS}/05-stage-cinematic.png` })
   await hostNext(stage, 'Start mingling')
-  await expect(stage.getByRole('heading', { name: 'The Silver Candlestick' })).toBeVisible()
+  // The TV shows the newest two in full and names the rest.
+  await expect(stage.locator('article')).toHaveCount(2)
+  await expect(stage.getByTestId('earlier-evidence')).toContainText('The Silver Candlestick')
   await expect(stage.getByText(/\d+:\d\d/).first()).toBeVisible()
   await stage.screenshot({ path: `${SHOTS}/06-stage-mingle.png` })
   await alice.getByRole('button', { name: 'Guide' }).click()
