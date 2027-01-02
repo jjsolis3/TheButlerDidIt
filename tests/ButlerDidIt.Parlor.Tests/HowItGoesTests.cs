@@ -65,6 +65,17 @@ public class HowItGoesTests
     }
 
     [Fact]
+    public void Every_game_can_be_read_about_before_there_is_a_party()
+    {
+        // The parlor games' own page (#194). Nobody Leaves This House is in it too, though it explains itself at the table.
+        var all = ParlorGames.All.Select(HowItGoes.ForThePage).ToList();
+        Assert.Equal(ParlorGames.All.Select(g => g.Id), all.Select(h => h.Key));
+        Assert.Equal(all.Count, all.Select(h => h.Aim).Distinct().Count());
+        Assert.All(all, h => Assert.InRange(h.Steps.Count, 3, HowItGoes.MaxSteps));
+        Assert.Null(HowItGoes.For(ParlorGames.NobodyLeaves, 6, RingStyle.Everyone));
+    }
+
+    [Fact]
     public void Nobody_reads_it_twice_in_an_evening_but_another_way_to_play_is_another_game()
     {
         var s = Do(Evening(3), Pick(ParlorGames.RingForService));

@@ -1634,6 +1634,13 @@ export interface ParlorGame {
   hasBots: boolean
 }
 
+/** A game in the list of them all (#194; C# ParlorGameSummary), with what it asks of you */
+export interface ParlorGameSummary extends ParlorGame {
+  /** What winning looks like */
+  aim: string
+  steps: string[]
+}
+
 export type ParlorPhase = 'lobby' | 'playing' | 'finished'
 export type Pace = 'normal' | 'quick' | 'relaxed' | 'noClock'
 export type RelayStage = 'passing' | 'reveal' | 'scores'

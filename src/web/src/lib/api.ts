@@ -58,7 +58,7 @@ import type {
   Tone,
   UsageReport,
   ParlorDeckDetail,
-  ParlorGame,
+  ParlorGameSummary,
   ParlorRecapPage,
   ParlorRecapSharing,
   ParlorSeason,
@@ -209,7 +209,7 @@ export const api = {
     answering: AnswerRule = 'anyone',
     printHandouts = false,
   ) => request<PartyInfo>('POST', '/api/parties/escape', { roomId, mode, puzzles, puzzleSet, useAi, minutes, difficulty, answering, printHandouts }),
-  parlorGames: () => request<ParlorGame[]>('GET', '/api/parlor-games'),
+  parlorGames: () => request<ParlorGameSummary[]>('GET', '/api/parlor-games'),
   /** `useAi`: the butler hosts (#168), if there's an AI for it. */
   createParlorParty: (rating: ContentRating, mode: PartyMode, deckId: string | null, useAi: boolean) =>
     request<PartyInfo>('POST', '/api/parties/parlor', { rating, mode, deckId, useAi }),

@@ -189,6 +189,11 @@ export default function EscapeLanding() {
         <Link to="/mystery" className="text-accent underline">
           Murder mysteries
         </Link>
+        . Or something shorter?{' '}
+        <Link to="/parlor" className="text-accent underline">
+          Parlor games
+        </Link>
+        .
       </p>
     </Shell>
   )

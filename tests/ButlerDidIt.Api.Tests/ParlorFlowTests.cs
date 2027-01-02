@@ -933,6 +933,7 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
     {
         var games = GameJson.Deserialize<List<ParlorGameSummary>>(await app.CreateClient().GetStringAsync("/api/parlor-games"));
         Assert.Equal(ParlorGames.All.Select(g => (g.Id, g.Title, g.AdultsOnly, g.HasBots)), games.Select(g => (g.Id, g.Title, g.AdultsOnly, g.HasBots)));
+        Assert.All(games, g => Assert.True(g.Aim.Length > 0 && g.Steps.Count >= 3, $"{g.Title} has no rules to read")); // #194
 
         // The other games' plans don't give them (#161): the host is told, and an evening already made carries on.
         await app.CreateClient().PostAsJsonAsync("/api/auth/register", new RegisterRequest("owner@example.com", "password123", "Owner")); // the first account is the admin

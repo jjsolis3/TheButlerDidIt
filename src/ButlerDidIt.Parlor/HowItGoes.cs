@@ -17,6 +17,17 @@ public sealed record HowItGoes(string Key, string Aim, IReadOnlyList<string> Ste
     public const int MaxSteps = 4;
 
     /// <summary>
+    /// For reading at leisure, before there's a party (#194): every game the usual way, with a good few people. The one that
+    /// explains itself at the table is explained here too.
+    /// </summary>
+    public static HowItGoes ForThePage(ParlorGame game) => For(game, people: 6, RingStyle.Everyone) ?? new(game.Id, "Find out who did it before the storm is over. If it was you, don't get caught.",
+    [
+        "Your phone gives you a secret card: guest, culprit, inspector or housekeeper. It says what you can do and how you win.",
+        "At night everybody taps a name, whoever they are. In the morning the TV says what has been stolen, and who was locked in the cellar.",
+        "By day you talk it over, out loud, and vote. Most votes goes to the cellar too, and the TV says who they were.",
+    ]);
+
+    /// <summary>
     /// The explanation for a game with this many people, or null for one that explains itself. Nobody Leaves This House
     /// does: everybody has to read the card on their phone anyway, and only then does the first night begin.
     /// </summary>
