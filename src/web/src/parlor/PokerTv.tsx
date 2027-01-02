@@ -1,7 +1,8 @@
 import { Button } from '../components/ui'
 import type { ParlorStageView, PokerSeatView, PokerView } from '../lib/types'
-import { BotMark, ChipCount, LastHandButton } from './CardPages'
-import { handTitle, pokerOutcome, pokerStatus } from './cardText'
+import { Blinds, Latecomers } from './CardNight'
+import { BotMark, ChipCount, HostButtons } from './CardPages'
+import { handTitle, knockoutLine, pokerOutcome, pokerStatus } from './cardText'
 import { ParlorClock } from './ParlorClock'
 import { CardSlot, PlayingCard } from './PlayingCard'
 import { RemovePlayer, type Act } from './RemovePlayer'
@@ -13,17 +14,17 @@ import { useStepSeconds } from './useStepSeconds'
  */
 export function PokerTv({ stage, game, act }: { stage: ParlorStageView; game: PokerView; act: Act }) {
   const seconds = useStepSeconds(stage)
-  const late = stage.players.filter((p) => !p.inRound)
   const over = game.stage === 'handOver'
   const up = game.players.find((p) => p.seatId === game.up)
   const outcome = over ? pokerOutcome(game) : null
+  const { night } = game
   const few = game.players.length <= 6 // room for larger cards
   return (
     <section data-testid="poker-tv" data-stage={game.stage}>
       <div className="flex flex-wrap items-start justify-between gap-6">
         <div>
           <p className="text-lg text-muted">
-            {handTitle(game)} · Blinds {game.smallBlind} and {game.bigBlind}
+            {handTitle(game)} · <Blinds stage={stage} game={game} />
           </p>
           <div role="status">
             <h1 className="font-display text-5xl leading-tight lining-nums">{outcome ? outcome.title : `${up?.name}'s turn`}</h1>
@@ -32,9 +33,15 @@ export function PokerTv({ stage, game, act }: { stage: ParlorStageView; game: Po
                 {line}
               </p>
             ))}
+            {night?.knockouts.map((k) => (
+              <p key={k.name} className="text-2xl" data-testid="knockout">
+                💥 {knockoutLine(k)}
+              </p>
+            ))}
           </div>
           {over && seconds !== null && (
             <p className="mt-1 text-xl text-muted">
+              {night?.waiting && 'Whoever is out can still come back, with their phone. '}
               {game.last ? 'The scores' : 'The next hand'} in {seconds}
             </p>
           )}
@@ -59,20 +66,13 @@ export function PokerTv({ stage, game, act }: { stage: ParlorStageView; game: Po
       </ul>
 
       {act && (
-        <div className="mt-6 flex flex-wrap gap-4">
-          {over ? (
-            <Button className="px-6 py-3 text-lg" onClick={() => act('HostNextHand', stage.round, game.hand)}>
-              {game.last ? 'See the scores' : 'Next hand'}
-            </Button>
-          ) : (
-            <Button variant="ghost" onClick={() => act('ParlorCallTime')} disabled={seconds === 0 || up?.bot}>
-              {seconds === 0 ? 'Time’s up…' : up?.bot ? `${up.name} is thinking…` : `Time's up for ${up?.name}`}
-            </Button>
-          )}
-          {!game.last && <LastHandButton round={stage.round} act={act} />}
-        </div>
+        <HostButtons stage={stage} game={game} over={over} act={act}>
+          <Button variant="ghost" onClick={() => act('ParlorCallTime')} disabled={seconds === 0 || up?.bot}>
+            {seconds === 0 ? 'Time’s up…' : up?.bot ? `${up.name} is thinking…` : `Time's up for ${up?.name}`}
+          </Button>
+        </HostButtons>
       )}
-      {late.length > 0 && <p className="mt-4 text-sm text-muted">In from the next round: {late.map((p) => p.name).join(', ')}</p>}
+      <Latecomers stage={stage} arriving={night?.arriving} open={night && night.openFor > 0} />
     </section>
   )
 }

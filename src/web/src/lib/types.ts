@@ -1123,6 +1123,14 @@ export interface ParlorDefaults {
   blackjackHands: number | null
   blackjackDecks: number
   pokerHands: number | null
+  /** Who picks what's played next (#196) */
+  nextBy: NextBy
+  /** A whole night of it, and the number of hands doesn't matter */
+  blackjackNight: boolean
+  pokerNight: boolean
+  pokerNightMinutes: number
+  /** At a poker night, whoever is out early can come back once */
+  pokerSecondChance: boolean
 }
 
 /**
@@ -1666,7 +1674,10 @@ export interface EscapeInsights {
 
 // ---- Parlor games (#156): mirrors ButlerDidIt.Parlor/Engine/ParlorViews.cs
 
-/** A parlor game: its name and rules come from the server, which is the one place they're written. */
+/**
+ * A parlor game: its name and rules come from the server, which is the one place they're written. With the game on the TV
+ * comes what the programme goes by (`mood`, `breaksTheIce`), which no screen needs.
+ */
 export interface ParlorGame {
   id: string
   title: string
@@ -1678,6 +1689,8 @@ export interface ParlorGame {
   adultsOnly: boolean
   /** The app can play for empty chairs (#181) */
   hasBots: boolean
+  /** It can fill a whole evening (#196): a poker tournament, or blackjack for as long as anybody likes */
+  hasNights: boolean
 }
 
 /** A game in the list of them all (#194; C# ParlorGameSummary), with what it asks of you */
@@ -1793,6 +1806,18 @@ export interface ParlorStageView {
   between: BetweenView | null
   eights: EightsView | null
   cheat: CheatView | null
+  /** A card table is having a break (`on`), or is about to (#196). `nobody`: everyone has stepped away */
+  break: { on: boolean; nobody: boolean } | null
+  /** Who decides what's next (#196) */
+  nextBy: NextBy
+  /** The vote for the next game, while it's on and once it's counted. Only between rounds */
+  vote: VoteView | null
+  /** The line-up for the evening, when there is one. Only between rounds */
+  plan: PlanView | null
+  /** A group's records that the last round has just broken; at the end, all of tonight's */
+  records: RecordView[]
+  /** What everybody goes home with, once the evening is over: the winner's comes last */
+  titles: EveningTitle[]
   /** The standings of the host's season, tonight included (#167). Only between rounds and at the end; null without a season */
   season: SeasonView | null
   /** There's something for the recap to tell */
@@ -1800,6 +1825,49 @@ export interface ParlorStageView {
   /** The butler, when it hosts the evening (#168) */
   aiHost: AiHostView | null
   serverNow: string
+}
+
+export type NextBy = 'host' | 'vote' | 'programme'
+
+/** A vote for the next game (#196). Nobody sees what anybody likes before it's counted. */
+export interface VoteView {
+  /** Sent back with every tap */
+  number: number
+  /** What can be played with these people. Once it's counted with their hearts, and the winner first */
+  games: { id: string; title: string; icon: string; hearts: number | null }[]
+  voters: { seatId: string; name: string; voted: boolean }[]
+  counted: boolean
+  winner: string | null
+}
+
+/** The line-up for the evening (#196): what has been played, and then what's still to come. */
+export interface PlanView {
+  /** What they said they have */
+  minutes: number
+  /** About how long what's still to come will take */
+  left: number
+  /** `winners` is null while it's still to come */
+  games: { id: number; gameId: string; title: string; icon: string; minutes: number; winners: string[] | null }[]
+}
+
+/** The best anybody in a group has done at something (#196). `was` and `wasWho`: before tonight. */
+export interface RecordView {
+  icon: string
+  title: string
+  value: string
+  who: string[]
+  was: string | null
+  wasWho: string[] | null
+  on: string | null
+}
+
+export interface EveningTitle {
+  seatId: string
+  name: string
+  icon: string
+  title: string
+  /** What they got it for: "got 9 laughs" */
+  why: string
 }
 
 /** How the next game goes, and who has read it. `round` is sent back with every tap. */
@@ -1842,6 +1910,8 @@ export interface ParlorRecapView {
   rounds: { number: number; game: string; icon: string; winners: string[]; moments: { icon: string; text: string }[] }[]
   /** What the host left on the page. Their own preview has the rest too, with `shown: false` */
   keepsakes: KeepsakeView[]
+  /** What everybody went home with (#196) */
+  titles: { name: string; icon: string; title: string; why: string }[]
 }
 
 /** A drawing, or something someone said, with what it was about. */
@@ -1881,6 +1951,8 @@ export interface ParlorSeason {
   players: { name: string; points: number; evenings: number; wins: number }[]
   /** The seasons before, the latest first */
   past: { number: number; evenings: number; winners: string[]; points: number }[]
+  /** The best anybody has done, in all of its seasons (#196) */
+  records: RecordView[]
 }
 
 export interface ParlorPlayerView {
@@ -1991,6 +2063,27 @@ export interface ParlorPlayerScreen {
   eights: EightsHandView | null
   /** Cheat: the same */
   cheat: CheatHandView | null
+  /** A poker or blackjack night: whether this player can sit down, or step away. Null at any other time */
+  seat: TableSeatView | null
+  /** What this player gave their hearts to, or null while they haven't */
+  hearts: string[] | null
+  /** At the end: what they did better than on any evening before with this group */
+  bests: RecordView[]
+}
+
+/** At a poker or blackjack night people come and go (#196). */
+export interface TableSeatView {
+  /** Sent back with every tap */
+  round: number
+  /** There's a chair for them: they came late, or they had stepped away */
+  canSitDown: boolean
+  /** They're out, and can come back once, with this many chips */
+  againWith: number | null
+  canStepAway: boolean
+  /** They've said so, and get cards with the next hand */
+  coming: boolean
+  /** They're out for good, and that's where they came in */
+  place: number | null
 }
 
 /** A playing card: its rank, then its suit. "QS" is the queen of spades, and "TH" the ten of hearts. */
@@ -2019,6 +2112,16 @@ export interface BlackjackView {
   /** What they come to, once they're all there to see */
   houseTotal: number | null
   players: BlackjackSeatView[]
+  night: BlackjackNightView | null
+}
+
+/** A blackjack night (#196) goes on until the host stops it, and is scored every so many hands. */
+export interface BlackjackNightView {
+  /** Hands until the next score */
+  toGo: number
+  /** This hand was the last of them: `last` says how they went */
+  justScored: boolean
+  last: { seatId: string; name: string; won: number; points: number }[]
 }
 
 /** What a player could do now, and why: the answer to "CardsHint", for the one who asked. */
@@ -2045,8 +2148,12 @@ export interface BlackjackSeatView {
   change: number | null
   /** None once the cards are dealt: they're sitting this one out */
   hands: BlackjackHandView[]
-  /** Once the game is over: what it gave them */
+  /** Once the game is over: what it gave them. At a night of it, so far */
   points: number | null
+  /** A night of it: they've stepped away */
+  resting: boolean
+  /** A night of it: what they've won, or lost, since the last score */
+  soFar: number | null
 }
 
 export interface BlackjackHandView {
@@ -2098,6 +2205,27 @@ export interface PokerView {
   players: PokerSeatView[]
   /** Who won what, once the hand is over */
   pots: { chips: number; winners: string[]; hand: string | null }[]
+  night: PokerNightView | null
+}
+
+/** A poker night (#196): a tournament. */
+export interface PokerNightView {
+  level: number
+  /** When the blinds go up, with the first hand after that. Null during a break: the clock stands still */
+  levelEnds: string | null
+  /** The small blind after that */
+  nextSmall: number
+  /** How many levels latecomers can still sit down in, this one included */
+  openFor: number
+  /** Who gets cards with the next hand */
+  arriving: string[]
+  /** Who went out in the hand that has just been played */
+  knockouts: { name: string; by: string[] }[]
+  /** It's over, unless somebody who is out takes their second chance */
+  waiting: boolean
+  /** What the host picked for it: another night starts from the same */
+  minutes: number
+  secondChance: boolean
 }
 
 export interface PokerSeatView {
@@ -2125,6 +2253,10 @@ export interface PokerSeatView {
   out: boolean
   /** Once the game is over: what it gave them */
   points: number | null
+  /** A poker night: they've stepped away, and their hands are folded for them */
+  resting: boolean
+  /** A poker night: where they came in, when they're out */
+  place: number | null
 }
 
 /** For this player's own phone only. */

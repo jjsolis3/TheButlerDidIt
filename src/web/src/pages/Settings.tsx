@@ -5,8 +5,9 @@ import { api } from '../lib/api'
 import { ANSWER_RULES, BELLS, DIFFICULTIES, ESCAPE_MODES, MODES, PACES, PARLOR_MODES, TONES } from '../lib/partyOptions'
 import type { ContentRating, HostPreferences, ParlorDefaults, ParlorGameSummary } from '../lib/types'
 import { useMe } from '../lib/useMe'
-import { DECKS, HANDS, noEnd } from '../parlor/cardText'
+import { DECKS, HANDS, NIGHT_MINUTES, noEnd } from '../parlor/cardText'
 import { listOf } from '../parlor/houseText'
+import { NEXT_BY } from '../parlor/nextText'
 
 const SHELVES: { id: ContentRating; title: string }[] = [
   { id: 'mature', title: '🍷 Adults' },
@@ -58,8 +59,11 @@ function Toggle({ label, hint, checked, onChange }: { label: string; hint?: Reac
   )
 }
 
+/** What to pick for a whole night of it (#196), beside the numbers of hands. */
+const ALL_NIGHT = 'night'
+
 /** How many hands a card game can go on for, or until it's stopped. */
-const handsOf = (game: string) => [...HANDS[game].map((n) => ({ id: n as number | null, title: `${n}` })), { id: null, title: noEnd(game) }]
+const handsOf = (game: string, night: string) => [...HANDS[game].map((n) => ({ id: n as number | string | null, title: `${n}` })), { id: null, title: noEnd(game) }, { id: ALL_NIGHT, title: night }]
 
 /**
  * Party settings (#102): how a new party starts. The host page reads them, and its "Save these as my usual settings"
@@ -250,6 +254,10 @@ export default function Settings() {
             <Choice label="How long everyone gets" value={parlor.pace} options={PACES.map((p) => ({ id: p.id, title: p.title }))} onChange={(pace) => changeParlor({ pace })} />
             <p className="mt-2 text-xs text-muted">The TV starts from this, and from what's below. You can pick something else before every round.</p>
           </div>
+          <div>
+            <Choice label="Who picks what's next" value={parlor.nextBy} options={NEXT_BY.map((n) => ({ id: n.id, title: n.title }))} onChange={(nextBy) => changeParlor({ nextBy })} />
+            <p className="mt-2 text-xs text-muted">{NEXT_BY.find((n) => n.id === parlor.nextBy)?.body}</p>
+          </div>
           {games.length > 0 && (
             <>
               <Choice
@@ -258,14 +266,35 @@ export default function Settings() {
                 options={BELLS.map((b) => ({ id: b.id, title: b.title }))}
                 onChange={(bells) => changeParlor({ bells })}
               />
-              <Choice label={`Hands of ${nameOf('blackjack')}`} value={parlor.blackjackHands} options={handsOf('blackjack')} onChange={(blackjackHands) => changeParlor({ blackjackHands })} />
+              <Choice
+                label={`Hands of ${nameOf('blackjack')}`}
+                value={parlor.blackjackNight ? ALL_NIGHT : parlor.blackjackHands}
+                options={handsOf('blackjack', '🌙 All night, with a score every ten')}
+                onChange={(n) => changeParlor(n === ALL_NIGHT ? { blackjackNight: true } : { blackjackNight: false, blackjackHands: n as number | null })}
+              />
               <Choice
                 label={`Decks in ${nameOf('blackjack')}`}
                 value={parlor.blackjackDecks}
                 options={DECKS.map((n) => ({ id: n, title: `${n} decks` }))}
                 onChange={(blackjackDecks) => changeParlor({ blackjackDecks })}
               />
-              <Choice label={`Hands of ${nameOf('poker')}`} value={parlor.pokerHands} options={handsOf('poker')} onChange={(pokerHands) => changeParlor({ pokerHands })} />
+              <Choice
+                label={`Hands of ${nameOf('poker')}`}
+                value={parlor.pokerNight ? ALL_NIGHT : parlor.pokerHands}
+                options={handsOf('poker', '🏆 A poker night: a tournament')}
+                onChange={(n) => changeParlor(n === ALL_NIGHT ? { pokerNight: true } : { pokerNight: false, pokerHands: n as number | null })}
+              />
+              {parlor.pokerNight && (
+                <>
+                  <Choice label={`How long a ${nameOf('poker')} night takes, about`} value={parlor.pokerNightMinutes} options={NIGHT_MINUTES} onChange={(pokerNightMinutes) => changeParlor({ pokerNightMinutes })} />
+                  <Toggle
+                    label="A second chance at a poker night"
+                    hint="Whoever is out of chips early can come back, once."
+                    checked={parlor.pokerSecondChance}
+                    onChange={(pokerSecondChance) => changeParlor({ pokerSecondChance })}
+                  />
+                </>
+              )}
             </>
           )}
           <Toggle label="Hints in the card games" hint="Phones can say what to do next, and why. For who's learning." checked={parlor.hints} onChange={(hints) => changeParlor({ hints })} />

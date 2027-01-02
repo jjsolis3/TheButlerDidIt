@@ -356,7 +356,8 @@ public sealed record PokerView(PokerStage Stage, int Hand, int? Hands, bool Last
 /// <param name="Arriving">Who gets cards with the next hand.</param>
 /// <param name="Knockouts">Who went out in the hand that has just been played.</param>
 /// <param name="Waiting">It's over, unless somebody who is out takes their second chance.</param>
-public sealed record PokerNightView(int Level, DateTimeOffset? LevelEnds, int NextSmall, int OpenFor, IReadOnlyList<string> Arriving, IReadOnlyList<PokerKnockoutView> Knockouts, bool Waiting);
+/// <param name="Minutes">What the host picked for it, and <paramref name="SecondChance"/> too: another night starts from the same.</param>
+public sealed record PokerNightView(int Level, DateTimeOffset? LevelEnds, int NextSmall, int OpenFor, IReadOnlyList<string> Arriving, IReadOnlyList<PokerKnockoutView> Knockouts, bool Waiting, int Minutes, bool SecondChance);
 
 public sealed record PokerKnockoutView(string Name, IReadOnlyList<string> By);
 

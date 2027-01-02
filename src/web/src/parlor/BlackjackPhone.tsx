@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, ErrorText } from '../components/ui'
-import type { BlackjackSeatView, BlackjackTurnView, BlackjackView, ParlorStageView } from '../lib/types'
+import type { BlackjackNightView, BlackjackSeatView, BlackjackTurnView, BlackjackView, ParlorStageView } from '../lib/types'
 import { ChipCount, NextHandButton } from './CardPages'
 import { BLACKJACK_MOVES, BLACKJACK_RESULTS, count, handTitle, handTotal, houseTitle, isBlackjack, signed } from './cardText'
 import { HintButton } from './HintButton'
@@ -56,6 +56,7 @@ export function BlackjackPhone({ stage, game, turn, me, invoke }: { stage: Parlo
           <ChipCount n={mine.chips} />
         </span>
       </p>
+      {game.night && <NightSoFar night={game.night} mine={mine} />}
 
       {turn.canBet && <Bet mine={mine} least={turn.leastBet} timeUp={seconds === 0} onBet={(chips) => run('BlackjackBet', chips)} />}
       {game.stage === 'betting' && !turn.canBet && <p className="text-sm text-muted">{count(mine.bet ?? 0)} chips on this hand. The cards come when everyone has bet.</p>}
@@ -99,6 +100,23 @@ export function BlackjackPhone({ stage, game, turn, me, invoke }: { stage: Parlo
       {turn.canGoOn && <NextHandButton key={`next-${turn.hand}`} last={game.last} onPress={() => run('NextHand')} />}
       <ErrorText>{error}</ErrorText>
     </section>
+  )
+}
+
+/** A blackjack night (#196): how they're doing in these ten hands, or how the last ten went. */
+function NightSoFar({ night, mine }: { night: BlackjackNightView; mine: BlackjackSeatView }) {
+  const last = night.justScored ? night.last.find((p) => p.seatId === mine.seatId) : undefined
+  return night.justScored ? (
+    <p className={`rounded-xl border px-4 py-3 ${last?.points ? 'border-accent bg-accent/10' : 'border-line bg-surface'}`} data-testid="my-ten-hands">
+      {last?.points ? `That's ${last.points} ${last.points === 1 ? 'point' : 'points'} for you, with ${signed(last.won)}!` : 'No points for you this time. The next ten hands start from nothing.'}
+    </p>
+  ) : (
+    <p className="flex items-baseline justify-between text-sm text-muted">
+      <span>
+        These ten hands: <span className={(mine.soFar ?? 0) > 0 ? 'text-accent' : ''}>{signed(mine.soFar ?? 0)}</span>
+      </span>
+      <span>{night.toGo === 1 ? 'The score comes after this one' : `${night.toGo} to go`}</span>
+    </p>
   )
 }
 

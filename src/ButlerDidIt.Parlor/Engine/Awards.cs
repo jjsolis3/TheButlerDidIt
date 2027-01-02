@@ -19,7 +19,7 @@ public static class Awards
         ("🤝", "Good Sport", "played along with everything"),
         ("🐎", "The Dark Horse", "next time, watch out for this one"),
         ("🛋️", "Best Company", "it wouldn't have been the same evening without them"),
-        ("🎩", "Guest of Honor", "the best seat in the house is always theirs"),
+        ("🎩", "Guest of Honor", "always has the best seat in the house"),
         ("🥨", "Keeper of the Snacks", "somebody had to guard them"),
         ("🍀", "The Lucky Charm", "everybody near them did well"),
         ("👑", "Royalty in Disguise", "far too polite to win"),

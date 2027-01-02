@@ -16,12 +16,12 @@ const STEPS = [
   {
     icon: '🎲',
     title: 'Pick a game',
-    body: "The TV says how it goes the first time, and waits until everyone has read it. A round takes a few minutes, and nobody has to know it beforehand.",
+    body: "Or let everybody vote, or have a programme made for the time you have. The TV says how a game goes the first time, and waits until everyone has read it.",
   },
   {
     icon: '🏆',
     title: 'Play on',
-    body: 'Another round, or something else altogether. The scores add up all evening, and over a whole season if the same people come back.',
+    body: 'The scores add up all evening, and everybody goes home with a title of their own. If the same people come back, so do their points and their records.',
   },
 ]
 
@@ -123,6 +123,7 @@ export default function ParlorLanding() {
                   👥 {fewest(g)} to {g.maxPlayers} players
                 </span>
                 {g.hasBots && <span className="rounded-full border border-line px-2 py-1">🤖 Bots for empty chairs</span>}
+                {g.hasNights && <span className="rounded-full border border-line px-2 py-1">🌙 For a whole night, if you like</span>}
                 {g.adultsOnly && <span className="rounded-full border border-line px-2 py-1">🍷 Adults only</span>}
               </p>
               <details className="group mt-3">

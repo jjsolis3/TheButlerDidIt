@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Button, ErrorText } from '../components/ui'
 import type { ParlorStageView, PokerCardsView, PokerMove, PokerSeatView, PokerView } from '../lib/types'
+import { Blinds } from './CardNight'
 import { ChipCount, NextHandButton } from './CardPages'
-import { count, handTitle, pokerOutcome } from './cardText'
+import { count, handTitle, knockoutLine, pokerOutcome } from './cardText'
 import { HintButton } from './HintButton'
 import { ParlorClock } from './ParlorClock'
 import { CardSlot, PlayingCard } from './PlayingCard'
@@ -44,12 +45,24 @@ export function PokerPhone({ stage, game, cards, me, invoke }: { stage: ParlorSt
               {line}
             </p>
           ))}
+          {game.night?.knockouts.map((k) => (
+            <p key={k.name} className="text-sm">
+              💥 {knockoutLine(k)}
+            </p>
+          ))}
         </div>
         {!over && <ParlorClock seconds={seconds} />}
       </header>
 
+      {game.night && (
+        <p className="text-sm text-muted">
+          <Blinds stage={stage} game={game} />
+        </p>
+      )}
+
       {out ? (
-        <p className="rounded-xl border border-line bg-surface px-4 py-3 text-muted">You're out of chips, so you're out of this game. Watch the faces on the others!</p>
+        // At a poker night their place at the table says it, and whether they can come back.
+        !game.night && <p className="rounded-xl border border-line bg-surface px-4 py-3 text-muted">You're out of chips, so you're out of this game. Watch the faces on the others!</p>
       ) : (
         // Keyed on the hand, so new cards always start face down. Each key here says what it's for: two neighbours with the
         // same one, like hand 3 and turn 3, and React leaves old ones on the page (#172).

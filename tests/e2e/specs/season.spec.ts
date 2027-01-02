@@ -95,6 +95,7 @@ test('an evening ends with a recap to share, and its scores go on at the next on
   await expect(guest.getByTestId('recap-scores').locator('li')).toHaveCount(3)
   await expect(guest.getByTestId('recap-season')).toBeVisible()
   await expect(guest.getByTestId('recap-rounds')).toContainText('Doodle Relay')
+  await expect(guest.getByTestId('titles').getByRole('listitem')).toHaveCount(3) // what everybody went home with (#196)
   await expect(guest.getByRole('heading', { name: 'Worth keeping' })).toHaveCount(0)
 
   const saved = tv.waitForResponse((r) => r.url().includes('/keepsakes/') && r.request().method() === 'PUT')
@@ -124,6 +125,8 @@ test('an evening ends with a recap to share, and its scores go on at the next on
   await tv.goto('/')
   await tv.getByRole('button', { name: 'Hostess: account menu' }).click()
   await tv.getByRole('link', { name: 'My seasons' }).click()
+  await tv.getByText(/^📜 \d+ record/).click()
+  await expect(tv.getByRole('list', { name: 'Friday crew: the records' })).toContainText(/Ada|Ben|Cleo/) // (#196)
   const standings = tv.getByRole('list', { name: 'Friday crew: the standings' })
   await expect(standings.getByRole('listitem')).toHaveCount(3)
   await standings.getByRole('button', { name: 'Rename Cleo' }).click()

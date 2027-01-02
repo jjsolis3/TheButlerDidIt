@@ -50,7 +50,7 @@ public static partial class ParlorProjector
     private static PokerNightView Night(ParlorState s, PokerRound r, PokerNight n) => new(
         n.Level, r.Break is { Since: not null } ? null : n.LevelEnds, PokerNight.SmallBlind(n.Level + 1), Math.Max(0, PokerNight.OpenUntil + 1 - n.Level),
         n.Arriving.Select(x => s.FindPlayer(x)?.Name).OfType<string>().ToList(),
-        r.Knockouts.Select(k => new PokerKnockoutView(NameOf(r, k.SeatId), k.By.Select(x => NameOf(r, x)).ToList())).ToList(), Engine.Poker.IsWaiting(r));
+        r.Knockouts.Select(k => new PokerKnockoutView(NameOf(r, k.SeatId), k.By.Select(x => NameOf(r, x)).ToList())).ToList(), Engine.Poker.IsWaiting(r), n.Minutes, n.SecondChance);
 
     private static string Makes(PokerRound r, PokerPlayer p) => PokerHands.Best([.. p.Cards, .. r.Board.Take(r.Shown)]).Name;
 

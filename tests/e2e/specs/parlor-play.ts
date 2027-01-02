@@ -28,7 +28,8 @@ export async function joinAs(browser: Browser, code: string, name: string) {
   await page.getByLabel('Your name').fill(name)
   await page.getByRole('button', { name: 'Take my seat' }).click()
   await page.waitForURL(`**/play/${code}`)
-  await expect(page.getByText(`You're in, ${name}.`)).toBeVisible()
+  // At a poker or blackjack night (#196) there may be a chair for them right away.
+  await expect(page.getByText(`You're in, ${name}.`).or(page.getByTestId('table-seat'))).toBeVisible()
   return page
 }
 

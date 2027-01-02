@@ -15,6 +15,12 @@ export function useStepSeconds(stage: ParlorStageView): number | null {
   return useCountdown(timer)
 }
 
+/** Seconds until something that has a clock of its own, in the server's time: the blinds of a poker night. */
+export function useSecondsUntil(endsAt: string | null, serverNow: string): number | null {
+  const timer = useMemo<TimerView | null>(() => (endsAt ? { serverNow, endsAt, paused: false, pausedRemainingSeconds: null } : null), [endsAt, serverNow])
+  return useCountdown(timer)
+}
+
 /**
  * Time's up: hand in whatever is there. The server waits a few seconds for it, so if the connection has just dropped, keep
  * trying until the next thing to do replaces this one.

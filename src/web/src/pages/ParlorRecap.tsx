@@ -6,6 +6,7 @@ import { api } from '../lib/api'
 import { PARLOR_PALETTE, usePalette } from '../lib/theme'
 import type { ParlorRecapPage } from '../lib/types'
 import { useNoIndex } from '../lib/useNoIndex'
+import { EveningTitles } from '../parlor/EveningTitles'
 import { KeepsakeCard } from '../parlor/KeepsakeCard'
 import { whoWon } from '../parlor/whoWon'
 
@@ -92,6 +93,12 @@ export default function ParlorRecap() {
           </Section>
         )}
       </div>
+
+      {r.titles.length > 0 && (
+        <Section title="What everybody went home with">
+          <EveningTitles titles={r.titles} large />
+        </Section>
+      )}
 
       {r.keepsakes.length > 0 && (
         <Section title="Worth keeping">

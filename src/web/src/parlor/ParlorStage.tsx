@@ -21,6 +21,7 @@ import { ButlerLine } from './ButlerLine'
 import { ButlerResult } from './ButlerPages'
 import { ButlerTv } from './ButlerTv'
 import { CardGameResult } from './CardPages'
+import { BreakNote } from './CardNight'
 import { CheatTv } from './CheatTv'
 import { usualTables, type CardTable } from './cardText'
 import { EightsTv } from './EightsTv'
@@ -48,6 +49,8 @@ import { SlipTv } from './SlipTv'
 import { TableChoice } from './TableChoice'
 import { useGameSounds } from './useGameSounds'
 import { useStepSeconds } from './useStepSeconds'
+import { EveningTitles, NewRecords } from './EveningTitles'
+import { NextByChoice, PlanTv, VoteTv } from './WhatsNext'
 import { WitResult } from './WitPages'
 import { WitTv } from './WitTv'
 import { whoWon } from './whoWon'
@@ -139,6 +142,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
         {stage.aiHost && <ButlerLine host={stage.aiHost} inPlay={playing} muted={muted} raised={!!watcher} />}
         {stage.rules && <RulesTv rules={stage.rules} act={act} />}
         {joining && <Lobby stage={stage} info={info} people={people} act={act} />}
+        {playing && <BreakNote stage={stage} large />}
         {relay?.stage === 'passing' && <Passing stage={stage} relay={relay} act={act} />}
         {relay?.stage === 'reveal' && <Reveal round={stage.round} relay={relay} act={act} />}
         {stage.flock && stage.flock.stage !== 'scores' && <FlockTv stage={stage} flock={stage.flock} act={act} />}
@@ -168,9 +172,19 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
               {stage.house && <HouseResult house={stage.house} />}
               {stage.pinch && <PinchResult pinch={stage.pinch} />}
               {stage.between && <BetweenResult between={stage.between} />}
+              {stage.records.length > 0 && (
+                <div className="mb-8">
+                  <NewRecords records={stage.records} large />
+                </div>
+              )}
               <h1 className="font-display mb-5 text-5xl">Scores so far</h1>
               <Scoreboard players={stage.players} large />
             </section>
+            {!act && (stage.vote || stage.nextBy === 'programme') && (
+              <section>
+                <UpNext stage={stage} pace={stage.pace} />
+              </section>
+            )}
             {act && (
               <section>
                 <StartRound stage={stage} people={people} act={act} again>
@@ -183,12 +197,16 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
           </div>
         )}
         {stage.phase === 'finished' && (
-          <section className={`mx-auto text-center ${stage.season ? 'max-w-5xl' : 'max-w-2xl'}`}>
+          <section className="mx-auto max-w-5xl text-center">
             <p className="text-7xl" aria-hidden>
               🏆
             </p>
             <h1 className="font-display mt-4 mb-8 text-5xl">{whoWon(stage.players)}</h1>
-            <div className={`grid items-start gap-8 text-left ${stage.season ? 'lg:grid-cols-2' : ''}`}>
+            <div className="mb-8 space-y-6 text-left">
+              {stage.titles.length > 0 && <EveningTitles titles={stage.titles} large slowly />}
+              <NewRecords records={stage.records} large />
+            </div>
+            <div className={`mx-auto grid items-start gap-8 text-left ${stage.season ? 'lg:grid-cols-2' : 'max-w-2xl'}`}>
               <Scoreboard players={stage.players} large />
               {stage.season && <SeasonTable season={stage.season} large />}
             </div>
@@ -239,6 +257,10 @@ function Lobby({ stage, info, people, act }: { stage: ParlorStageView; info: Par
           <div className="mt-10">
             <StartRound stage={stage} people={people} act={act} />
           </div>
+        ) : stage.vote || stage.nextBy === 'programme' ? (
+          <div className="mt-8">
+            <UpNext stage={stage} pace={stage.pace} />
+          </div>
         ) : (
           <p className="mt-8 text-muted">The host starts the first game.</p>
         )}
@@ -259,10 +281,23 @@ function Lobby({ stage, info, people, act }: { stage: ParlorStageView; info: Par
   )
 }
 
-/** Pick a game and how long everyone gets. The next round starts from the last one's choices. `children` go beside the start button. */
+/** The vote, or the programme: whichever it is that says what's next (#196). */
+function UpNext({ stage, pace, act }: { stage: ParlorStageView; pace: Pace; act?: Act }) {
+  return stage.vote ? <VoteTv vote={stage.vote} lobby={stage.phase === 'lobby'} act={act} /> : stage.nextBy === 'programme' ? <PlanTv stage={stage} pace={pace} act={act} /> : null
+}
+
+/**
+ * Pick a game and how long everyone gets. The next round starts from the last one's choices. `children` go beside the start button.
+ * When the room votes or there's a programme (#196), that says what's next: the other games are a tap away, and nothing can
+ * be started while it's still open.
+ */
 function StartRound({ stage, people, act, again = false, children }: { stage: ParlorStageView; people: Person[]; act: NonNullable<Act>; again?: boolean; children?: ReactNode }) {
   const [games, setGames] = useState<ParlorGame[]>([])
-  const [picked, setPicked] = useState<string | null>(stage.game?.id ?? null)
+  const decided = stage.vote?.winner ?? (stage.nextBy === 'programme' ? (stage.plan?.games.find((g) => g.winners === null)?.gameId ?? null) : null)
+  const open = stage.vote ? !stage.vote.counted : stage.nextBy === 'programme' && !stage.plan
+  // What the host picks is instead of something. When that changes, so does what's next.
+  const [picked, setPicked] = useState<{ id: string; insteadOf: string | null } | null>(null)
+  const [choosing, setChoosing] = useState(false)
   // The host's usual settings (#194), until tonight says otherwise: what was played last, and then what they pick here.
   // The three are kept apart, so settings that arrive late never undo a choice.
   const [usual, setUsual] = useState<ParlorDefaults | null>(null)
@@ -272,13 +307,23 @@ function StartRound({ stage, people, act, again = false, children }: { stage: Pa
   const [pickedPace, setPace] = useState<Pace | null>(stage.round > 0 ? stage.pace : null)
   const pace = pickedPace ?? usual?.pace ?? 'normal'
   // The card games have a table to choose (#173). Another game of the same starts from the last one's.
-  const [pickedTables, setTables] = useState<Record<string, CardTable>>(() => {
+  const [pickedTables, setTables] = useState<Record<string, Partial<CardTable>>>(() => {
     const played = stage.blackjack ?? stage.poker ?? stage.eights ?? stage.cheat
     if (!played || !stage.game) return {}
-    const { hands, hints, players } = played
-    return { [stage.game.id]: { hands, hints, decks: stage.blackjack?.decks ?? 6, bots: players.filter((p) => p.bot).length } }
+    const night = (stage.blackjack ?? stage.poker)?.night != null
+    const tournament = stage.poker?.night
+    return {
+      [stage.game.id]: {
+        night,
+        ...(!night && { hands: played.hands }),
+        hints: played.hints,
+        ...(tournament && { minutes: tournament.minutes, secondChance: tournament.secondChance }),
+        ...(stage.blackjack && { decks: stage.blackjack.decks }),
+        bots: played.players.filter((p) => p.bot).length,
+      },
+    }
   })
-  const tables: Record<string, CardTable> = { ...usualTables(usual), ...pickedTables }
+  const usually = usualTables(usual)
   const [pickedBells, setBells] = useState<RingStyle | null>(stage.ring?.style ?? null)
   const bells = pickedBells ?? usual?.bells ?? 'everyone'
   // Nobody has to wait for a phone that isn't there (#188). The host can still deal them in.
@@ -287,31 +332,58 @@ function StartRound({ stage, people, act, again = false, children }: { stage: Pa
     // Blackjack and Poker are for grown-ups (#165): a Family party doesn't get to see them.
     api.parlorGames().then((all) => setGames(all.filter((g) => !g.adultsOnly || stage.rating === 'mature')), () => {})
   }, [stage.rating])
-  const game = games.find((g) => g.id === picked) ?? games[0]
+  const find = (id?: string | null) => games.find((g) => g.id === id)
+  const game = (picked?.insteadOf === decided ? find(picked.id) : undefined) ?? find(decided) ?? find(stage.game?.id) ?? games[0]
   if (!game) return null
   const away = people.filter((p) => !p.online && p.awayFor >= AWAY_SECONDS)
   const without = leaveOut ? away.map((p) => p.seatId) : []
   const ready = stage.players.filter((p) => !without.includes(p.seatId)).length
-  const table: CardTable | undefined = tables[game.id]
+  const table: CardTable | undefined = usually[game.id] && { ...usually[game.id], ...pickedTables[game.id] }
   const chairs = game.hasBots ? Math.max(game.maxPlayers - Math.max(ready, 1), 0) : 0
   const bots = table ? Math.min(table.bots, chairs) : 0
   // Bots don't play by themselves.
   const missing = Math.max(game.minPlayers - ready - bots, ready === 0 ? 1 : 0)
   const start = () => act('ParlorStartWith', game.id, pace, { table: table ? { ...table, bots } : null, bells, without, explain: true })
 
+  const nextBy = <NextByChoice nextBy={stage.nextBy} act={act} />
+  const upNext = <UpNext stage={stage} pace={pace} act={act} />
+  if (open)
+    return (
+      <div className="max-w-5xl space-y-5">
+        {nextBy}
+        {upNext}
+        {children}
+      </div>
+    )
   return (
     <div className="max-w-5xl space-y-5">
-      {/* Names only, and how the picked one plays below: with all the games there are, the start button has to stay on the TV. */}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-2" role="radiogroup" aria-label="Game">
-        {games.map((g) => (
-          <label key={g.id} className={`font-display flex cursor-pointer items-center rounded-xl border px-4 py-3 text-xl ${g.id === game.id ? 'border-accent bg-accent/10' : 'border-line bg-surface'}`}>
-            <input type="radio" name="parlor-game" className="sr-only" checked={g.id === game.id} onChange={() => setPicked(g.id)} />
-            {g.icon} {g.title}
-          </label>
-        ))}
-      </div>
+      {nextBy}
+      {/* What came out of the vote is short, and comes first. A programme is a list, and goes under the button that starts what's on it. */}
+      {stage.vote && upNext}
+      {decided && !choosing ? (
+        <button className="min-h-11 text-sm text-muted underline hover:text-ink" onClick={() => setChoosing(true)}>
+          Play something else first
+        </button>
+      ) : (
+        // Names only, and how the picked one plays below: with all the games there are, the start button has to stay on the TV.
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-2" role="radiogroup" aria-label="Game">
+          {games.map((g) => (
+            <label key={g.id} className={`font-display flex cursor-pointer items-center rounded-xl border px-4 py-3 text-xl ${g.id === game.id ? 'border-accent bg-accent/10' : 'border-line bg-surface'}`}>
+              <input type="radio" name="parlor-game" className="sr-only" checked={g.id === game.id} onChange={() => setPicked({ id: g.id, insteadOf: decided })} />
+              {g.icon} {g.title}
+            </label>
+          ))}
+        </div>
+      )}
       <div className="min-h-24 rounded-xl border border-accent/50 bg-accent/5 px-5 py-4" data-testid="how-it-plays" role="status">
-        <p className="text-lg">{game.summary}</p>
+        <p className="text-lg">
+          {decided && !choosing && (
+            <span className="font-display mr-2 text-xl whitespace-nowrap">
+              {game.icon} {game.title}
+            </span>
+          )}
+          {game.summary}
+        </p>
         <p className="mt-1 text-sm text-muted">
           {game.minPlayers} to {game.maxPlayers} players
         </p>
@@ -338,9 +410,10 @@ function StartRound({ stage, people, act, again = false, children }: { stage: Pa
       <DeckChoice stage={stage} act={act} />
       <SeasonChoice stage={stage} act={act} />
       <ButlerChoice stage={stage} act={act} />
-      <div className="flex flex-wrap items-center gap-4">
+      {/* However much there is to choose above it, the button is on the TV. */}
+      <div className="sticky bottom-0 z-10 -mx-2 flex flex-wrap items-center gap-4 rounded-t-xl bg-bg/90 px-2 py-3">
         <Button className="px-8 py-3 text-lg" disabled={missing > 0} onClick={start}>
-          {again && game.id === stage.game?.id ? 'Play another round' : `Start ${game.title}`}
+          {table?.night ? `Start ${game.title} night` : again && game.id === stage.game?.id ? 'Play another round' : `Start ${game.title}`}
         </Button>
         {children}
       </div>
@@ -350,6 +423,7 @@ function StartRound({ stage, people, act, again = false, children }: { stage: Pa
           {game.hasBots && ready > 0 && ' Or let bots have the empty chairs.'}
         </p>
       )}
+      {!stage.vote && upNext}
     </div>
   )
 }
