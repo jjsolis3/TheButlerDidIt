@@ -65,9 +65,18 @@ test('an evening ends with a recap to share, and its scores go on at the next on
   // Each phone asks what they thought of what they played (#194): a tap is the whole answer.
   const rate = phones[0].getByTestId('rate-games')
   await expect(rate.getByRole('heading', { name: 'How was it?' })).toBeVisible()
-  const rated = phones[0].waitForResponse((r) => r.url().endsWith('/api/seat/parlor-feedback') && r.request().method() === 'POST')
-  await rate.getByRole('radiogroup', { name: 'Stars for Doodle Relay' }).getByRole('radio', { name: '4 stars' }).tap()
+  // Somebody who changes their mind while the first tap is still on its way: the last one is the one that's kept.
+  const rating = (r: { postDataJSON: () => { rating: number } }) => r.postDataJSON().rating
+  await phones[0].route('**/api/seat/parlor-feedback', async (route) => {
+    if (route.request().method() === 'POST' && rating(route.request()) === 2) await new Promise((r) => setTimeout(r, 700))
+    await route.continue()
+  })
+  const rated = phones[0].waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/api/seat/parlor-feedback') && rating(r.request()) === 4)
+  const stars = rate.getByRole('radiogroup', { name: 'Stars for Doodle Relay' })
+  await stars.getByRole('radio', { name: '2 stars' }).tap()
+  await stars.getByRole('radio', { name: '4 stars' }).tap()
   expect((await rated).ok()).toBeTruthy()
+  await phones[0].waitForTimeout(800) // time enough for the slow one, had it been overtaken
   await expect(rate.getByRole('heading', { name: 'Thanks for rating!' })).toBeVisible()
   await phones[0].screenshot({ path: `${SHOTS}/105-season-phone.png`, fullPage: true })
   await phones[0].reload()
