@@ -21,12 +21,33 @@ public sealed partial class PartyHub
 
     /// <summary>
     /// The host starts a round with everything there is to choose: the card games' table (#173, #181), who gets to answer in
-    /// Ring for Service (#186), and who sits it out because their phone is away (#188).
+    /// Ring for Service (#186), who sits it out because their phone is away (#188), and whether it's explained first (#191).
     /// </summary>
     public async Task ParlorStartWith(string code, string gameId, Pace pace, RoundChoices choices)
     {
         var party = await RequireHostParty(code);
-        await parlor.ExecuteAsync(party.Id, now => new StartRound(now, gameId, pace, choices.Table, choices.Bells, choices.Without));
+        await parlor.ExecuteAsync(party.Id, now => new StartRound(now, gameId, pace, choices.Table, choices.Bells, choices.Without, choices.Explain));
+    }
+
+    /// <summary>A player has read how the next game goes (#191). It begins when everybody has.</summary>
+    public async Task ParlorHaveRead(int round)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new HaveReadRules(now, seatId, round));
+    }
+
+    /// <summary>The host starts it without waiting for the last ones to have read it.</summary>
+    public async Task ParlorBeginAnyway(string code, int round)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new BeginAnyway(now, round));
+    }
+
+    /// <summary>The host goes back to the picker, now that they've read how it goes.</summary>
+    public async Task ParlorPickAnother(string code, int round)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new PickAnotherGame(now, round));
     }
 
     /// <summary>The host goes on without somebody whose phone is away, until this round is over (#188).</summary>
@@ -517,4 +538,4 @@ public sealed partial class PartyHub
 }
 
 /// <summary>What a host can choose when a round starts. Everything has a usual answer, so a page sends only what its game asks about.</summary>
-public sealed record RoundChoices(CardTable? Table = null, RingStyle Bells = RingStyle.Everyone, IReadOnlyList<Guid>? Without = null);
+public sealed record RoundChoices(CardTable? Table = null, RingStyle Bells = RingStyle.Everyone, IReadOnlyList<Guid>? Without = null, bool Explain = false);

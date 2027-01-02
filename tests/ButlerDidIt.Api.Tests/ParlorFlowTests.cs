@@ -829,6 +829,47 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_game_is_explained_first_and_dealt_once_it_has_been_read()
+    {
+        var (_, cookie, party) = await EveningAsync();
+        await using var tv = await app.ConnectAsync(cookie: cookie);
+        var phones = new List<HubConnection>();
+        try
+        {
+            foreach (var name in new[] { "Ada", "Ben", "Cleo" }) phones.Add(await app.ConnectAsync((await JoinAsync(party.Code, name)).Token));
+            Task<ParlorStageView> View() => tv.InvokeAsync<ParlorStageView>("WatchParty", party.Code);
+            Task Start(ParlorGame game) => tv.InvokeAsync("ParlorStartWith", party.Code, game.Id, Pace.Quick, new RoundChoices(Explain: true));
+
+            await Start(ParlorGames.FlockTogether);
+            var view = await View();
+            Assert.Equal((ParlorGames.FlockTogether.Id, 1, 3), (view.Rules!.Game.Id, view.Rules.Round, view.Rules.Readers.Count(r => !r.Ready)));
+            Assert.Null(view.Flock); // no question until it's dealt
+
+            // The host picks another game after all. A tap that was on its way for the first one counts for nothing.
+            await phones[0].InvokeAsync("ParlorHaveRead", 1);
+            await tv.InvokeAsync("ParlorPickAnother", party.Code, 1);
+            Assert.Null((await View()).Rules);
+            await phones[1].InvokeAsync("ParlorHaveRead", 1);
+            await Start(ParlorGames.BlendIn);
+            Assert.All((await View()).Rules!.Readers, r => Assert.False(r.Ready));
+
+            // Everybody but one has read it, and the host won't wait. The last tap, a moment too late, is no harm.
+            foreach (var phone in phones.Take(2)) await phone.InvokeAsync("ParlorHaveRead", 1);
+            Assert.Equal((2, true), ((await View()).Rules!.Readers.Count(r => r.Ready), (await View()).Blend is null));
+            await tv.InvokeAsync("ParlorBeginAnyway", party.Code, 1);
+            await phones[2].InvokeAsync("ParlorHaveRead", 1);
+            view = await View();
+            Assert.Null(view.Rules);
+            Assert.NotNull(view.Blend);
+
+        }
+        finally
+        {
+            foreach (var phone in phones) await phone.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task Blackjack_and_poker_are_refused_at_a_family_party()
     {
         var (_, cookie, party) = await EveningAsync();
@@ -854,7 +895,7 @@ public class ParlorFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
             ("FlockHide", [party.Code, 0, 1, true]),
             ("BlendHide", [party.Code, 1, 0, true]), ("SlipHostBegin", [party.Code, 1, 0]), ("SlipHostSettle", [party.Code, 1, 0, 1, true]),
             ("ButlerHostPassPlan", [party.Code, 1, Guid.NewGuid()]), ("ButlerHide", [party.Code, 1, 0, true]), ("ParlorHostNext", [party.Code, 1, 0]), ("WitHide", [party.Code, 1, 0, 0, true]), ("PinchHide", [party.Code, 1, 0, 0, true]), ("BetweenHide", [party.Code, 1, 0, true]),
-            ("HostNextHand", [party.Code, 1, 1]), ("HostLastHand", [party.Code, 1]), ("ParlorStartWith", [party.Code, ParlorGames.Poker.Id, Pace.Normal, new RoundChoices()]), ("ParlorSitOut", [party.Code, Guid.NewGuid()]), ("LetBackIn", [party.Code, Guid.NewGuid(), true]),
+            ("HostNextHand", [party.Code, 1, 1]), ("HostLastHand", [party.Code, 1]), ("ParlorStartWith", [party.Code, ParlorGames.Poker.Id, Pace.Normal, new RoundChoices()]), ("ParlorBeginAnyway", [party.Code, 1]), ("ParlorPickAnother", [party.Code, 1]), ("ParlorSitOut", [party.Code, Guid.NewGuid()]), ("LetBackIn", [party.Code, Guid.NewGuid(), true]),
         })
             Assert.Contains("Only the host", (await Assert.ThrowsAsync<HubException>(() => phone.InvokeCoreAsync(method, typeof(object), args))).Message);
         Assert.Contains("isn't part", (await Assert.ThrowsAsync<HubException>(() => tv.InvokeAsync("EscapeStart", party.Code))).Message);

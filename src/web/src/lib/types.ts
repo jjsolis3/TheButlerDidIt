@@ -1674,6 +1674,8 @@ export interface ParlorStageView {
   pace: Pace
   /** The host can start a round now */
   betweenRounds: boolean
+  /** The next game, while everybody reads how it goes (#191). Nothing else is on the screens then */
+  rules: RulesView | null
   relay: RelayView | null
   flock: FlockView | null
   blend: BlendView | null
@@ -1695,6 +1697,16 @@ export interface ParlorStageView {
   /** The butler, when it hosts the evening (#168) */
   aiHost: AiHostView | null
   serverNow: string
+}
+
+/** How the next game goes, and who has read it. `round` is sent back with every tap. */
+export interface RulesView {
+  game: ParlorGame
+  round: number
+  /** What winning looks like, in a sentence */
+  aim: string
+  steps: string[]
+  readers: { seatId: string; name: string; ready: boolean }[]
 }
 
 /** `line` is what it has just said, while that's still about what's on the TV. */

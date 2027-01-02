@@ -16,6 +16,8 @@ public sealed record ParlorStageView(
     Pace Pace,
     /// <summary>The host can start a round now.</summary>
     bool BetweenRounds,
+    /// <summary>The next game, while everybody reads how it goes (#191). Then there's nothing else to look at.</summary>
+    RulesView? Rules,
     RelayView? Relay,
     FlockView? Flock,
     BlendView? Blend,
@@ -37,6 +39,14 @@ public sealed record ParlorStageView(
     /// <summary>The butler, when it hosts the evening (#168).</summary>
     AiHostView? AiHost,
     DateTimeOffset ServerNow);
+
+/// <param name="Round">The round it's for: sent back with every tap.</param>
+/// <param name="Aim">What winning looks like, in a sentence.</param>
+/// <param name="Steps">What to do, in order.</param>
+public sealed record RulesView(ParlorGame Game, int Round, string Aim, IReadOnlyList<string> Steps, IReadOnlyList<RulesReaderView> Readers);
+
+/// <param name="Ready">Has read it.</param>
+public sealed record RulesReaderView(Guid SeatId, string Name, bool Ready);
 
 /// <param name="Voice">How the TV's browser reads its lines when they have no recording.</param>
 /// <param name="Line">What it has just said, while that's still about what's on the TV.</param>

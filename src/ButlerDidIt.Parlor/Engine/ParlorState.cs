@@ -67,6 +67,15 @@ public sealed class ParlorState
     /// <summary>How many have been dealt tonight. They're the last ones in <see cref="UsedPrompts"/>.</summary>
     public int Dealt { get; set; }
 
+    /// <summary>
+    /// The game the host has picked, while everybody reads how it goes (#191). It isn't dealt yet: there's no clock, and
+    /// nobody has a secret. The round before it stays as it was, in case the host picks something else after all.
+    /// </summary>
+    public RulesUp? Rules { get; set; }
+
+    /// <summary>What has been explained or played tonight (<see cref="HowItGoes.Key"/>): nobody reads that again.</summary>
+    public List<string> Explained { get; set; } = [];
+
     /// <summary>Doodle Relay's round.</summary>
     public RelayRound? Relay { get; set; }
 
@@ -142,6 +151,14 @@ public sealed class ParlorState
         (Eights, Cheat) = (null, null);
     }
 
+    /// <summary>The same evening without its last round, for the screens: while people read about the next game, the old one is out of the way.</summary>
+    internal ParlorState WithoutRound()
+    {
+        var copy = (ParlorState)MemberwiseClone();
+        copy.ClearRound(); // only the copy's: the rounds themselves aren't touched
+        return copy;
+    }
+
     public ParlorPlayer? FindPlayer(Guid seatId) => Players.FirstOrDefault(p => p.SeatId == seatId);
 
     /// <summary>Everyone to deal this round to: all the players, but for anyone the host is going on without.</summary>
@@ -154,9 +171,22 @@ public sealed class ParlorState
     /// </summary>
     public ParlorPlayer? FindPlaying(Guid seatId) => FindPlayer(seatId) is { } p && p.SatOut != Round ? p : null;
 
-    /// <summary>A new round can start: in the lobby, or once the last one is scored.</summary>
+    /// <summary>A new round can start: in the lobby, or once the last one is scored. Not while people read about the next.</summary>
     [JsonIgnore]
-    public bool BetweenRounds => Phase != ParlorPhase.Finished && Current is null or { IsOver: true };
+    public bool BetweenRounds => Phase != ParlorPhase.Finished && Rules is null && Current is null or { IsOver: true };
+}
+
+/// <summary>A round that's about to begin: what the host chose for it, and who has read how it goes.</summary>
+public sealed class RulesUp
+{
+    public string GameId { get; set; } = "";
+    public Pace Pace { get; set; }
+    public CardTable? Table { get; set; }
+    public RingStyle Bells { get; set; }
+
+    /// <summary>Who sits it out because their phone is away. Somebody who comes back in time to read along is in again.</summary>
+    public List<Guid> Without { get; set; } = [];
+    public List<Guid> Ready { get; set; } = [];
 }
 
 public sealed class ParlorPlayer

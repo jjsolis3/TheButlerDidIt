@@ -66,8 +66,24 @@ public static class EveningHost
 
     // ------------------------------------------------------------------ the moments
 
+    /// <summary>
+    /// The host has picked a game. When it's explained first (#191), the butler introduces it while everybody reads, and
+    /// doesn't again once it's dealt.
+    /// </summary>
     internal static void Opens(ParlorState s, DateTimeOffset now)
     {
+        if (s.Rules is { } rules)
+        {
+            var next = ParlorGames.Find(rules.GameId)!;
+            Note(s, HostCueKind.Opening, now,
+            [
+                $"Round {s.Round + 1} of the evening is about to begin. The game is {next.Title}.",
+                $"It's the first time tonight, and everyone is reading how it goes: {(next == ParlorGames.RingForService ? RingForService.HowItGoes(rules.Bells) : next.Summary)}",
+                $"Playing: {Names(ParlorEngine.Reading(s).Select(p => p.Name))}.",
+                .. InFront(s),
+            ], s.Round + 1);
+            return;
+        }
         var game = ParlorGames.Find(s.GameId!)!;
         Note(s, HostCueKind.Opening, now,
         [
@@ -113,10 +129,10 @@ public static class EveningHost
         Note(s, HostCueKind.Farewell, now, facts);
     }
 
-    private static void Note(ParlorState s, HostCueKind kind, DateTimeOffset now, List<string> facts)
+    private static void Note(ParlorState s, HostCueKind kind, DateTimeOffset now, List<string> facts, int? round = null)
     {
         if (!s.AiHost.On) return;
-        s.Cues.Add(new HostCue { Id = ++s.CuesMade, Kind = kind, Round = s.Round, At = now, Facts = facts });
+        s.Cues.Add(new HostCue { Id = ++s.CuesMade, Kind = kind, Round = round ?? s.Round, At = now, Facts = facts });
         s.Cues.RemoveRange(0, Math.Max(0, s.Cues.Count - MaxCues));
     }
 
@@ -142,7 +158,7 @@ public static class EveningHost
     /// round is over, a result once the next game has begun, or anything at all while somebody is describing in Slip-Up or
     /// the TV is reading questions and answers.
     /// </summary>
-    public static bool Fits(ParlorState s, HostCue cue) => s.AiHost.On && cue.Round == s.Round && cue.Kind switch
+    public static bool Fits(ParlorState s, HostCue cue) => s.Rules is not null ? s.AiHost.On && cue.Kind == HostCueKind.Opening && cue.Round == s.Round + 1 : s.AiHost.On && cue.Round == s.Round && cue.Kind switch
     {
         HostCueKind.Opening => s.Phase == ParlorPhase.Playing && s.Current is { IsOver: false } && s.Slip is null or { Turn: 0, Stage: SlipStage.Ready }
             && s.Ring is null or { Stage: RingStage.Ready } && s.Wit is null or { Stage: WitStage.Writing }
