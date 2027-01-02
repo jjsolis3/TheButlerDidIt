@@ -87,7 +87,8 @@ test('crazy eights: lay, draw, ask for a suit, and a bot plays along', async ({ 
       }
       await p.getByRole('button', { name: /^Lay the/ }).click()
     } else await p.getByRole('button', { name: /^(Draw a card|Keep it, and pass|Pass)$/ }).click()
-    await expect(p.getByTestId('eights-phone')).not.toHaveAttribute('data-turn', turn!)
+    // On to the next turn, or that was their last card, and there is none.
+    await expect(p.locator(`[data-testid=eights-phone][data-up=true][data-turn="${turn}"]`)).toHaveCount(0)
   }
   await expect(over).toBeVisible()
   await small.tv.screenshot({ path: `${SHOTS}/181-eights-over-tv.png` })
@@ -150,8 +151,7 @@ test('cheat: put something down, say what it is, and get caught', async ({ brows
   await other.getByRole('button', { name: 'Cheat!' }).click()
   await expect(table.getByRole('heading', { name: 'Cheat!' })).toBeVisible()
   await expect(table.getByTestId('claim').locator(`[data-card="${cards[lie]}"]`)).toBeVisible()
-  await expect(liar.getByTestId('hand')).toHaveAttribute('data-count', /\d+/)
-  expect((await held(liar)).length).toBeGreaterThanOrEqual(cards.length)
+  await expect.poll(async () => (await held(liar)).length).toBeGreaterThanOrEqual(cards.length)
   await tv.screenshot({ path: `${SHOTS}/181-cheat-caught-tv.png` })
   await liar.screenshot({ path: `${SHOTS}/181-cheat-caught-phone.png`, fullPage: true })
   await tv.getByRole('button', { name: 'Go on' }).click()
@@ -159,6 +159,6 @@ test('cheat: put something down, say what it is, and get caught', async ({ brows
 
   // And round the table once more, so that the bots have had their say.
   await until(async () => (await upNow()) >= 0 && (await liar.getByTestId('cheat-phone').getAttribute('data-up')) !== 'true')
-  expect(await stage()).toBe('playing')
+  await expect(table).toHaveAttribute('data-stage', 'playing')
   await expect(other.getByRole('button', { name: 'Tap what you put down' })).toBeDisabled()
 })

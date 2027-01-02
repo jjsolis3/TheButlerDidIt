@@ -255,7 +255,7 @@ function Reveal({ round, pad, toJudge, mine, padCount, invoke }: { round: number
   const waiting = !more && !vote && pad.voting.length > 0
 
   return (
-    <section className="space-y-4" data-testid="phone-reveal">
+    <section className="space-y-4" data-testid="phone-reveal" data-page={pad.pages.length}>
       <div>
         <p className="text-xs font-semibold tracking-widest text-accent uppercase">{mine ? 'Your pad is on the TV' : `${pad.ownerName}'s pad`}</p>
         <h1 className="font-display text-2xl">It started as “{pad.phrase}”</h1>

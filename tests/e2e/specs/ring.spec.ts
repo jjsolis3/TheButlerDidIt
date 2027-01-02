@@ -34,21 +34,23 @@ test('ring for service: the first to ring answers, and the others get the rest o
   await expect(board).toHaveAttribute('data-stage', 'answering')
   await expect(board.getByText('Ben rang!')).toBeVisible()
   const heard = (await question.innerText()).replace(/…$/, '').trim()
-  const card = [...deck.family, ...deck.mature].find((c) => c.question.startsWith(heard))!
-  expect(heard.length).toBeLessThan(card.question.length)
   await expect(cleo.getByTestId('ring-question')).toHaveText(`${heard}…`)
   await expect(ben.getByTestId('ring-choices').getByRole('button')).toHaveCount(4)
-  for (const p of [tv, ada, cleo]) await expect(p.getByText(card.answer, { exact: true })).toHaveCount(0)
+  const choices = await ben.getByTestId('ring-choices').getByRole('button').allInnerTexts()
+  for (const p of [tv, ada, cleo]) for (const choice of choices) await expect(p.getByText(choice, { exact: true })).toHaveCount(0)
   await tv.screenshot({ path: `${SHOTS}/99-ring-rang-tv.png` })
   await ben.screenshot({ path: `${SHOTS}/99-ring-answers-phone.png`, fullPage: true })
   await cleo.screenshot({ path: `${SHOTS}/99-ring-other-phone.png`, fullPage: true })
 
   // Wrong: the whole question is up, and the others can ring. Cleo doesn't know it, so it's Ada's.
-  const choices = await ben.getByTestId('ring-choices').getByRole('button').allInnerTexts()
-  const actual = deck.family.find((c) => c.question.startsWith(heard) && choices.includes(c.answer))!
-  const wrong = choices.find((c) => c !== actual.answer)!
+  // Which question it is can't be told from a few words: more than one starts with "How many", and has the same answers.
+  const maybe = deck.family.filter((c) => c.question.startsWith(heard) && [c.answer, ...c.wrong].every((a) => choices.includes(a)))
+  const wrong = choices.find((c) => maybe.every((m) => m.answer !== c))!
   await ben.getByRole('button', { name: wrong, exact: true }).click()
-  await expect(question).toHaveText(actual.question)
+  await expect(question).not.toHaveText(/…$/)
+  const whole = await question.innerText()
+  const actual = maybe.find((c) => c.question === whole)!
+  expect(actual, whole).toBeTruthy()
   await expect(board.getByRole('list', { name: 'Not the answer' })).toContainText(`${wrong} (Ben)`)
   await expect(ring(ben)).toHaveCount(0)
   await cleo.getByRole('button', { name: "I don't know this one" }).click()

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { SHOTS } from './escape-play'
-import { draw, face, joinAs, newEvening, phone } from './parlor-play'
+import { draw, face, joinAs, newEvening, phone, turnPage } from './parlor-play'
 
 // After the evening (#167): a recap the host shares, with the drawings they leave on it, and a season's standings that
 // go on at the next evening, where somebody spells their name another way.
@@ -45,7 +45,7 @@ test('an evening ends with a recap to share, and its scores go on at the next on
     await expect(reveal).toContainText(`${pad + 1} of 3`)
     const name = (await reveal.textContent())!.match(/(Ada|Ben|Cleo)'s pad/)![1]
     const owner = phones[['Ada', 'Ben', 'Cleo'].indexOf(name)]
-    for (let page = 0; page < 3; page++) await owner.getByRole('button', { name: 'Turn the page' }).click()
+    for (let page = 0; page < 3; page++) await turnPage(owner, page)
     await reveal.getByRole('button', { name: 'Count the votes now' }).click()
     // The first pad's favorite is a drawing, the others' are what somebody thought it was.
     await owner.getByRole('button', { name: pad === 0 ? /^Pick .* drawing$/ : /^Pick .* guess$/ }).first().click()

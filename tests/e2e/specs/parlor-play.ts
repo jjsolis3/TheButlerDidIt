@@ -46,6 +46,12 @@ export async function gathered(browser: Browser, game: string, pace: string, nam
   return { tv, phones, code }
 }
 
+/** Whoever's pad it is turns the page, once their phone is on this one: a tap from before that is for a page that's been turned already. */
+export async function turnPage(owner: Page, from: number) {
+  await expect(owner.getByTestId('phone-reveal')).toHaveAttribute('data-page', String(from))
+  await owner.getByRole('button', { name: 'Turn the page' }).click()
+}
+
 /** Draws with the pointer: each line is a list of points, as fractions of the page. */
 export async function draw(page: Page, lines: [number, number][][]) {
   const box = (await page.getByTestId('paper').boundingBox())!

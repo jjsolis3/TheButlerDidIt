@@ -8,7 +8,8 @@ import { gathered } from './parlor-play'
 mkdirSync(SHOTS, { recursive: true })
 test.use({ actionTimeout: 15_000 })
 
-const CLUES = ['A cup of tea', 'Grandma’s garage', 'A penguin on a bus', 'The last slice of pizza', 'A very long hug', 'Somebody else’s socks', 'A tractor at a wedding', 'The moon at noon']
+// Words that are on no line of the Family deck: those would be sent back.
+const CLUES = ['A cup of tea', 'Grandma’s attic', 'A penguin on a bus', 'A lonely slice of pizza', 'A hug from a hedgehog', 'Somebody else’s socks', 'A tractor at a wedding', 'The moon at noon']
 
 /** Touches the line this far along, from 0 to 100. */
 async function touch(page: Page, at: number) {
@@ -117,6 +118,7 @@ test('somewhere between: two play it together', async ({ browser }) => {
     await expect(tv.getByTestId('between-tv')).toContainText(`Clue ${turn} of 6`)
     const giver = (await tv.getByText('Ada says').count()) ? 0 : 1
     await expect(phones[giver].getByText(/Don’t nod/)).toBeVisible()
+    await expect(phones[1 - giver].getByText(`Clue ${turn} of 6`)).toBeVisible()
     await touch(phones[1 - giver], Number(await phones[giver].getByTestId('between-line').getAttribute('data-point')))
     await phones[1 - giver].getByRole('button', { name: 'Right there!' }).click()
     await phones[giver].getByRole('button', { name: turn < 6 ? 'Next clue' : 'See the scores' }).click()
