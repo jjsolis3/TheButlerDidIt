@@ -33,7 +33,6 @@ test('guests rate the game on their phones, and the admin reads it on the myster
 
   const [ada, ben, cy] = [await joinAs(browser, code, 'Ada'), await joinAs(browser, code, 'Ben'), await joinAs(browser, code, 'Cy')]
   await host.getByRole('button', { name: 'Begin the evening' }).click()
-  await host.getByRole('button', { name: 'Tap to begin the evening' }).click()
   for (const step of ['Play the prologue', 'Begin Act One', 'Start mingling', 'End Act 1', 'Start mingling', 'End Act 2', 'Start mingling', 'Time for accusations'])
     await host.getByRole('button', { name: step }).click()
   for (const [phone, suspect] of [[ada, /Dr\. Cornelius Finch/], [ben, /Dr\. Cornelius Finch/], [cy, /Mr\. Alistair Hargrove/]] as const) {
@@ -44,8 +43,12 @@ test('guests rate the game on their phones, and the admin reads it on the myster
     await phone.getByRole('button', { name: 'Lock in my accusation' }).click()
   }
   await host.getByRole('button', { name: 'Reveal the truth' }).click()
+  await host.getByRole('button', { name: 'Unmask the killer' }).click()
+  await expect(ada.getByText('The killer was')).toBeVisible()
+  await expect(ada.getByTestId('feedback-card')).toHaveCount(0) // not in the middle of the story
+  for (let step = 2; step <= 7; step++) await host.getByRole('button', { name: 'Continue' }).click()
 
-  // From the reveal on, each phone asks how it was: stars, how hard, and (an Adults story) a word or two.
+  // Once the whole story is out, each phone asks how it was: stars, how hard, and (an Adults story) a word or two.
   const card = ada.getByTestId('feedback-card')
   await expect(card.getByRole('heading', { name: 'How was it?' })).toBeVisible()
   await card.getByRole('radio', { name: '4 stars' }).click()

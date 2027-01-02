@@ -11,12 +11,13 @@ interface Shot {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-function playAudio(el: HTMLAudioElement, src: string): Promise<void> {
+/** Plays a recording to its end. Resolves with false if it can't be played (it's gone, or the network is). */
+function playAudio(el: HTMLAudioElement, src: string): Promise<boolean> {
   return new Promise((resolve) => {
     el.src = src
-    el.onended = () => resolve()
-    el.onerror = () => resolve()
-    el.play().catch(() => resolve())
+    el.onended = () => resolve(true)
+    el.onerror = () => resolve(false)
+    el.play().catch(() => resolve(false))
   })
 }
 
@@ -24,7 +25,7 @@ function playAudio(el: HTMLAudioElement, src: string): Promise<void> {
  * Plays a cinematic: a list of cues shown and spoken one after another.
  *
  *   image     → becomes the current shot (with optional pan/zoom)
- *   narration → subtitle + narrator voice (audio file if provided, else browser speech)
+ *   narration → subtitle + narrator voice (the audio file if there's one that plays, else browser speech)
  *   line      → an NPC's line, spoken in their voice
  *   music     → background loop that keeps playing
  *   sfx       → one-shot sound
@@ -68,8 +69,8 @@ export function CuePlayer({
 
   useEffect(() => {
     mutedRef.current = muted
-    if (musicRef.current) musicRef.current.muted = muted
-    if (videoRef.current) videoRef.current.muted = muted
+    // Muted rather than paused, so the scene keeps its pace and comes back in the right place.
+    for (const el of [musicRef.current, voiceRef.current, sfxRef.current, videoRef.current]) if (el) el.muted = muted
     if (muted) narrator.stop()
   }, [muted])
 
@@ -98,9 +99,12 @@ export function CuePlayer({
           case 'narration':
           case 'line': {
             setSubtitle({ text: cue.text ?? '', speaker: cue.type === 'line' ? cue.speakerName : null })
-            if (cue.src && voiceRef.current && !mutedRef.current) await playAudio(voiceRef.current, cue.src)
-            else if (narrator.supported && !mutedRef.current) await narrator.speak(cue.text ?? '', cue.voice)
-            else await wait(Math.max(3000, (cue.text?.length ?? 0) * 55)) // reading time when silent
+            const played = cue.src && voiceRef.current && !mutedRef.current && (await playAudio(voiceRef.current, cue.src))
+            if (!active()) return
+            if (!played) {
+              if (narrator.supported && !mutedRef.current) await narrator.speak(cue.text ?? '', cue.voice)
+              else await wait(Math.max(3000, (cue.text?.length ?? 0) * 55)) // reading time when silent
+            }
             await wait(500)
             break
           }

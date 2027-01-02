@@ -29,7 +29,7 @@ public class SpotlightTests
         var spot = Spot(s, scenario);
         Assert.Equal(("Bob", Bob, "Chef Cook", false), (spot.PlayerName, spot.SeatId, spot.CharacterName, spot.IsNpc));
         Assert.StartsWith("Introduce yourself", spot.Question);
-        Assert.Equal(T0 + GameEngine.SpeakerTurn, spot.EndsAt);
+        Assert.Equal(T0 + GameEngine.SpeakerTurn, spot.Timer.EndsAt);
 
         s = GameEngine.Apply(s, scenario, new Advance(T0)); // prologue: a new scene
         Assert.Null(s.SpotlightCharacterId);
@@ -106,7 +106,7 @@ public class SpotlightTests
         Assert.Equal("cook", spot.CharacterId);
         Assert.Equal(("Ms. Maid", "A letter"), (spot.Confrontation!.AccuserName, spot.Confrontation.ClueTitle));
         Assert.Contains("explain “A letter”", spot.Question);
-        Assert.Equal(T0 + GameEngine.ConfrontationTurn, spot.EndsAt);
+        Assert.Equal(T0 + GameEngine.ConfrontationTurn, spot.Timer.EndsAt);
         Assert.Contains(ViewProjector.Stage(s, scenario, T0).Clues, c => c.Title == "A letter"); // shared with the room
         Assert.Contains(s.Feed, f => f.Text.Contains("confronts Chef Cook"));
 

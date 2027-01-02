@@ -70,7 +70,6 @@ test('the admin copies a hand-written mystery, edits it with live checks, adds t
   for (let i = 0; i < guests.length; i++) await page.getByRole('button', { name: 'Add a pass-and-play guest' }).click()
   await expect(page.getByText(`${guests.length} of up to`)).toBeVisible()
   await page.getByRole('button', { name: 'Begin the evening' }).click()
-  await page.getByRole('button', { name: 'Tap to begin the evening' }).click()
   // The cast shows the uploaded portrait, and the music plays.
   await expect(page.getByRole('img', { name: 'Lady Evelyn Blackwood' }).first()).toHaveAttribute('src', /^\/media\/assets\//)
   const background = page.getByTestId('background-music')

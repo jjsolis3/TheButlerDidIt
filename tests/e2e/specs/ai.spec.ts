@@ -75,7 +75,6 @@ test('AI game master: generate a mystery, question an NPC, get a hint and hear t
   await joinAs(browser, code, 'Cal', /Dr\. Quill/)
 
   await host.getByRole('button', { name: 'Begin the evening' }).click()
-  await host.getByRole('button', { name: 'Tap to begin the evening' }).click()
   await host.getByRole('button', { name: 'Play the prologue' }).click()
   await host.getByRole('button', { name: 'Begin Act One' }).click()
   await host.getByRole('button', { name: 'Start mingling' }).click()
@@ -112,6 +111,7 @@ test('AI game master: generate a mystery, question an NPC, get a hint and hear t
   await expect(ann.getByText('Locked in.')).toBeVisible()
 
   await host.getByRole('button', { name: 'Reveal the truth' }).click()
+  await host.getByRole('button', { name: '2 guests are still deciding. Reveal anyway?' }).click()
   await host.getByRole('button', { name: 'Unmask the killer' }).click()
   await expect(host.getByRole('heading', { name: 'Colonel Mustardseed' })).toBeVisible()
   await expect(host.getByText(/Fake verdict for guest/).first()).toBeVisible({ timeout: 15_000 })

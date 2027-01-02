@@ -12,7 +12,9 @@ namespace ButlerDidIt.Game.Engine;
 public abstract record Command(DateTimeOffset Now);
 
 // ---- Lobby ----
+/// <summary>Someone joins. Once the evening has begun, only while a character is free for them to take over.</summary>
 public sealed record AddPlayer(DateTimeOffset Now, Guid SeatId, string Name, bool IsHost, bool IsLocal) : Command(Now);
+/// <summary>Someone goes. Once the evening has begun, the narrator takes over their character.</summary>
 public sealed record RemovePlayer(DateTimeOffset Now, Guid SeatId) : Command(Now);
 public sealed record ChooseCharacter(DateTimeOffset Now, Guid SeatId, string? CharacterId) : Command(Now);
 public sealed record SetReady(DateTimeOffset Now, Guid SeatId, bool Ready) : Command(Now);
@@ -20,14 +22,16 @@ public sealed record AutoAssignCharacters(DateTimeOffset Now) : Command(Now);
 public sealed record StartGame(DateTimeOffset Now) : Command(Now);
 
 // ---- Host controls during play ----
-public sealed record Advance(DateTimeOffset Now) : Command(Now);
+/// <summary>
+/// On to the next step. <paramref name="From"/> is the moment (GameEngine.Moment) the host was looking at when they
+/// pressed: if the evening has already moved on from it, because the TV and the remote were pressed together, the
+/// second press does nothing instead of skipping a scene.
+/// </summary>
+public sealed record Advance(DateTimeOffset Now, string? From = null) : Command(Now);
 public sealed record DropNextClue(DateTimeOffset Now) : Command(Now);
 public sealed record PauseTimer(DateTimeOffset Now) : Command(Now);
 public sealed record ResumeTimer(DateTimeOffset Now) : Command(Now);
 public sealed record ExtendTimer(DateTimeOffset Now, int Minutes) : Command(Now);
-
-/// <summary>A guest had to leave mid-game; the narrator takes over their character.</summary>
-public sealed record ConvertToNpc(DateTimeOffset Now, Guid SeatId) : Command(Now);
 
 /// <summary>Sent by the server's background ticker so midway clues drop on time.</summary>
 public sealed record Tick(DateTimeOffset Now) : Command(Now);

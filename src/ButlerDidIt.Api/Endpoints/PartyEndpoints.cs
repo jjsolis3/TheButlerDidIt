@@ -61,7 +61,7 @@ public sealed record PartyInfo(
     bool AllowSpectators,
     // Whether guests can add a costume selfie (#150): off at first for a Family party, until the host says the parents are OK.
     bool SelfiesAllowed,
-    // Whether people can still join now: in the lobby, or all evening for a game that deals latecomers in (#156).
+    // Whether people can still join now: in the lobby, or later for a game that has a place for latecomers (#156).
     bool CanJoin);
 
 public static class PartyEndpoints
@@ -267,7 +267,7 @@ public static class PartyEndpoints
             var party = await parties.FindByCodeAsync(code, ct);
             if (party is null) return Results.Problem("No party with that code.", statusCode: 404);
             if (party.Status != PartyStatus.Lobby && !(await runtime.LoadAsync(party.Id, ct)).Session.OpenToLatecomers)
-                return Results.Problem("This party has already started. Ask the host to add you as a pass-and-play seat.", statusCode: 409);
+                return Results.Problem("This party has already started, and there's no seat left to take.", statusCode: 409);
             return Results.Ok(await AddSeatAsync(party, req.Name, isHost: false, isLocal: false, runtime, db, ct));
         }).RequireRateLimiting(JoinRateLimit);
 

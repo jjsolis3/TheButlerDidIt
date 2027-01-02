@@ -64,6 +64,12 @@ If the host double-taps **Next** on slow Wi-Fi, two commands arrive together. Wi
 1. **A lock per party** (`PartyLocks`, a `SemaphoreSlim` per party id): commands for one party run one at a time; different parties never wait on each other. With several servers (`Scale:MultiInstance`), the command also takes the party's `ClusterLock`, a Postgres advisory lock, so a tap that reaches another server waits too (see section 13).
 2. **Optimistic concurrency** (`Party.Version` mapped to Postgres' `xmin`): if two saves ever do race, the second fails instead of silently overwriting.
 
+That keeps the data right, but two people can still press **Next** at once, on the TV and on the remote, and both presses are valid commands. So the button says which step it was pressed on: `StageView.Moment` names it (`act-1-Mingle`, `reveal-3`), `AdvanceFrom(code, moment)` sends it back, and the engine ignores a press from a step that's already over. The button (`NextButton`) also rests for 0.6 seconds whenever it changes, so a press that's already on its way can't land on the next step.
+
+**Coming and going in a mystery.** Real parties have late guests and people who go home early, so neither ends the game:
+- **Someone who arrives late** joins with the same code until the accusations begin (`GameEngine.OpenToLatecomers`) and takes over a character nobody is playing. It's a choice they can make once, because it opens that character's secrets. `PlayerView.OpenCharacters` lists them, with only what everybody may know.
+- **Someone who leaves** (`RemovePlayer`, "Had to leave" in `GuestsPanel`) hands their character to the narrator, and the clues only they had go to the table. From the reveal on it's refused: their part is over, and the scores count them.
+
 ## 5. Real-time updates with SignalR
 
 `PartyHub` is the real-time channel. SignalR picks the best transport (WebSockets, falling back to long polling), and organises connections into **groups**:
@@ -86,7 +92,7 @@ On the client (`src/web/src/lib/hub.ts`):
 - After a reconnect the server sees a *new* connection that belongs to no groups, so the client calls `WatchParty` / `JoinSeat` again, which also returns a fresh snapshot.
 - Every view has a `version`; older messages that arrive late are ignored.
 
-**Timers** aren't broadcast every second. The server sends when the timer ends (`EndsAt`) plus its own clock (`ServerNow`); each device counts down locally, corrected for its own clock being wrong (`lib/clock.ts`). The server only needs to wake up for the midway clue drop, which `PartyTicker` handles by querying the indexed `NextDueAt` column every 2 seconds.
+**Timers** aren't broadcast every second. The server sends when the timer ends (`EndsAt`) plus its own clock (`ServerNow`); each device counts down locally, corrected for its own clock being wrong (`lib/clock.ts`). A turn in the spotlight is sent the same way (`SpotlightView.Timer`). The server only needs to wake up for the midway clue drop, and for an AI answer that never came (below), which `PartyTicker` handles by querying the indexed `NextDueAt` column every 2 seconds.
 
 ## 6. Two kinds of identity
 
@@ -216,8 +222,9 @@ These rules are checked on the server where a party starts (`EscapeCatalog.FindF
 - **`PlayerScreen`** is the whole phone experience. Pass-and-play reuses it for each local seat.
 - **The mystery's TV layout** (#129): nobody scrolls a TV, so on a screen at least 1024×600 (`TV_LAYOUT`, the escape TV's test), `Stage` becomes a full-height frame: the top bar, then the phase, then the host bar (part of the frame rather than floating over it). The watchers panel becomes the top bar's 👀 chip.
   - **The phase is wrapped in `FitToScreen`.** It measures the content's natural height and scales it down to fit when it's a little too tall, but never below 0.6. Below that it's unreadable from the sofa, so the box scrolls instead, as a last resort that `mystery-tv.spec.ts` checks never happens. `data-fit` says which it did.
+  - **It also scales up** (`max`), to 1.7 times, when a phase has room to spare: an accusation count or a list of suspects at laptop size is hard to read from a sofa. The content is laid out narrower first, so it's exactly as wide as the screen once scaled. Narrower text wraps onto more lines, so the best scale can't be calculated, only searched for. Scenes stay at 1: they're as big as they can be already.
   - **Lists that grow all evening stay short on the TV, because the phones keep everything.**
-    - Evidence shows the newest four clues as compact cards on a 1080p screen, or two on a short one, and names the rest.
+    - Evidence shows the newest two clues as compact cards and names the rest. On a 1080p TV the spare room goes to bigger words.
     - Secrets show the latest three.
     - The NPC interrogation room shows the last two.
   - **The endings are laid out in two columns:**
@@ -226,7 +233,8 @@ These rules are checked on the server where a party starts (`EscapeCatalog.FindF
     - the winners beside the scores.
   - **Scenes are sized to fit:** each is as wide as the screen allows while its 16:9 picture fits between the bars.
   - **Phones and small windows** keep the scrolling page.
-- **`CuePlayer`** plays cinematics: a list of cues (image, narration, NPC line, music, sound, video). Narration uses an audio file when the cue has one, otherwise the browser's built-in speech synthesis. Browsers block sound until the user interacts, which is why the stage starts with a "Tap to begin the evening" button.
+- **`CuePlayer`** plays cinematics: a list of cues (image, narration, NPC line, music, sound, video). Narration uses an audio file when the cue has one that plays, otherwise the browser's built-in speech synthesis. Browsers block sound until someone has tapped the page. "Begin the evening" on the TV counts; when it's pressed on the remote, or the TV is reloaded half-way, the stage shows one button to tap first.
+- **The narrator's voice** (`lib/speech.ts`) is one voice for the whole TV. It reads in breaths of at most 160 characters, because Chrome's online voices fall silent after about fifteen seconds of one text. What's said outside a scene (an NPC's answer, a turn in the spotlight) goes through `announce`, recordings included, so two answers wait for each other. Muting the TV or moving the evening on stops whatever is being said.
 - **Theming**: colours are CSS variables that `useThemePalette` swaps per theme; Tailwind utilities (`bg-surface`, `text-accent`) read those variables. A page can also set a fixed palette with `usePalette`: the escape pages use `ESCAPE_PALETTE` (steel and exit-sign green), so the two games look different. It's a layout effect, so the page never flashes in the default gold first.
 
 ## 9. Deployment shape
@@ -257,13 +265,17 @@ The AI lives in its own project, `src/ButlerDidIt.Ai`. It depends on the game ru
 2. The server calls the AI **outside** the party lock, so the game never freezes. The answer is streamed, and each piece is pushed to the screens as `npcTyping`, so guests watch it being "typed".
 3. `CompleteNpcQuestion` stores the answer, or `CancelNpcQuestion` gives the slot back if the AI failed.
 
+Two things make sure step 3 always comes. A call gives up after 75 seconds when guests are waiting for it (`AiGateway.WhilePlayersWait`). And if the server restarts in between, the engine's own tick gives the question or hint back after three minutes (`GiveUpOnLostAnswers`), so nobody "is thinking…" for the rest of the evening.
+
+**Room to think.** Current models think before they answer, and what they think counts towards `max_tokens`. So `AiGateway` asks for the answer's length plus room for that (4,000 to 16,000 tokens, never above the admin's own cap). If an answer is still cut short, a chat line ends at its last whole sentence, and JSON is an error that says what happened rather than a puzzling "invalid JSON".
+
 **Why prompts are built from what a character knows:** `NpcPrompt` only includes that character's own sheet, public facts and clues already found. The model can't leak the solution because it was never given it. That's far more reliable than telling a model "don't reveal X". Hints are built from the player's own `PlayerView`, which is already filtered by `ViewProjector`. Tests in `ButlerDidIt.Ai.Tests/AiTests.cs` check both.
 
 **Generated mysteries** go through `MysteryGenerator`:
 1. An outline.
 2. The full scenario JSON.
 3. `ScenarioValidator`. The model is shown its own errors and fixes them, up to 3 times.
-4. A **blind solver**: the Inspector sees only the evidence and must name the killer.
+4. A **blind solver**: the Inspector sees only the evidence and must name the killer. If it can't be asked (the Inspector's provider is down), the mystery is kept, with a warning that nobody has tested it.
 
 Only a mystery that passes is saved, as a `ScenarioEntity` with `Source = AiGenerated`. It belongs to the host who generated it. It runs as a background job (`GenerationWorker`) because it takes longer than a web request should stay open.
 
@@ -433,7 +445,7 @@ A party has a `GameKind`: `Mystery`, `EscapeRoom` (#67) or `Parlor` (#156). Ever
   - the seats, status and next wake-up;
   - the stage and player views;
   - the four commands every game supports: add or remove a player, set a player's photo, and tick;
-  - whether people may join once it has begun (`OpenToLatecomers`, off unless a game says so). `PartyInfo.CanJoin` tells the join page.
+  - whether people may join once it has begun (`OpenToLatecomers`, off unless a game says so: an evening of parlor games always, a mystery until the accusations). `PartyInfo.CanJoin` tells the join page.
 - **Registration:** `GameModules` finds the module by the party's kind. A kind with no module is a friendly "can't run … games yet", not a crash.
 - **The mystery:** `MysteryModule` wraps the existing engine. `PartyService` keeps its mystery-typed API (`ExecuteAsync`, `ChangeAsync`, `PartySnapshot`) on top of `PartyRuntime`, and refuses parties of another kind. So a mystery action can never run against another game.
 - **The front end:**

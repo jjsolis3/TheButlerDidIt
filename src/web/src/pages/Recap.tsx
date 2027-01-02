@@ -121,7 +121,7 @@ export function RecapBody({ page }: { page: RecapPage }) {
 
       <Section title="Scores and awards">
         <div className="grid gap-3 sm:grid-cols-3">
-          {recap.awards.bestDetective && <Award title="Best Detective" winners={[recap.awards.bestDetective.playerName]} />}
+          {recap.awards.bestDetectives.length > 0 && <Award title="Best Detective" winners={recap.awards.bestDetectives.map((d) => d.playerName)} />}
           {recap.awards.results?.map((r) => <Award key={r.awardId} title={r.title} winners={r.winners} />)}
         </div>
         <ol className="mt-4 space-y-1 text-sm">

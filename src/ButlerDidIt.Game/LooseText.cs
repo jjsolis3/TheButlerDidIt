@@ -2,12 +2,12 @@ using System.Text;
 
 namespace ButlerDidIt.Game;
 
-/// <summary>Comparing what people type, forgivingly: for an escape room's answers, and for who said the same thing in a parlor game.</summary>
+/// <summary>Comparing what people type, forgivingly: for a puzzle's answers, and for who said the same thing in a parlor game.</summary>
 public static class LooseText
 {
     private static readonly string[] Articles = ["a ", "an ", "the "];
 
-    /// <summary>Only the letters and digits, in lower case, without a leading "a", "an" or "the".</summary>
+    /// <summary>Only the letters and digits, in lower case, without accents (phone keyboards often skip them) or a leading "a", "an" or "the".</summary>
     public static string Normalize(string text)
     {
         var s = text.Trim().ToLowerInvariant();
@@ -16,7 +16,8 @@ public static class LooseText
             if (s.StartsWith(article, StringComparison.Ordinal)) { s = s[article.Length..]; break; }
         }
         var kept = new StringBuilder(s.Length);
-        foreach (var ch in s) if (char.IsLetterOrDigit(ch)) kept.Append(ch);
+        // FormD splits "é" into "e" and a separate accent mark. The mark isn't a letter, so the filter drops it.
+        foreach (var ch in s.Normalize(NormalizationForm.FormD)) if (char.IsLetterOrDigit(ch)) kept.Append(ch);
         return kept.ToString();
     }
 

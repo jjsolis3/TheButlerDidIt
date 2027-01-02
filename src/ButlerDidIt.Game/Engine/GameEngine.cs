@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using ButlerDidIt.Game.Scenarios;
 
 namespace ButlerDidIt.Game.Engine;
@@ -15,7 +14,7 @@ namespace ButlerDidIt.Game.Engine;
 ///      rule violation can never leave a half-updated game in the database.
 ///   3. Reuse: the AI generator in milestone 2 can simulate a game without a server.
 /// </summary>
-public static partial class GameEngine
+public static class GameEngine
 {
     public static readonly IReadOnlyList<(string Id, string Title)> Awards =
     [
@@ -35,28 +34,31 @@ public static partial class GameEngine
         var s = Clone(current);
 
         // While the AI tailors the mystery to tonight's cast, the cast must not change under it.
-        if (s.Tailoring && command is Engine.AddPlayer or RemovePlayer or Engine.ChooseCharacter or AutoAssignCharacters)
+        if (s.Tailoring && command is Engine.AddPlayer or Engine.RemovePlayer or Engine.ChooseCharacter or AutoAssignCharacters)
             throw new GameRuleException("The host is getting the evening ready. Hold on a moment!");
 
         switch (command)
         {
             case AddPlayer c: AddPlayer(s, scenario, c); break;
-            case RemovePlayer c: RequirePhase(s, Phase.Lobby); s.Players.Remove(RequirePlayer(s, c.SeatId)); break;
+            case RemovePlayer c: RemovePlayer(s, scenario, c); break;
             case ChooseCharacter c: ChooseCharacter(s, scenario, c); break;
             case SetReady c: RequirePlayer(s, c.SeatId).Ready = c.Ready; break;
             case AutoAssignCharacters c: RequirePhase(s, Phase.Lobby); AutoAssign(s, scenario, c.Now); break;
             case StartGame c: StartGame(s, scenario, c); break;
-            case Advance c: Advance(s, scenario, c.Now); break;
+            case Advance c:
+                if (c.From is not null && c.From != Moment(s)) return current; // somebody else pressed first
+                Advance(s, scenario, c.Now);
+                break;
             case DropNextClue c: DropNextClue(s, scenario, c.Now); break;
             case PauseTimer c: PauseTimer(s, c.Now); break;
             case ResumeTimer c: ResumeTimer(s, c.Now); break;
             case ExtendTimer c: ExtendTimer(s, c); break;
-            case ConvertToNpc c: ConvertToNpc(s, scenario, c); break;
             case Tick c:
                 // A tick with nothing due returns the original object so the
                 // caller can skip saving and broadcasting entirely.
-                if (!TickDue(s, c.Now)) return current;
-                DropAllPending(s, scenario, c.Now);
+                if (NextDueAt(s) is not { } due || due > c.Now) return current;
+                if (MidwayDueAt(s) <= c.Now) DropAllPending(s, scenario, c.Now);
+                GiveUpOnLostAnswers(s, c.Now);
                 break;
             case RevealSecret c: RevealSecret(s, scenario, c); break;
             case ShareClue c: ShareClue(s, scenario, c); break;
@@ -88,10 +90,29 @@ public static partial class GameEngine
     }
 
     /// <summary>When the server's ticker should next look at this game (null = nothing scheduled).</summary>
-    public static DateTimeOffset? NextDueAt(GameState s) =>
+    public static DateTimeOffset? NextDueAt(GameState s)
+    {
+        var waiting = s.Interrogations.Where(i => i.Answer is null).Select(i => i.At)
+            .Concat(s.Hints.Where(h => h.Text is null).Select(h => h.At))
+            .Select(asked => (DateTimeOffset?)(asked + AnswerTimeout));
+        return waiting.Append(MidwayDueAt(s)).Min(); // Min skips nulls, and is null when there's nothing at all
+    }
+
+    private static DateTimeOffset? MidwayDueAt(GameState s) =>
         s.Phase == Phase.Act && s.ActStep == ActStep.Mingle && !s.Timer.IsPaused && s.PendingClueIds.Count > 0
             ? s.Timer.MidwayAt
             : null;
+
+    /// <summary>
+    /// Which step of the evening this is, as one word: two screens showing the same moment are looking at the same step.
+    /// See <see cref="Engine.Advance"/>.
+    /// </summary>
+    public static string Moment(GameState s) => s.Phase switch
+    {
+        Phase.Act => $"act-{s.ActIndex + 1}-{s.ActStep}",
+        Phase.Reveal => $"reveal-{s.RevealStep}",
+        _ => s.Phase.ToString(),
+    };
 
     /// <summary>Number of Advance presses the reveal takes: guesses, unmasking, each explanation paragraph, scores.</summary>
     public static int RevealStepCount(Scenario scenario) => 3 + scenario.Solution.Explanation.Count;
@@ -112,9 +133,23 @@ public static partial class GameEngine
 
     // ------------------------------------------------------------------ Lobby
 
+    /// <summary>Characters no guest plays: the narrator's, and optional ones who never came.</summary>
+    public static IEnumerable<Character> OpenCharacters(GameState s, Scenario scenario) =>
+        scenario.Characters.Where(c => s.PlayerFor(c.Id) is null);
+
+    internal static bool EveningUnderWay(GameState s) => s.Phase is Phase.CastReveal or Phase.Prologue or Phase.Act;
+
+    /// <summary>
+    /// Whether somebody can still join now the evening has begun: until the accusations, while there's a character for
+    /// them to take over (one for each late guest who hasn't chosen yet, too).
+    /// </summary>
+    public static bool OpenToLatecomers(GameState s, Scenario scenario) =>
+        EveningUnderWay(s) && OpenCharacters(s, scenario).Count() > s.Players.Count(p => p.CharacterId is null);
+
     private static void AddPlayer(GameState s, Scenario scenario, AddPlayer c)
     {
-        RequirePhase(s, Phase.Lobby);
+        if (s.Phase != Phase.Lobby && !OpenToLatecomers(s, scenario))
+            throw new GameRuleException(EveningUnderWay(s) ? "Every character is taken. You can still watch." : "It's too late to join this mystery. You can still watch.");
         var name = c.Name.Trim();
         if (name.Length is < 1 or > 30) throw new GameRuleException("Names must be 1 to 30 characters.");
         if (s.FindPlayer(c.SeatId) is not null) throw new GameRuleException("That seat is already in the game.");
@@ -129,8 +164,10 @@ public static partial class GameEngine
 
     private static void ChooseCharacter(GameState s, Scenario scenario, ChooseCharacter c)
     {
-        RequirePhase(s, Phase.Lobby);
         var player = RequirePlayer(s, c.SeatId);
+        // Once the evening has begun, choosing opens a dossier full of secrets, so it's for late guests, and only once.
+        var late = EveningUnderWay(s) && player.CharacterId is null && c.CharacterId is not null;
+        if (!late) RequirePhase(s, Phase.Lobby);
         if (c.CharacterId is null)
         {
             player.CharacterId = null;
@@ -141,6 +178,9 @@ public static partial class GameEngine
         if (holder is not null && holder.SeatId != c.SeatId)
             throw new GameRuleException($"{holder.Name} is already playing that character.");
         player.CharacterId = c.CharacterId;
+        if (!late) return;
+        s.NpcCharacterIds.Remove(c.CharacterId);
+        AddFeed(s, c.Now, $"{scenario.FindCharacter(c.CharacterId)!.Name} is now played by {player.Name}.");
     }
 
     private static void AutoAssign(GameState s, Scenario scenario, DateTimeOffset now)
@@ -323,9 +363,6 @@ public static partial class GameEngine
 
     // ------------------------------------------------------------------ Clues & timer
 
-    private static bool TickDue(GameState s, DateTimeOffset now) =>
-        NextDueAt(s) is { } due && due <= now;
-
     private static void DropNextClue(GameState s, Scenario scenario, DateTimeOffset now)
     {
         RequireMingle(s);
@@ -414,10 +451,16 @@ public static partial class GameEngine
         }
     }
 
-    private static void ConvertToNpc(GameState s, Scenario scenario, ConvertToNpc c)
+    private static void RemovePlayer(GameState s, Scenario scenario, RemovePlayer c)
     {
-        if (s.Phase == Phase.Lobby) throw new GameRuleException("In the lobby, just remove the player instead.");
         var player = RequirePlayer(s, c.SeatId);
+        if (s.Phase == Phase.Lobby)
+        {
+            s.Players.Remove(player);
+            return;
+        }
+        if (!EveningUnderWay(s) && s.Phase != Phase.Accusation)
+            throw new GameRuleException("The truth is out, so there's nobody left to play. Their seat can stay.");
         if (player.CharacterId is { } characterId)
         {
             if (!s.NpcCharacterIds.Contains(characterId)) s.NpcCharacterIds.Add(characterId);
@@ -430,9 +473,9 @@ public static partial class GameEngine
             var name = scenario.FindCharacter(characterId)?.Name ?? player.Name;
             AddFeed(s, c.Now, $"{player.Name} has left. The narrator will speak for {name}.");
         }
+        else AddFeed(s, c.Now, $"{player.Name} has left.");
         s.Players.Remove(player);
         s.Accusations.Remove(c.SeatId);
-        s.AwardVotes.Remove(c.SeatId);
         s.Suspicions.Remove(c.SeatId);
     }
 
@@ -509,10 +552,12 @@ public static partial class GameEngine
         var clue = scenario.FindClue(c.ClueId);
         if (clue?.Puzzle is null) throw new GameRuleException("There is no puzzle on that clue.");
         if (!CanSeeClue(s, c.SeatId, c.ClueId)) throw new GameRuleException("You haven't found that clue.");
+        // A solved puzzle is a point, and from the reveal on the scores are final.
+        if (s.Phase is not (Phase.Act or Phase.Accusation)) throw new GameRuleException("The truth is out: it's too late for puzzles.");
         if (s.SolvedPuzzles.Any(p => p.ClueId == c.ClueId)) return;
 
-        var answer = Normalize(c.Answer);
-        if (!clue.Puzzle.Answers.Any(a => Normalize(a) == answer))
+        // "The Clock!", "clocks" and "clock" are all the right answer.
+        if (!clue.Puzzle.Answers.Any(a => LooseText.SameThing(a, c.Answer)))
             throw new GameRuleException("That's not it. Keep thinking…");
 
         s.SolvedPuzzles.Add(new SolvedPuzzle { ClueId = c.ClueId, SolvedBySeatId = c.SeatId, At = c.Now });
@@ -555,6 +600,19 @@ public static partial class GameEngine
     // ------------------------------------------------------------------ AI-assisted actions
 
     public const int MaxQuestionLength = 300;
+
+    /// <summary>
+    /// How long an answer may take before it counts as lost. The server gives up on the AI well before this and cancels;
+    /// this is for when the server itself stopped in between. Without it, that character would be "still answering the
+    /// last question" for the rest of the evening.
+    /// </summary>
+    public static readonly TimeSpan AnswerTimeout = TimeSpan.FromMinutes(3);
+
+    private static void GiveUpOnLostAnswers(GameState s, DateTimeOffset now)
+    {
+        s.Interrogations.RemoveAll(i => i.Answer is null && i.At + AnswerTimeout <= now);
+        s.Hints.RemoveAll(h => h.Text is null && h.At + AnswerTimeout <= now);
+    }
 
     /// <summary>How many questions this seat has left to ask NPCs in the current act.</summary>
     public static int QuestionsLeft(GameState s, Guid seatId) =>
@@ -650,10 +708,4 @@ public static partial class GameEngine
     }
 
     private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;
-
-    /// <summary>"The Clock!" and "the clock" should both count as right answers.</summary>
-    private static string Normalize(string text) => NonAlphanumeric().Replace(text.ToLowerInvariant(), "");
-
-    [GeneratedRegex("[^a-z0-9]")]
-    private static partial Regex NonAlphanumeric();
 }

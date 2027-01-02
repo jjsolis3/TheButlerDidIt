@@ -3,7 +3,9 @@ import { Link, useParams } from 'react-router'
 import { CuePlayer } from '../components/CuePlayer'
 import { FitToScreen } from '../components/FitToScreen'
 import { GuideButton } from '../components/Guide'
-import { nextAction, nextSpeaker, spotlightTime, turnSecondsLeft, useHostCall, type Invoke } from '../components/HostControls'
+import { GuestsPanel } from '../components/GuestsPanel'
+import { nextSpeaker, spotlightTime, useHostCall, type Invoke } from '../components/HostControls'
+import { NextButton } from '../components/NextButton'
 import { CheerBar, CheerOverlay } from '../components/Cheers'
 import { Portrait } from '../components/Portrait'
 import { RecapShare } from '../components/RecapShare'
@@ -12,6 +14,7 @@ import { Button, ErrorText, StatusPill } from '../components/ui'
 import { SelfiesPanel } from '../components/SelfiesPanel'
 import { WatchersPanel } from '../components/WatchersPanel'
 import { api } from '../lib/api'
+import { formatSeconds, useCountdown } from '../lib/clock'
 import { stageGuide } from '../lib/guide'
 import { useCheers } from '../lib/cheers'
 import { NpcTypingContext, useJobUpdates, useParty } from '../lib/hub'
@@ -25,8 +28,7 @@ import { useThemePalette, useThemes } from '../lib/theme'
 import { useBackgroundMusic } from '../lib/useBackgroundMusic'
 import { TV_LAYOUT, useMediaQuery } from '../lib/useMediaQuery'
 import { useSoundscape } from '../lib/useSoundscape'
-import type { InterrogationView, MediaJob, PartyInfo, SpotlightView, StageView } from '../lib/types'
-
+import type { InterrogationView, MediaJob, PartyInfo, SpotlightView, StageView, TimerView } from '../lib/types'
 
 /**
  * The shared screen: the TV at a dinner party, or the tab the host shares on a
@@ -95,13 +97,27 @@ export function StageScreen({ info, token, watcher }: { info: PartyInfo; token?:
   // A TV-sized screen gets a frame that fills it and never scrolls (#129); phones and small windows scroll as a page.
   const tv = useMediaQuery(TV_LAYOUT)
   useThemePalette(info.themeSlug)
-  useSpeakNewAnswers(stage?.interrogations ?? [], begun && !muted, stage?.ai.voices ?? false)
+  // Only while people mingle: an answer that's ready after the host moved on must not talk over the next scene.
+  const mingling = stage?.phase === 'act' && stage.actStep === 'mingle'
+  useSpeakNewAnswers(stage?.interrogations ?? [], begun && !muted && mingling, stage?.ai.voices ?? false)
   useSpeakNpcSpotlight(stage, begun && !muted)
   // The host's background music, softer while a scene plays (stage.cues is what the scene plays now). Without it, the
   // mystery's made-up background sound (its theme's, or its own, or the act's) plays the same way.
   const scene = (stage?.cues.length ?? 0) > 0
   const music = useBackgroundMusic(stage?.musicUrl ?? null, begun && !muted, scene)
-  useSoundscape(stage && !stage.musicUrl ? stage.soundscape : 'silence', begun && !muted, scene)
+  const sounds = useSoundscape(stage && !stage.musicUrl ? stage.soundscape : 'silence', begun && !muted, scene)
+
+  // Whoever is speaking stops when the evening moves on, and at once when the host mutes the TV. (React runs these
+  // clean-ups before the next step's own effects, so a new scene's first line is never the one that's cut off.)
+  const moment = stage?.moment
+  useEffect(() => () => narrator.stop(), [moment])
+  useEffect(() => {
+    if (muted) narrator.stop()
+  }, [muted])
+  const begin = () => {
+    narrator.speak(' ', null, false)
+    setBegun(true)
+  }
 
   // Keep the TV or laptop from going to sleep mid-mystery.
   useEffect(() => {
@@ -134,22 +150,16 @@ export function StageScreen({ info, token, watcher }: { info: PartyInfo; token?:
     )
   if (!stage) return <Centered>Lighting the candles…</Centered>
 
-  // Browsers only allow sound after the user interacts with the page, so the
-  // stage starts with one big button. Tapping it unlocks narration and music.
+  // Browsers only allow sound after someone has tapped this page. The host's "Begin the evening" on this screen counts;
+  // this button is for when it was pressed on the remote, and for a TV that was reloaded in the middle of the evening.
   if (!begun && stage.phase !== 'lobby') {
     return (
       <div className="grain grid min-h-dvh place-items-center p-6 text-center">
         <div>
           <p className="text-xs tracking-[0.3em] text-accent uppercase">{stage.scenario.era}</p>
           <h1 className="font-display mt-3 text-5xl sm:text-7xl">{stage.scenario.title}</h1>
-          <Button
-            className="mt-10 px-10 py-4 text-lg"
-            onClick={() => {
-              narrator.speak(' ', null, false)
-              setBegun(true)
-            }}
-          >
-            Tap to begin the evening
+          <Button className="mt-10 px-10 py-4 text-lg" onClick={begin}>
+            {stage.phase === 'castReveal' ? 'Tap to begin the evening' : 'Tap to continue the evening'}
           </Button>
           <p className="mt-4 text-sm text-muted">Turn the sound up. On a video call, share this tab with audio.</p>
         </div>
@@ -192,14 +202,19 @@ export function StageScreen({ info, token, watcher }: { info: PartyInfo; token?:
                 tv={tv}
                 selfies={selfies}
                 onSelfies={setSelfies}
-                onBegin={() => {
-                  narrator.speak(' ', null, false)
-                  setBegun(true)
-                }}
+                onBegin={begin}
               />
             )
             // Keyed on the phase, so a new phase measures afresh rather than starting at the last one's scale.
-            return tv ? <FitToScreen key={`${stage.phase}-${stage.actNumber}-${stage.actStep}`}>{phase}</FitToScreen> : phase
+            // Everything but the scenes (which are as big as they can be already) grows to fill the TV.
+            const scenePlays = stage.phase === 'prologue' || (stage.phase === 'act' && stage.actStep === 'cinematic')
+            return tv ? (
+              <FitToScreen key={`${stage.phase}-${stage.actNumber}-${stage.actStep}`} max={scenePlays ? 1 : BIGGEST}>
+                {phase}
+              </FitToScreen>
+            ) : (
+              phase
+            )
           })()}
           {info.isHost && !tv && (
             <div className="mt-10">
@@ -207,14 +222,30 @@ export function StageScreen({ info, token, watcher }: { info: PartyInfo; token?:
             </div>
           )}
         </main>
-        {info.isHost && <HostBar stage={stage} info={info} invoke={invoke} tv={tv} />}
-        <FeedToasts feed={stage.feed} offset="top-20" />
+        {info.isHost && <HostBar stage={stage} info={info} invoke={invoke} tv={tv} onBegin={begin} />}
+        {mingling && <TimesUpBell timer={stage.timer} ring={() => sounds.sting('bell')} />}
+        {/* Only during an act. The other screens say their own news in big letters, and a note would cover them. */}
+        {stage.phase === 'act' && <FeedToasts feed={stage.feed} offset="top-20" />}
         <CheerOverlay cheers={cheers.cheers} />
         {watcher && <CheerBar invoke={invoke} name={watcher.name} onLeave={watcher.onLeave} />}
         <audio ref={music} loop hidden data-testid="background-music" />
       </div>
     </NpcTypingContext.Provider>
   )
+}
+
+/** How much larger than on a laptop the words on a TV may get. Beyond this they look shouted, and lines get very short. */
+const BIGGEST = 1.7
+
+/** A bell, once, when the act's time runs out. Its own component because it re-renders with every tick of the clock. */
+function TimesUpBell({ timer, ring }: { timer: TimerView | null; ring: () => void }) {
+  const left = useCountdown(timer)
+  const before = useRef(left)
+  useEffect(() => {
+    if (left === 0 && (before.current ?? 0) > 0) ring()
+    before.current = left
+  })
+  return null
 }
 
 function TopBar({
@@ -547,12 +578,11 @@ function CastView({ stage }: { stage: StageView }) {
 }
 
 /**
- * On the TV, how much of each list the evening shows: the newest. Every phone keeps the whole of each (#129). A short
- * screen (a 720p TV) has room for one row of clue cards, a taller one for two.
+ * On the TV, how much of each list the evening shows: the newest. Every phone keeps the whole of each (#129). One row
+ * of clue cards, on a big screen too: the room it leaves goes to bigger words, which is what the sofa needs.
  */
-const TV_CLUES = { roomy: 4, short: 2 }
+const TV_CLUES = 2
 const TV_SECRETS = 3
-const ROOMY = '(min-height: 860px)'
 
 function MingleView({ stage, tv }: { stage: StageView; tv: boolean }) {
   const [promptIndex, setPromptIndex] = useState(0)
@@ -562,12 +592,10 @@ function MingleView({ stage, tv }: { stage: StageView; tv: boolean }) {
     return () => clearInterval(id)
   }, [stage.prompts.length])
 
-  const roomy = useMediaQuery(ROOMY)
   const clues = [...stage.clues].reverse()
   // The TV shows the newest evidence in full and names the rest; the phones' Clues tab has every one.
-  const cards = roomy ? TV_CLUES.roomy : TV_CLUES.short
-  const shown = tv ? clues.slice(0, cards) : clues
-  const earlier = tv ? clues.slice(cards) : []
+  const shown = tv ? clues.slice(0, TV_CLUES) : clues
+  const earlier = tv ? clues.slice(TV_CLUES) : []
   const secrets = tv ? [...stage.revealedSecrets].reverse().slice(0, TV_SECRETS) : stage.revealedSecrets
   const moreSecrets = stage.revealedSecrets.length - secrets.length
   return (
@@ -577,6 +605,7 @@ function MingleView({ stage, tv }: { stage: StageView; tv: boolean }) {
         <div className="mt-2 flex justify-center">
           <Countdown timer={stage.timer} large />
         </div>
+        <TimesUp stage={stage} />
         <SpotlightBanner stage={stage} />
         {/* While someone has the floor, their question card is the prompt. */}
         {!stage.spotlight && stage.prompts.length > 0 && (
@@ -633,6 +662,16 @@ function MingleView({ stage, tv }: { stage: StageView; tv: boolean }) {
   )
 }
 
+/** What happens now the act's time is up. Nothing moves on by itself: the host lets a good conversation finish. */
+function TimesUp({ stage }: { stage: StageView }) {
+  if (useCountdown(stage.timer) !== 0) return null
+  return (
+    <p className="candle mt-1 text-lg text-accent" role="status">
+      Finish what you're saying: {stage.actNumber < stage.actCount ? `Act ${stage.actNumber + 1} is about to begin.` : "it's nearly time to name the killer."}
+    </p>
+  )
+}
+
 /** The latest questions guests put to NPCs, with the characters' answers. */
 function InterrogationRoom({ stage, latest: count }: { stage: StageView; latest: number }) {
   const latest = [...stage.interrogations].filter((i) => i.act === stage.actNumber).reverse().slice(0, count)
@@ -668,10 +707,10 @@ function InterrogationRoom({ stage, latest: count }: { stage: StageView; latest:
 function useSpeakNewAnswers(interrogations: InterrogationView[], enabled: boolean, voices: boolean) {
   const spoken = useRef<Set<string> | null>(null)
   const waiting = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
-  const latest = useRef(interrogations)
+  const latest = useRef({ interrogations, enabled })
   useEffect(() => {
-    latest.current = interrogations
-  }, [interrogations])
+    latest.current = { interrogations, enabled }
+  }, [interrogations, enabled])
 
   useEffect(() => {
     const answered = interrogations.filter((i) => i.answer)
@@ -685,9 +724,8 @@ function useSpeakNewAnswers(interrogations: InterrogationView[], enabled: boolea
       heard.add(i.id)
       clearTimeout(waiting.current.get(i.id))
       waiting.current.delete(i.id)
-      if (!enabled) return
-      if (i.audioUrl) void new Audio(i.audioUrl).play().catch(() => narrator.speak(`${i.characterName}: ${i.answer}`, i.voice))
-      else void narrator.speak(`${i.characterName}: ${i.answer}`, i.voice)
+      if (!latest.current.enabled) return
+      void narrator.announce(`${i.characterName}: ${i.answer}`, i.voice, i.audioUrl)
     }
     for (const i of answered) {
       if (heard.has(i.id)) continue
@@ -696,13 +734,13 @@ function useSpeakNewAnswers(interrogations: InterrogationView[], enabled: boolea
         waiting.current.set(
           i.id,
           setTimeout(() => {
-            const current = latest.current.find((x) => x.id === i.id) ?? i
+            const current = latest.current.interrogations.find((x) => x.id === i.id) ?? i
             if (!heard.has(i.id)) say(current)
           }, 8000),
         )
       }
     }
-  }, [interrogations, enabled, voices])
+  }, [interrogations, voices])
 }
 
 function AccusationView({ stage }: { stage: StageView }) {
@@ -798,6 +836,7 @@ function RevealView({ stage, muted, begun, tv }: { stage: StageView; muted: bool
               </div>
             ))}
           </div>
+          {r.verdictsPending && <p className="candle mt-6 text-center text-muted italic">The Inspector is weighing up your theories…</p>}
         </section>
       ) : (
         <Unmasked stage={stage} murderer={murderer} tv={tv} />
@@ -908,8 +947,8 @@ function AwardsView({ stage, tv, after }: { stage: StageView; tv: boolean; after
     <>
       <h1 className="font-display text-5xl">And the winners are…</h1>
       <div className={`grid gap-4 ${tv ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
-        {a.bestDetective && (
-          <Award title="Best Detective" winners={[a.bestDetective.playerName]} detail={`${a.bestDetective.points} points`} />
+        {a.bestDetectives.length > 0 && (
+          <Award title="Best Detective" winners={a.bestDetectives.map((d) => d.playerName)} detail={`${a.bestDetectives[0].points} points`} />
         )}
         {a.results.map((r) => (
           <Award key={r.awardId} title={r.title} winners={r.winners} detail={r.votes ? `${r.votes} vote${r.votes === 1 ? '' : 's'}` : 'No votes'} />
@@ -969,17 +1008,19 @@ function writeHidden(code: string, hidden: boolean) {
   }
 }
 
-function HostBar({ stage, info, invoke, tv }: { stage: StageView; info: PartyInfo; invoke: Invoke; tv: boolean }) {
+function HostBar({ stage, info, invoke, tv, onBegin }: { stage: StageView; info: PartyInfo; invoke: Invoke; tv: boolean; onBegin: () => void }) {
   const { call, busy, error } = useHostCall(info.code, invoke)
   const [hidden, setHidden] = useState(() => readHidden(info.code))
   const [showRemote, setShowRemote] = useState(false)
+  const [showGuests, setShowGuests] = useState(false)
   const hide = (value: boolean) => {
     setHidden(value)
     writeHidden(info.code, value)
   }
 
-  const next = nextAction(stage)
   const mingle = stage.phase === 'act' && stage.actStep === 'mingle'
+  // People come and go until the truth is out. In the lobby, "Manage guests" is on the page itself.
+  const guests = stage.phase !== 'lobby' && !stage.reveal && !stage.awards
 
   // With the remote in use, the TV shows only the show. A small corner button brings the controls back.
   if (hidden) {
@@ -998,12 +1039,23 @@ function HostBar({ stage, info, invoke, tv }: { stage: StageView; info: PartyInf
     // On the TV it's the frame's bottom row, so the phase above gets the rest of the screen; on a page it floats.
     <div className={`z-30 border-t border-line bg-bg/95 px-4 py-3 backdrop-blur sm:px-8 ${tv ? 'shrink-0 xl:px-12' : 'fixed inset-x-0 bottom-0'}`}>
       {showRemote && <RemoteQr code={info.code} onClose={() => setShowRemote(false)} onHide={() => hide(true)} />}
+      {guests && showGuests && (
+        <div className="mx-auto mb-3 max-h-[45dvh] max-w-3xl overflow-y-auto rounded-xl border border-accent/60 bg-surface p-4">
+          <GuestsPanel stage={stage} code={info.code} busy={busy} call={call} />
+        </div>
+      )}
       <div className={`mx-auto flex flex-wrap items-center justify-between gap-2 ${tv ? '' : 'max-w-6xl'}`}>
         <div className="flex flex-wrap items-center gap-2">
           <span className="mr-1 text-xs tracking-widest text-muted uppercase">Host</span>
           <Button variant="quiet" onClick={() => setShowRemote(true)}>
-            📱 Use my phone as a remote
+            {/* Shorter once the evening's own buttons are beside it, so they fit on one line of a 720p TV. */}
+            {stage.phase === 'lobby' ? '📱 Use my phone as a remote' : '📱 Remote'}
           </Button>
+          {guests && (
+            <Button variant="quiet" aria-expanded={showGuests} onClick={() => setShowGuests((open) => !open)}>
+              👥 Guests
+            </Button>
+          )}
           {stage.phase === 'lobby' && !stage.tailoring && (
             <Button variant="ghost" disabled={busy} onClick={() => call('AutoAssign')}>
               Auto-assign characters
@@ -1050,11 +1102,7 @@ function HostBar({ stage, info, invoke, tv }: { stage: StageView; info: PartyInf
         </div>
         <div className="flex items-center gap-3">
           <ErrorText>{error}</ErrorText>
-          {next && (
-            <Button disabled={busy || next.disabled} onClick={() => call(next.method)} className="px-6">
-              {next.label}
-            </Button>
-          )}
+          <NextButton stage={stage} busy={busy} call={call} onPress={stage.phase === 'lobby' ? onBegin : undefined} className="px-6" />
         </div>
       </div>
     </div>
@@ -1090,14 +1138,13 @@ function RemoteQr({ code, onClose, onHide }: { code: string; onClose: () => void
 /** Whose turn it is to speak, big enough to read across the room. */
 function SpotlightBanner({ stage }: { stage: StageView }) {
   const s = stage.spotlight
-  const now = useNow(1000)
+  const left = useCountdown(s?.timer ?? null)
   if (!s) return null
-  const left = turnSecondsLeft(s.endsAt, now)
   return (
     <div className="mx-auto my-4 max-w-3xl rounded-2xl border-2 border-accent bg-accent/10 px-6 py-4 text-center" role="status">
       <p className="text-xs tracking-[0.3em] text-accent uppercase">
         {s.confrontation ? `⚖️ ${s.confrontation.accuserName} confronts` : '🎤 In the spotlight'}
-        {left !== null && <span className={`ml-3 font-mono ${left <= 10 ? 'text-red-300' : 'text-muted'}`}>{formatTurn(left)}</span>}
+        {left !== null && <span className={`ml-3 font-mono ${left <= 10 ? 'text-red-300' : 'text-muted'}`}>{left === 0 ? "time's up" : formatSeconds(left)}</span>}
       </p>
       <p className="font-display mt-1 text-3xl sm:text-4xl">
         {s.isNpc ? s.characterName : s.playerName}
@@ -1118,34 +1165,20 @@ function SpotlightBanner({ stage }: { stage: StageView }) {
   )
 }
 
-function formatTurn(seconds: number) {
-  return seconds === 0 ? "time's up" : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-}
-
-/** The current time, updated every `ms`, for countdowns that aren't driven by the server. */
-function useNow(ms: number) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), ms)
-    return () => clearInterval(id)
-  }, [ms])
-  return now
-}
-
 /**
  * When the host spotlights a character nobody is playing, the narrator speaks for them in their
  * own voice. Keyed on the character and the turn's end time, so each turn is spoken once.
  */
 function useSpeakNpcSpotlight(stage: StageView | null, enabled: boolean) {
   const spot: SpotlightView | null | undefined = stage?.spotlight
-  const key = spot?.isNpc ? `${spot.characterId}@${spot.endsAt}` : null
+  const key = spot?.isNpc ? `${spot.characterId}@${spot.timer.endsAt}` : null
   const heard = useRef<string | null>(null)
   useEffect(() => {
     if (!key || !spot || key === heard.current) return
     heard.current = key
     if (!enabled) return
     const voice = stage?.cast.find((c) => c.characterId === spot.characterId)?.voice
-    void narrator.speak([spot.npcLine, spot.confrontation ? spot.question : null].filter(Boolean).join(' '), voice)
+    void narrator.announce([spot.npcLine, spot.confrontation ? spot.question : null].filter(Boolean).join(' '), voice)
   }, [key, spot, stage, enabled])
 }
 

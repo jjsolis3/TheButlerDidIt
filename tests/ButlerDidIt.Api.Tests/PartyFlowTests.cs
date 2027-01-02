@@ -127,17 +127,71 @@ public class PartyFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Joining_after_the_game_starts_is_refused()
+    public async Task A_late_guest_takes_over_a_narrators_character_until_the_accusations_begin()
     {
         var (_, cookie, party) = await CreatePartyAsync();
-        await JoinAsync(party.Code, "Alice");
+        foreach (var name in new[] { "Alice", "Bob", "Cara" }) await JoinAsync(party.Code, name);
+        await using var stage = await app.ConnectAsync(cookie: cookie);
+        await stage.InvokeAsync("StartGame", party.Code);
+        foreach (var _ in Enumerable.Range(0, 3)) await stage.InvokeAsync("Advance", party.Code); // act 1, mingling
+
+        var http = app.CreateClient();
+        Assert.True((await http.GetFromJsonAsync<PartyInfo>($"/api/parties/{party.Code}", GameJson.Options))!.CanJoin);
+        var late = await JoinAsync(party.Code, "Late Lou");
+        await using var phone = await app.ConnectAsync(late.Token);
+        var view = await phone.InvokeAsync<PlayerView>("JoinSeat");
+        Assert.Null(view.Dossier);
+        var choice = view.OpenCharacters[0];
+
+        await phone.InvokeAsync("ChooseCharacter", choice.CharacterId);
+        view = await phone.InvokeAsync<PlayerView>("JoinSeat");
+        Assert.NotNull(view.Dossier!.Backstory);
+        Assert.Equal("Late Lou", view.Stage.Cast.Single(c => c.CharacterId == choice.CharacterId).PlayedBy);
+
+        StageView stageView;
+        do
+        {
+            await stage.InvokeAsync("Advance", party.Code);
+            stageView = await stage.InvokeAsync<StageView>("WatchParty", party.Code);
+        } while (stageView.Phase != Phase.Accusation);
+        Assert.False((await http.GetFromJsonAsync<PartyInfo>($"/api/parties/{party.Code}", GameJson.Options))!.CanJoin);
+        var tooLate = await http.PostAsJsonAsync($"/api/parties/{party.Code}/join", new JoinRequest("Too Late"));
+        Assert.Equal(HttpStatusCode.Conflict, tooLate.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_guest_who_leaves_early_is_replaced_by_the_narrator_and_their_phone_is_signed_out()
+    {
+        var (_, cookie, party) = await CreatePartyAsync();
+        var alice = await JoinAsync(party.Code, "Alice");
         await JoinAsync(party.Code, "Bob");
         await JoinAsync(party.Code, "Cara");
         await using var stage = await app.ConnectAsync(cookie: cookie);
+        await using var phone = await app.ConnectAsync(alice.Token);
+        await phone.InvokeAsync("ChooseCharacter", "violet");
         await stage.InvokeAsync("StartGame", party.Code);
 
-        var res = await app.CreateClient().PostAsJsonAsync($"/api/parties/{party.Code}/join", new JoinRequest("Late"));
-        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+        await stage.InvokeAsync("RemoveSeat", party.Code, alice.SeatId);
+
+        var view = await stage.InvokeAsync<StageView>("WatchParty", party.Code);
+        Assert.DoesNotContain(view.Players, p => p.Name == "Alice");
+        Assert.True(view.Cast.Single(c => c.CharacterId == "violet").IsNpc);
+        await Assert.ThrowsAnyAsync<Exception>(() => app.ConnectAsync(alice.Token));
+    }
+
+    [Fact]
+    public async Task The_tv_and_the_remote_pressed_together_move_the_evening_on_once()
+    {
+        var (_, cookie, party) = await CreatePartyAsync();
+        foreach (var name in new[] { "Alice", "Bob", "Cara" }) await JoinAsync(party.Code, name);
+        await using var tv = await app.ConnectAsync(cookie: cookie);
+        await using var remote = await app.ConnectAsync(cookie: cookie);
+        await tv.InvokeAsync("StartGame", party.Code);
+        var seen = (await tv.InvokeAsync<StageView>("WatchParty", party.Code)).Moment;
+
+        await Task.WhenAll(tv.InvokeAsync("AdvanceFrom", party.Code, seen), remote.InvokeAsync("AdvanceFrom", party.Code, seen));
+
+        Assert.Equal(Phase.Prologue, (await tv.InvokeAsync<StageView>("WatchParty", party.Code)).Phase);
     }
 
     [Fact]
