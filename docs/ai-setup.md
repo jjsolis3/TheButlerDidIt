@@ -10,7 +10,7 @@ AI is optional. Without it the game plays exactly like Phase 1. With it you get:
 | **Solvability check**: every generated mystery must be solvable from its clues | Inspector | Automatic |
 | **Question the NPCs**: guests question characters nobody is playing | Actor | Phone: **Question** tab. Stage: *The interrogation room* (answers read aloud) |
 | **Hints**: one private nudge per player per act | Inspector | Phone: **Clues** tab → *Ask the Inspector* |
-| **Verdicts**: a witty comment on each guest's accusation | Inspector | Stage, when the killer is unmasked |
+| **Verdicts**: a witty comment on each guest's accusation | Inspector | Stage, when the killer is unmasked, and each guest's own on their phone |
 | **Voices**: narration, NPC lines and NPC answers read by a real voice | Voice | Stage, during scenes and in the interrogation room |
 | **Pictures**: character portraits, the victim, the setting and each clue card | Illustrator | Stage, phones and the printable kit |
 
@@ -22,7 +22,7 @@ The game works with any mix of providers.
 
 | Provider | Type | API key | Notes |
 |---|---|---|---|
-| Anthropic | `Anthropic` | Yes | Claude models, e.g. `claude-opus-5`, `claude-sonnet-5`, `claude-haiku-4-5`. Prices are pre-filled. |
+| Anthropic | `Anthropic` | Yes | Claude models, e.g. `claude-opus-5-6`, `claude-sonnet-5-6`, `claude-haiku-5-5`. Prices are pre-filled. |
 | OpenAI | `OpenAI` | Yes | ChatGPT models. Also any **OpenAI-compatible** server (LM Studio, OpenRouter, vLLM…) by setting the base URL. |
 | Google | `Gemini` | Yes | Gemini models, through Google's OpenAI-compatible endpoint. |
 | Ollama | `Ollama` | No | Runs open models on your own hardware for free. Set the base URL, e.g. `http://ollama:11434`. |
@@ -45,6 +45,8 @@ The game works with any mix of providers.
 
 **A sensible starting point:** a strong model as the **Storyteller**, since it runs once per mystery and quality matters most. A faster, cheaper model as the **Actor**, since it runs every time a guest asks a question. The Inspector sits in between.
 
+With Claude, for example: `claude-opus-5-6` as the Storyteller, `claude-sonnet-5-6` as the Inspector, and `claude-sonnet-5-6` with **low effort** as the Actor (or `claude-haiku-5-5`, the cheapest by far). A site set up with older models keeps working; changing the model name under *Who does what* is all it takes to move to a newer one.
+
 Small local models (Ollama) are fine for the Actor. They often struggle to write a whole valid mystery, so the generator may fail more often; it retries and reports clearly when it gives up.
 
 ## 2. Configure it
@@ -56,7 +58,7 @@ Small local models (Ollama) are fine for the Actor. They often struggle to write
 4. **Test connection** with a model name to confirm the key works. For a voice provider it records a one-word clip; for Stable Diffusion it lists the checkpoints and says whether yours is one of them (painting a test picture would take too long).
 5. **Who does what:** pick a provider and model for Storyteller, Actor and Inspector, then Save. Optionally pick a provider for Voice (OpenAI, Gemini, ElevenLabs or Piper, e.g. `tts-1` or `eleven_multilingual_v2`) and Illustrator (OpenAI, Gemini or Stable Diffusion, e.g. `dall-e-3` or `default`). Each role only lists the providers that can do it.
    With a Claude provider, two more settings appear:
-   - **Effort:** how hard Claude thinks. Lower is faster and cheaper, which suits the Actor's short in-character replies. Leave it on *Model default* for the Storyteller. Claude Haiku 4.5 doesn't take an effort setting, so leave it on *Model default* for Haiku.
+   - **Effort:** how hard Claude thinks. Lower is faster and cheaper, which suits the Actor's short in-character replies. Leave it on *Model default* for the Storyteller. Claude Haiku 4.5 doesn't take an effort setting, so leave it on *Model default* there (Haiku 5.5 does).
    - **Fallback model if Claude declines:** when a safety filter refuses a request, this model retries it within the same call, for example `claude-opus-4-8`.
 6. **Prices:** add prices for any non-Claude models (US$ per million tokens, from the provider's pricing page) so costs are tracked correctly.
    - **Voices** are charged per character, which the usage log records as input tokens. For `tts-1` enter the price per million characters in *In $/1M* (check OpenAI's pricing page).
@@ -71,9 +73,9 @@ Set these in Coolify's *Environment Variables* tab (see `.env.example`):
 AI_PROVIDER_NAME=Claude
 AI_PROVIDER_KIND=Anthropic
 AI_PROVIDER_API_KEY=sk-ant-...
-AI_STORYTELLER_MODEL=claude-opus-5
-AI_ACTOR_MODEL=claude-sonnet-5
-AI_INSPECTOR_MODEL=claude-sonnet-5
+AI_STORYTELLER_MODEL=claude-opus-5-6
+AI_ACTOR_MODEL=claude-sonnet-5-6
+AI_INSPECTOR_MODEL=claude-sonnet-5-6
 AI_MONTHLY_BUDGET_USD=25
 
 # Optional: voices and pictures (OpenAI or Gemini)
@@ -96,9 +98,11 @@ Environment settings are applied at every start-up and overwrite the same-named 
 - Each host has a **monthly budget** (`AI_MONTHLY_BUDGET_USD`, default $25; `0` means unlimited). Once it's used up, AI features politely switch off until next month and the game carries on without them.
 - Each plan can have its own (`AI_BUDGET_TRIAL_USD`, `AI_BUDGET_PASS_USD`, `AI_BUDGET_SUBSCRIPTION_USD`), so a free trial can't spend what a subscriber does. A plan left blank uses the monthly budget, and a host with several plans at once gets the most generous. **Admin hub → AI** lists them under Usage.
 - Costs are estimates from the price list. A model with no price shows as $0 and is flagged on the admin page.
+- Current models think before they answer, and thinking is charged like the answer. Every call has room for both, so a limit never cuts an answer short; a lower **effort** is the way to spend less on thinking.
+- When an AI service hangs, a guest's question or hint is given back after 75 seconds, and the evening carries on.
 - Voices and pictures are cached by their exact text and model, so a mystery's media is paid for once, however many parties play it. A mystery like Blackwood Manor needs about 65 voice clips and pictures in total, including one picture per clue card.
 - Rough guide with Claude: generating a mystery costs well under a couple of dollars; each NPC answer or hint costs a fraction of a cent to a few cents, depending on the model.
-- A **parlor deck** is one call, or up to three if cards are missing, of at most 8,000 tokens each: a fraction of a mystery's cost.
+- A **parlor deck** is one call, or up to three if cards are missing, of at most 12,000 tokens each plus the model's thinking: a fraction of a mystery's cost.
 - **Remixes** ("let the AI write one" on the new-party page) run only when no unplayed version of the story has a guest as the killer. One costs less than a new mystery, because the Storyteller writes a patch (the new solution, the changed character sheets and clues), not a whole story. It takes about a minute while the lobby waits. The host can press **Start without it** at any time, and if it fails, the evening starts with a hand-written version instead.
 
 ## 4. Privacy and safety

@@ -92,9 +92,10 @@ public sealed class MysteryGenerator(AiGateway ai)
             {
                 progress?.Report("The Inspector is testing whether the mystery can be solved…");
                 var solved = await BlindSolver.SolvesAsync(ai, scenario, context, ct);
-                if (solved || solverRetried)
+                if (solved is not false || solverRetried)
                 {
-                    if (!solved) warnings.Add("The Inspector found this mystery very hard to solve from the clues alone. Expect a challenge!");
+                    if (solved is null) warnings.Add(BlindSolver.Untested);
+                    if (solved is false) warnings.Add("The Inspector found this mystery very hard to solve from the clues alone. Expect a challenge!");
                     return new GenerationResult(scenario, warnings);
                 }
                 solverRetried = true;

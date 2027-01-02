@@ -34,7 +34,7 @@ public sealed class AiGameService(PartyService parties, AiGateway ai, VerdictQue
             var typing = new Throttle(TimeSpan.FromMilliseconds(150), parties.Clock);
             var answer = await ai.CompleteAsync(AiRole.Actor, system, conversation,
                 new AiCallContext(snapshot.Party.HostUserId, partyId, Purpose: "npc-answer"), maxOutputTokens: 400, ct: ct,
-                onText: text => typing.Ready() ? parties.SendNpcTypingAsync(snapshot, id, text) : Task.CompletedTask);
+                onText: text => typing.Ready() ? parties.SendNpcTypingAsync(snapshot, id, text) : Task.CompletedTask, timeout: AiGateway.WhilePlayersWait);
             var answered = await parties.ExecuteAsync(partyId, (_, now) => new CompleteNpcQuestion(now, id, answer), ct: ct);
             completed = true;
             if (answered.State.Ai.Voices) await VoiceAnswerAsync(answered, id, characterId, answer, ct);
@@ -79,12 +79,12 @@ public sealed class AiGameService(PartyService parties, AiGateway ai, VerdictQue
             var murderer = scenario.FindCharacter(scenario.Solution.MurdererId)!;
             var playerIsMurderer = view.Dossier?.Character.CharacterId == murderer.Id;
 
-            var text = await ai.CompleteAsync(AiRole.Inspector, system, [new ChatMessage(ChatRole.User, "I'm stuck. Can I have a hint?")], context, 300, ct: ct);
+            var text = await ai.CompleteAsync(AiRole.Inspector, system, [new ChatMessage(ChatRole.User, "I'm stuck. Can I have a hint?")], context, 300, ct: ct, timeout: AiGateway.WhilePlayersWait);
             if (!playerIsMurderer && HintSafety.MentionsCharacter(text, murderer))
             {
                 // Belt and braces: the model named the killer despite instructions. Ask once more, then fall back.
                 text = await ai.CompleteAsync(AiRole.Inspector, system,
-                    [new ChatMessage(ChatRole.User, "I'm stuck. Give me a hint that does NOT mention any suspect by name.")], context, 300, ct: ct);
+                    [new ChatMessage(ChatRole.User, "I'm stuck. Give me a hint that does NOT mention any suspect by name.")], context, 300, ct: ct, timeout: AiGateway.WhilePlayersWait);
                 if (HintSafety.MentionsCharacter(text, murderer)) text = InspectorPrompts.HintFallback;
             }
             await parties.ExecuteAsync(partyId, (_, now) => new CompleteHint(now, id, text), ct: ct);
@@ -121,6 +121,9 @@ public sealed class AiGameService(PartyService parties, AiGateway ai, VerdictQue
         return waiting.Count;
     }
 
+    /// <summary>One text for the whole table, while the host reads out the accusations. Parties are served one at a time, so it can't wait for ever.</summary>
+    private static readonly TimeSpan VerdictTimeout = TimeSpan.FromMinutes(3);
+
     public async Task GenerateVerdictsAsync(Guid partyId, CancellationToken ct)
     {
         // With several servers, two may pick up the same party after a restart; only one writes (and pays for) its verdicts.
@@ -132,7 +135,7 @@ public sealed class AiGameService(PartyService parties, AiGateway ai, VerdictQue
 
         var (system, seats) = InspectorPrompts.Verdicts(snapshot.Scenario, snapshot.State, snapshot.Party.ContentLevel, snapshot.State.Options.Tone);
         var reply = await ai.CompleteJsonAsync<InspectorPrompts.VerdictReply>(AiRole.Inspector, system,
-            [new ChatMessage(ChatRole.User, "Deliver your verdicts.")], new AiCallContext(snapshot.Party.HostUserId, partyId, Purpose: "verdicts"), 2_000, ct);
+            [new ChatMessage(ChatRole.User, "Deliver your verdicts.")], new AiCallContext(snapshot.Party.HostUserId, partyId, Purpose: "verdicts"), 2_000, ct, VerdictTimeout);
 
         var map = reply.Verdicts
             .Where(v => v.Player >= 1 && v.Player <= seats.Count && !string.IsNullOrWhiteSpace(v.Text))

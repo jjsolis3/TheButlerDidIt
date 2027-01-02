@@ -15,7 +15,7 @@ namespace ButlerDidIt.Api.Ai;
 ///   Ai__Providers__0__Kind=Anthropic
 ///   Ai__Providers__0__ApiKey=sk-ant-…
 ///   Ai__Roles__Storyteller__Provider=Claude
-///   Ai__Roles__Storyteller__Model=claude-opus-5
+///   Ai__Roles__Storyteller__Model=claude-opus-5-6
 ///   Ai__Roles__Actor__Effort=low                          (Claude: low, medium, high or xhigh)
 ///   Ai__Roles__Storyteller__RefusalFallbackModel=claude-opus-4-8
 /// </summary>
@@ -143,10 +143,20 @@ public static class AiConfigSeeder
     /// <summary>List prices for Claude models (US$ per million tokens). Admins add prices for other providers' models.</summary>
     private static readonly Dictionary<string, (decimal In, decimal Out)> KnownPrices = new()
     {
+        ["claude-fable-5-2"] = (8m, 40m),
         ["claude-fable-5-1"] = (10m, 50m),
+        ["claude-fable-5"] = (10m, 50m),
+        ["claude-opus-5-6"] = (4m, 20m),
         ["claude-opus-5-5"] = (4m, 20m),
         ["claude-opus-5"] = (5m, 25m),
+        ["claude-opus-4-8"] = (5m, 25m),
+        ["claude-opus-4-7"] = (5m, 25m),
+        ["claude-opus-4-6"] = (5m, 25m),
+        ["claude-sonnet-5-6"] = (2m, 10m),
+        ["claude-sonnet-5-5"] = (2m, 10m),
         ["claude-sonnet-5"] = (2m, 10m),
+        ["claude-sonnet-4-6"] = (3m, 15m),
+        ["claude-haiku-5-5"] = (0.10m, 0.50m), // for prompts up to 100,000 tokens, and ours are far shorter
         ["claude-haiku-4-5"] = (1m, 5m),
     };
 

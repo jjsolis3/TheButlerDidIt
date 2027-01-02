@@ -66,6 +66,11 @@ public sealed class EscapeRoomGenerator(AiGateway ai)
             {
                 progress?.Report("A tester is trying the riddles…");
                 var missed = await EscapeRoomSolver.MissedAsync(ai, room, context, ct);
+                if (missed is null)
+                {
+                    warnings.Add("The tester couldn't try the riddles this time, so nobody has checked yet that they're fair. Look them over before you play.");
+                    missed = [];
+                }
                 if (missed.Count == 0 || solverRetried)
                 {
                     if (missed.Count > 0)
@@ -468,15 +473,15 @@ public static class EscapeRoomSolver
         return sb.ToString();
     }
 
-    /// <summary>The puzzles the tester got wrong. Empty when every one was solved, or when the test itself failed.</summary>
-    public static async Task<List<Miss>> MissedAsync(AiGateway ai, EscapeRoom room, AiCallContext context, CancellationToken ct)
+    /// <summary>The puzzles the tester got wrong: empty when every one was solved, or null when the test itself failed.</summary>
+    public static async Task<List<Miss>?> MissedAsync(AiGateway ai, EscapeRoom room, AiCallContext context, CancellationToken ct)
     {
         var tested = Tested(room);
         if (tested.Count == 0) return [];
         try
         {
             var reply = await ai.CompleteJsonAsync<SolverReply>(AiRole.Inspector, Prompt(room),
-                [new ChatMessage(ChatRole.User, "Answer every puzzle.")], context with { Purpose = "escape-room-solve" }, 1_500, ct);
+                [new ChatMessage(ChatRole.User, "Answer every puzzle.")], context with { Purpose = "escape-room-solve" }, 4_000, ct);
             return tested
                 .Select((t, i) => (t.Puzzle, t.Kind, Guess: reply.Answers.GetValueOrDefault($"{i + 1}") ?? ""))
                 .Where(x => !Answers.Matches(x.Puzzle, x.Guess))
@@ -485,8 +490,8 @@ public static class EscapeRoomSolver
         }
         catch (AiCallFailedException)
         {
-            // If the test itself fails, don't throw away a valid room.
-            return [];
+            // Don't throw away a valid room over it, but don't call it tested either.
+            return null;
         }
     }
 

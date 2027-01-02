@@ -54,6 +54,12 @@ public sealed class MediaGateway(
             await Record(config, context, units, stopwatch, true, null, ct);
             return file;
         }
+        catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            // The HTTP client's own time limit: a failure like any other, not the server shutting down (see AiGateway).
+            await Record(config, context, units, stopwatch, false, "Timed out.", ct);
+            throw new AiCallFailedException($"The {role.ToString().ToLowerInvariant()} service ({config.Provider.Name}) took too long to answer.", ex);
+        }
         catch (Exception ex) when (ex is not OperationCanceledException and not AiException)
         {
             log.LogWarning(ex, "{Role} call failed using {Provider}/{Model}", role, config.Provider.Name, config.Model);

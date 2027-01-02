@@ -48,9 +48,10 @@ public sealed class VersionRemixer(AiGateway ai)
             {
                 progress?.Report("The Inspector is testing whether the new version can be solved…");
                 var solved = await BlindSolver.SolvesAsync(ai, version, context, ct);
-                if (solved || solverRetried)
+                if (solved is not false || solverRetried)
                 {
-                    if (!solved) warnings.Add("The Inspector found this version very hard to solve from the clues alone.");
+                    if (solved is null) warnings.Add(BlindSolver.Untested);
+                    if (solved is false) warnings.Add("The Inspector found this version very hard to solve from the clues alone.");
                     return new GenerationResult(version, warnings);
                 }
                 solverRetried = true;
