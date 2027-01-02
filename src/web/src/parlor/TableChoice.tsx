@@ -1,6 +1,6 @@
 import { inputClass } from '../components/ui'
 import type { ParlorGame } from '../lib/types'
-import { DECKS, HANDS, type CardTable } from './cardText'
+import { DECKS, HANDS, noEnd, type CardTable } from './cardText'
 
 const KEEP_PLAYING = 'keep-playing'
 
@@ -23,7 +23,7 @@ export function TableChoice({ game: { id: game }, table, chairs, onChange }: { g
               {n}
             </option>
           ))}
-          <option value={KEEP_PLAYING}>{game === 'poker' ? 'Until one of you has it all' : 'Keep playing until I stop it'}</option>
+          <option value={KEEP_PLAYING}>{noEnd(game)}</option>
         </select>
       </label>
       {chairs > 0 && (

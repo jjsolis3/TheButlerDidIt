@@ -13,7 +13,7 @@ import type { WatchingAs } from '../lib/seats'
 import { PARLOR_PALETTE, usePalette } from '../lib/theme'
 import { usePeople, AWAY_SECONDS, type Person } from '../lib/usePeople'
 import { useWakeLock } from '../lib/useWakeLock'
-import type { Pace, ParlorDeckSummary, ParlorGame, ParlorPlayerScreen, ParlorStageView, PartyInfo, RelayView, RingStyle } from '../lib/types'
+import type { Pace, ParlorDeckSummary, ParlorDefaults, ParlorGame, ParlorPlayerScreen, ParlorStageView, PartyInfo, RelayView, RingStyle } from '../lib/types'
 import { BlackjackTv } from './BlackjackTv'
 import { BlendResult } from './BlendPages'
 import { BlendTv } from './BlendTv'
@@ -22,7 +22,7 @@ import { ButlerResult } from './ButlerPages'
 import { ButlerTv } from './ButlerTv'
 import { CardGameResult } from './CardPages'
 import { CheatTv } from './CheatTv'
-import { USUAL_TABLES, type CardTable } from './cardText'
+import { usualTables, type CardTable } from './cardText'
 import { EightsTv } from './EightsTv'
 import { FlockResult } from './FlockPages'
 import { FlockTv } from './FlockTv'
@@ -263,15 +263,24 @@ function Lobby({ stage, info, people, act }: { stage: ParlorStageView; info: Par
 function StartRound({ stage, people, act, again = false, children }: { stage: ParlorStageView; people: Person[]; act: NonNullable<Act>; again?: boolean; children?: ReactNode }) {
   const [games, setGames] = useState<ParlorGame[]>([])
   const [picked, setPicked] = useState<string | null>(stage.game?.id ?? null)
-  const [pace, setPace] = useState<Pace>(stage.round > 0 ? stage.pace : 'normal')
+  // The host's usual settings (#194), until tonight says otherwise: what was played last, and then what they pick here.
+  // The three are kept apart, so settings that arrive late never undo a choice.
+  const [usual, setUsual] = useState<ParlorDefaults | null>(null)
+  useEffect(() => {
+    api.account.preferences().then((p) => setUsual(p.parlor), () => {}) // offline: the usual for everyone
+  }, [])
+  const [pickedPace, setPace] = useState<Pace | null>(stage.round > 0 ? stage.pace : null)
+  const pace = pickedPace ?? usual?.pace ?? 'normal'
   // The card games have a table to choose (#173). Another game of the same starts from the last one's.
-  const [tables, setTables] = useState(() => {
+  const [pickedTables, setTables] = useState<Record<string, CardTable>>(() => {
     const played = stage.blackjack ?? stage.poker ?? stage.eights ?? stage.cheat
-    if (!played || !stage.game) return USUAL_TABLES
+    if (!played || !stage.game) return {}
     const { hands, hints, players } = played
-    return { ...USUAL_TABLES, [stage.game.id]: { hands, hints, decks: stage.blackjack?.decks ?? 6, bots: players.filter((p) => p.bot).length } }
+    return { [stage.game.id]: { hands, hints, decks: stage.blackjack?.decks ?? 6, bots: players.filter((p) => p.bot).length } }
   })
-  const [bells, setBells] = useState<RingStyle>(stage.ring?.style ?? 'everyone')
+  const tables: Record<string, CardTable> = { ...usualTables(usual), ...pickedTables }
+  const [pickedBells, setBells] = useState<RingStyle | null>(stage.ring?.style ?? null)
+  const bells = pickedBells ?? usual?.bells ?? 'everyone'
   // Nobody has to wait for a phone that isn't there (#188). The host can still deal them in.
   const [leaveOut, setLeaveOut] = useState(true)
   useEffect(() => {
@@ -316,7 +325,7 @@ function StartRound({ stage, people, act, again = false, children }: { stage: Pa
           </label>
         ))}
       </div>
-      {table && <TableChoice game={game} table={table} chairs={chairs} onChange={(t) => setTables({ ...tables, [game.id]: t })} />}
+      {table && <TableChoice game={game} table={table} chairs={chairs} onChange={(t) => setTables({ ...pickedTables, [game.id]: t })} />}
       {game.id === 'ring-for-service' && <BellsChoice bells={bells} onChange={setBells} />}
       {away.length > 0 && (
         <label className="flex min-h-11 cursor-pointer items-center gap-3">

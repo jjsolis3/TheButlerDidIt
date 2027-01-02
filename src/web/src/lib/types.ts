@@ -1074,6 +1074,7 @@ export interface HostPreferences {
   game: GameKind
   mystery: MysteryDefaults
   escape: EscapeDefaults
+  parlor: ParlorDefaults
 }
 
 export interface MysteryDefaults {
@@ -1098,6 +1099,25 @@ export interface EscapeDefaults {
   useAi: boolean
   /** Who answers the puzzles (#132) */
   answering: AnswerRule
+}
+
+/** How an evening of parlor games starts (#194), and what the TV's game picker starts from */
+export interface ParlorDefaults {
+  mode: PartyMode
+  /** Which prompts are dealt */
+  shelf: ContentRating
+  /** The butler hosts (#168) */
+  useAi: boolean
+  /** How long everyone gets, in every game */
+  pace: Pace
+  /** Who gets to answer in Ring for Service (#186) */
+  bells: RingStyle
+  /** The card games: phones can say what to do next (#175) */
+  hints: boolean
+  /** Hands in a game; null goes on until the host stops it */
+  blackjackHands: number | null
+  blackjackDecks: number
+  pokerHands: number | null
 }
 
 /**
