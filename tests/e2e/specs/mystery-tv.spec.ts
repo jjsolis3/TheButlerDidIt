@@ -72,7 +72,7 @@ test('the murder mystery fills a TV and never scrolls, from the lobby to the awa
   await fitsBothScreens(stage, '01-lobby')
 
   await stage.getByRole('button', { name: 'Begin the evening' }).click()
-  await expect(stage.getByRole('heading', { name: 'The suspects' })).toBeVisible()
+  await expect(stage.getByRole('heading', { name: 'The suspects', exact: true })).toBeVisible()
   await fitsBothScreens(stage, '02-cast')
   await stage.getByRole('button', { name: 'Play the prologue' }).click()
   await fitsBothScreens(stage, '03-prologue')

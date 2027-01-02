@@ -60,7 +60,7 @@ test('the host runs the evening from a phone remote while the TV shows only the 
 
   // Everything from here is pressed on the phone; the TV is never touched again.
   await remote.getByRole('button', { name: 'Begin the evening' }).click()
-  await expect(tv.getByRole('heading', { name: 'The suspects' })).toBeVisible() // no "Tap to begin": sound was unlocked in the lobby
+  await expect(tv.getByRole('heading', { name: 'The suspects', exact: true })).toBeVisible() // no "Tap to begin": sound was unlocked in the lobby
   await remote.getByRole('button', { name: /^Ben/ }).click()
   await expect(tv.getByRole('status').filter({ hasText: 'In the spotlight' })).toContainText('Ben as Mr. Alistair Hargrove')
 
