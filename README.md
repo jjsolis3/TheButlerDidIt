@@ -58,11 +58,15 @@ Mysteries come in two catalogs: **Adults** (mature, not explicit) and **Family**
 
 Each has a Family deck and a cheekier Adults one, and you can write your own or have the AI write one about your evening. The last four play with ordinary cards.
 
+**Who picks the next game?** The host, or everybody: after each round every phone gives up to three hearts, and the most wins. Or say how long you have, and the evening gets a **programme** with something for everyone, which you can change at any time.
+
 **The card games:** the host picks how many hands a game is, or keeps playing until it's been enough. New to one of them? Your phone has a **hint** button: it says what to do next and why. And **bots** can have the empty chairs, so you can practice alone or fill a small table. They see only their own cards, like anybody else, and take no points from the evening.
+
+**A whole night of cards:** play Poker as a **tournament** of half an hour, an hour or two. The blinds go up with the clock until one of you has every chip, latecomers sit down in the first part, and whoever is out early gets a second chance. Or keep a **blackjack table** open all evening: sit down, step away, come back, and every ten hands there are points for who did best. Every card table has a break button, for the pizza.
 
 🍷 These two are for Adults parties only. The chips are only a score. Everyone starts each game with the same, and nobody can buy them, give them away, keep them or win anything with them.
 
-When the evening's over, the host can share its **recap**: who won, each round's best moments, and the drawings and answers worth keeping. The host picks which of those are on it, and at a Family party none are until they do. And for a group that meets again there are **seasons**: pick the group on the TV and everyone's points add up from one evening to the next, with the standings on the TV, a page to put names right, and a fresh start whenever you like.
+When the evening's over, everybody goes home with a **title**, from "Quick on the Bell" to "Keeper of the Snacks", and the host can share its **recap**: who won, who went home with what, each round's best moments, and the drawings and answers worth keeping. The host picks which of those are on it, and at a Family party none are until they do. And for a group that meets again there are **seasons**: pick the group on the TV and everyone's points add up from one evening to the next, with the standings on the TV, a page to put names right, and a fresh start whenever you like. The group keeps its **records** too: the fastest answer, the most people fooled, the biggest pot. When somebody breaks one, the TV says so, and every phone shows its owner's own bests.
 
 Hosts can also play with **decks of their own**. With the optional AI, type what the evening is about ("our trip to Mexico, where Dad lost the car keys twice") and every game gets cards about it; or write them yourself, a few lines are enough. Your cards are dealt first and the built-in ones carry on. The app remembers which built-in cards your parties have had, so the next evening starts with others.
 

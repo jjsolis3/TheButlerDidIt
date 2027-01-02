@@ -57,6 +57,8 @@ public sealed record HostPreferences
         // As the engine has it: a number of hands, or none for "until the host stops it".
         if (Parlor.BlackjackHands is < 1 or > CardTable.MaxHands || Parlor.PokerHands is < 1 or > CardTable.MaxHands) return $"Play 1 to {CardTable.MaxHands} hands, or as many as you like.";
         if (!Blackjack.DecksToChoose.Contains(Parlor.BlackjackDecks)) return "Choose 4, 6 or 8 decks.";
+        if (!Enum.IsDefined(Parlor.NextBy)) return "Choose who picks the next game.";
+        if (!PokerNight.MinutesToChoose.Contains(Parlor.PokerNightMinutes)) return "Choose how long a poker night takes.";
         return null;
     }
 }
@@ -121,4 +123,15 @@ public sealed record ParlorDefaults
     public int? BlackjackHands { get; init; } = 6;
     public int BlackjackDecks { get; init; } = Blackjack.UsualDecks;
     public int? PokerHands { get; init; } = 10;
+
+    /// <summary>Who picks what's played next (#196).</summary>
+    public NextBy NextBy { get; init; } = NextBy.Host;
+
+    /// <summary>Blackjack goes on all night, with people coming and going, and the number of hands doesn't matter.</summary>
+    public bool BlackjackNight { get; init; }
+
+    /// <summary>Poker is a tournament that takes about so long, and whether people who are out early get a second chance.</summary>
+    public bool PokerNight { get; init; }
+    public int PokerNightMinutes { get; init; } = ButlerDidIt.Parlor.Engine.PokerNight.UsualMinutes;
+    public bool PokerSecondChance { get; init; } = true;
 }

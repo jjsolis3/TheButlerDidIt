@@ -856,5 +856,11 @@ public sealed class SeasonResultEntity
     /// <summary>They had the most points of the evening, alone or with others.</summary>
     public bool Won { get; set; }
 
+    /// <summary>
+    /// What they did that evening that's counted for the group's records (#196): {"laughs":7}. A document and not a column
+    /// each, because a new game brings new things to count.
+    /// </summary>
+    public string Feats { get; set; } = "{}";
+
     public DateTimeOffset At { get; set; }
 }

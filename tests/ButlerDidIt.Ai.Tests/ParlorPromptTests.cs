@@ -67,7 +67,7 @@ public class ParlorPromptTests
     [Fact]
     public void It_knows_who_leads_the_season_once_there_is_a_result()
     {
-        var season = new SeasonSoFar(Guid.NewGuid(), "Friday crew", 1, [new("Ben", 40)]);
+        var season = new SeasonSoFar(Guid.NewGuid(), "Friday crew", 1, [new("Ben", 40)], []);
         Assert.Contains("In front over the whole season: Ben with 40 points.", Prompt(HostCueKind.Result, season: season));
         Assert.DoesNotContain("season", Prompt(HostCueKind.Opening, season: season));
         Assert.DoesNotContain("season", Prompt(HostCueKind.Result));

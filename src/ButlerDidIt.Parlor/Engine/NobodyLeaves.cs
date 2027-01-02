@@ -205,6 +205,8 @@ public static class NobodyLeaves
         var counts = r.Votes.Values.GroupBy(v => v).Select(g => (For: g.Key, Votes: g.Count())).OrderByDescending(x => x.Votes).ToList();
         r.Sent = counts.Count(x => x.Votes == counts[0].Votes) == 1 ? counts[0].For : null;
         if (r.Sent is { } sent) r.Cellar.Add(sent);
+        foreach (var (voter, suspect) in r.Votes) // culprits know who did it
+            if (suspect is { } who && r.Parts[who] == HousePart.Culprit && r.Parts[voter] != HousePart.Culprit) s.Tally.Add(Feats.Accused, voter);
         (r.Stage, r.Deadline) = (HouseStage.Verdict, now + TimeFor(s.Pace, HouseStage.Verdict));
     }
 

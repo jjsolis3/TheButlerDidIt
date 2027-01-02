@@ -46,7 +46,7 @@ export default function MySeasons() {
       <Eyebrow>Parlor games</Eyebrow>
       <Heading className="mt-2 mb-2">My seasons</Heading>
       <p className="mb-6 text-muted">
-        For a group that meets again: everyone's points add up from one evening to the next. Pick the group on the TV, before, between or after the games.
+        For a group that meets again: everyone's points add up from one evening to the next, and their records are kept. Pick the group on the TV, before, between or after the games.
       </p>
       <ErrorText>{error}</ErrorText>
       {!seasons && !error && <p className="text-muted">Adding it all up…</p>}
@@ -95,6 +95,33 @@ function Group({ season: s, act }: { season: ParlorSeason; act: Act }) {
             <Player key={p.name} season={s} player={p} act={act} />
           ))}
         </ol>
+      )}
+
+      {s.records.length > 0 && (
+        <details className="group mt-4 border-t border-line pt-2">
+          <summary className="flex min-h-11 cursor-pointer items-center gap-1 text-sm font-semibold text-accent">
+            📜 {count(s.records.length, 'record')}
+            <span aria-hidden="true" className="transition group-open:rotate-180">
+              ▾
+            </span>
+          </summary>
+          <ul className="grid gap-x-6 sm:grid-cols-2" aria-label={`${s.title}: the records`}>
+            {s.records.map((r) => (
+              <li key={r.title} className="flex gap-3 py-2 text-sm">
+                <span aria-hidden="true" className="text-xl">
+                  {r.icon}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-muted">{r.title}</span>
+                  <span className="break-words">
+                    <strong className="text-accent">{r.value}</strong> · {r.who.join(', ')}
+                  </span>
+                  {r.on && <span className="block text-xs text-muted">{new Date(r.on).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
 
       {s.past.length > 0 && (

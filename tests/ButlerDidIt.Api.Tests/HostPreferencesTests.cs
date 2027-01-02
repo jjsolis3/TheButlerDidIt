@@ -84,6 +84,8 @@ public class HostPreferencesTests(ApiFactory app) : IClassFixture<ApiFactory>
         await Refused(new() { Parlor = new() { Mode = PartyMode.PassAndPlay } }, "together or on a video call");
         await Refused(new() { Parlor = new() { BlackjackDecks = 5 } }, "4, 6 or 8 decks");
         await Refused(new() { Parlor = new() { PokerHands = 51 } }, "1 to 50 hands");
+        await Refused(new() { Parlor = new() { PokerNightMinutes = 45 } }, "how long a poker night takes");
+        await Refused(new() { Parlor = new() { NextBy = (NextBy)9 } }, "who picks the next game");
         // A made-up value never reaches the account.
         var junk = await host.PutAsync("/api/account/preferences",
             new StringContent("""{"game":"bingo"}""", System.Text.Encoding.UTF8, "application/json"));

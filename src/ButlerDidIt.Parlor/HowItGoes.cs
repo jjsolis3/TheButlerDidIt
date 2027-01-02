@@ -20,7 +20,7 @@ public sealed record HowItGoes(string Key, string Aim, IReadOnlyList<string> Ste
     /// For reading at leisure, before there's a party (#194): every game the usual way, with a good few people. The one that
     /// explains itself at the table is explained here too.
     /// </summary>
-    public static HowItGoes ForThePage(ParlorGame game) => For(game, people: 6, RingStyle.Everyone) ?? new(game.Id, "Find out who did it before the storm is over. If it was you, don't get caught.",
+    public static HowItGoes ForThePage(ParlorGame game) => For(game, people: 6) ?? new(game.Id, "Find out who did it before the storm is over. If it was you, don't get caught.",
     [
         "Your phone gives you a secret card: guest, culprit, inspector or housekeeper. It says what you can do and how you win.",
         "At night everybody taps a name, whoever they are. In the morning the TV says what has been stolen, and who was locked in the cellar.",
@@ -31,7 +31,8 @@ public sealed record HowItGoes(string Key, string Aim, IReadOnlyList<string> Ste
     /// The explanation for a game with this many people, or null for one that explains itself. Nobody Leaves This House
     /// does: everybody has to read the card on their phone anyway, and only then does the first night begin.
     /// </summary>
-    public static HowItGoes? For(ParlorGame game, int people, RingStyle bells) => game.Id switch
+    /// <param name="night">Blackjack or Poker, for a whole night of it (#196).</param>
+    public static HowItGoes? For(ParlorGame game, int people, RingStyle bells = RingStyle.Everyone, bool night = false) => game.Id switch
     {
         "doodle-relay" => new(game.Id, "Make every drawing easy to guess, and guess what you're shown.",
         [
@@ -114,6 +115,18 @@ public sealed record HowItGoes(string Key, string Aim, IReadOnlyList<string> Ste
             "Aces, then twos, then threes: every turn has its number. Put one or more cards face down, and the TV says that's what they are. If you have none, lie.",
             "When somebody else puts cards down, say “Cheat!” on your phone if you don't believe it, or let it go.",
             "The cards are turned over. If it was a lie, they take the whole pile. If it was true, you do.",
+        ]),
+        "blackjack" when night => new($"{game.Id}/night", "Win more from the house than the others do, ten hands at a time.",
+        [
+            "Put down your bet, and everyone gets two cards. Hit for another, or stand. Closer to 21 than the house wins, and over 21 loses.",
+            "Every ten hands, the three who won the most get points for the evening. Then it starts again from nothing, so it's never too late to join.",
+            "It goes on until the host says so. Step away whenever you like: your chair and your chips will be there when you're back.",
+        ]),
+        "poker" when night => new($"{game.Id}/night", "Be the last one with chips.",
+        [
+            "Two cards are on your phone, five more come to the TV, and in between you bet: stay in, raise, or fold. The best five cards take the pot.",
+            "Every few minutes the blinds go up, and that's what everybody has to put in. Waiting for the perfect hand gets expensive.",
+            "No chips left? Then you're out. The last three get the most points, and there's one for everybody you knock out. Your phone says whether you can still come back.",
         ]),
         "blackjack" => new(game.Id, "Get closer to 21 than the house, without going over.",
         [

@@ -124,6 +124,18 @@ public sealed class ParlorState
     /// <summary>Cheat's game.</summary>
     public CheatRound? Cheat { get; set; }
 
+    /// <summary>Who decides what comes next (#196), with the vote that's on or has just been counted, and the line-up.</summary>
+    public NextBy NextBy { get; set; }
+    public GameVote? Vote { get; set; }
+    public int VotesHeld { get; set; }
+    public EveningPlan? Plan { get; set; }
+
+    /// <summary>What people have done so far in the round that's going (#196).</summary>
+    public Tally Tally { get; set; } = new();
+
+    /// <summary>What everybody went home with, once the evening is over.</summary>
+    public List<EveningTitle> Titles { get; set; } = [];
+
     /// <summary>The rounds played so far, for the recap (#167).</summary>
     public List<RoundNote> Notes { get; set; } = [];
 
@@ -261,6 +273,15 @@ public interface ICardGame : IParlorRound
 
     /// <summary>It ends here, without scores: there's nobody left at the table.</summary>
     void CallOff();
+
+    /// <summary>A break, asked for or going on (#196). No clock runs during one.</summary>
+    TableBreak? Break { get; set; }
+
+    /// <summary>A night of it (#196), where people come and go: nobody who steps away loses their chair.</summary>
+    bool IsNight => false;
+
+    /// <summary>At a night: who has stepped away, and isn't waited for.</summary>
+    bool IsResting(Guid seatId) => false;
 }
 
 // ---------------------------------------------------------------- Doodle Relay

@@ -1,6 +1,7 @@
 import { Button } from '../components/ui'
 import type { BlackjackSeatView, BlackjackView, ParlorStageView } from '../lib/types'
-import { BotMark, ChipCount, LastHandButton } from './CardPages'
+import { Latecomers, TenHands } from './CardNight'
+import { BotMark, ChipCount, HostButtons } from './CardPages'
 import { BLACKJACK_RESULTS, count, handTitle, handTotal, houseTitle, isBlackjack, signed } from './cardText'
 import { ParlorClock } from './ParlorClock'
 import { PlayingCard } from './PlayingCard'
@@ -13,7 +14,6 @@ import { useStepSeconds } from './useStepSeconds'
  */
 export function BlackjackTv({ stage, game, act }: { stage: ParlorStageView; game: BlackjackView; act: Act }) {
   const seconds = useStepSeconds(stage)
-  const late = stage.players.filter((p) => !p.inRound)
   const settled = game.stage === 'settled'
   const betting = game.stage === 'betting'
   const few = game.players.length <= 6 // room for larger cards
@@ -24,6 +24,7 @@ export function BlackjackTv({ stage, game, act }: { stage: ParlorStageView; game
         <div>
           <p className="text-lg text-muted">
             {handTitle(game)} · {game.decks} decks{game.cardsLeft > 0 && `, ${count(game.cardsLeft)} cards left in the shoe`}
+            {game.night && ` · ${game.night.toGo === 1 ? 'The score comes after this hand' : `The next score in ${game.night.toGo} hands`}`}
           </p>
           <div role="status">
             <h1 className="font-display text-5xl leading-tight lining-nums">{betting ? 'Place your bets!' : settled ? houseTitle(game) : 'Hit or stand?'}</h1>
@@ -54,6 +55,8 @@ export function BlackjackTv({ stage, game, act }: { stage: ParlorStageView; game
         {!settled && <ParlorClock seconds={seconds} large />}
       </div>
 
+      {game.night?.justScored && <TenHands night={game.night} />}
+
       <ul className={`mt-6 grid gap-3 ${few ? 'grid-cols-2 lg:grid-cols-3' : 'grid-cols-2 lg:grid-cols-4'}`} aria-label="Players">
         {game.players.map((p) => (
           <Seat key={p.seatId} p={p} game={game} few={few} act={act} />
@@ -61,20 +64,13 @@ export function BlackjackTv({ stage, game, act }: { stage: ParlorStageView; game
       </ul>
 
       {act && (
-        <div className="mt-6 flex flex-wrap gap-4">
-          {settled ? (
-            <Button className="px-6 py-3 text-lg" onClick={() => act('HostNextHand', stage.round, game.hand)}>
-              {game.last ? 'See the scores' : 'Next hand'}
-            </Button>
-          ) : (
-            <Button variant="ghost" onClick={() => act('ParlorCallTime')} disabled={seconds === 0}>
-              {seconds === 0 ? 'Time’s up…' : betting ? `Deal now (${waitingFor} still to bet)` : `Call time (${waitingFor} still playing)`}
-            </Button>
-          )}
-          {!game.last && <LastHandButton round={stage.round} act={act} />}
-        </div>
+        <HostButtons stage={stage} game={game} over={settled} act={act}>
+          <Button variant="ghost" onClick={() => act('ParlorCallTime')} disabled={seconds === 0}>
+            {seconds === 0 ? 'Time’s up…' : betting ? `Deal now (${waitingFor} still to bet)` : `Call time (${waitingFor} still playing)`}
+          </Button>
+        </HostButtons>
       )}
-      {late.length > 0 && <p className="mt-4 text-sm text-muted">In from the next round: {late.map((p) => p.name).join(', ')}</p>}
+      <Latecomers stage={stage} open={game.night && !game.last} />
     </section>
   )
 }
@@ -85,17 +81,20 @@ function Seat({ p, game, few, act }: { p: BlackjackSeatView; game: BlackjackView
   const ahead = settled && (p.change ?? 0) > 0
   const bust = p.hands.length > 0 && p.hands.every((h) => h.total > 21)
   return (
-    <li data-done={p.done} className={`rounded-xl border px-4 py-3 ${ahead || (!settled && p.done && p.bet !== null && !bust) ? 'border-accent bg-accent/10' : 'border-line bg-surface'}`}>
+    <li data-done={p.done} data-testid="blackjack-seat" className={`rounded-xl border px-4 py-3 ${p.resting ? 'opacity-60' : ''} ${ahead || (!settled && p.done && p.bet !== null && !bust) ? 'border-accent bg-accent/10' : 'border-line bg-surface'}`}>
       <p className="flex items-baseline justify-between gap-3 text-xl">
         <span className="min-w-0 truncate">
           {p.name}
           {p.bot ? <BotMark /> : <RemovePlayer name={p.name} seatId={p.seatId} act={act} />}
         </span>
-        <ChipCount n={p.chips} className="text-muted" />
+        <span className="shrink-0">
+          {p.soFar !== null && p.soFar !== 0 && <span className={`mr-3 text-base tabular-nums ${p.soFar > 0 ? 'text-accent' : 'text-muted'}`}>{signed(p.soFar)}</span>}
+          <ChipCount n={p.chips} className="text-muted" />
+        </span>
       </p>
       {betting || p.hands.length === 0 ? (
         <p className="mt-1 text-lg text-muted">
-          {betting ? p.bet !== null ? <>Bet <ChipCount n={p.bet} className="text-ink" /></> : p.onTheHouse ? 'A few chips from the house…' : p.bot ? 'Bets when you all have' : 'Thinking…' : 'Sitting this one out'}
+          {p.resting ? 'Stepped away' : betting ? p.bet !== null ? <>Bet <ChipCount n={p.bet} className="text-ink" /></> : p.onTheHouse ? 'A few chips from the house…' : p.bot ? 'Bets when you all have' : 'Thinking…' : 'Sitting this one out'}
         </p>
       ) : (
         p.hands.map((h, i) => (

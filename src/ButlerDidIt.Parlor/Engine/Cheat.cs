@@ -235,6 +235,7 @@ public static class Cheat
             p.Against += p.Added.Value;
         }
         r.Deadline = now + CrazyEights.TimeToLook(s.Pace);
+        if (wentOut is { } first) s.Tally.Add(Feats.WentOut, first);
     }
 
     internal static void Next(CheatRound r, ParlorState s, DateTimeOffset now)

@@ -113,6 +113,57 @@ public class ParlorSeasonTests(ApiFactory app) : IClassFixture<ApiFactory>
         Assert.Equal(4, (await phone.InvokeAsync<ParlorPlayerScreen>("JoinSeat")).Stage.Season!.Players.Count);
     }
 
+    /// <summary>An evening where these players got this many laughs, for this season.</summary>
+    private async Task<(string Code, List<SeatResponse> Seats)> LaughsAsync(Host host, Guid season, params (string Name, int Laughs)[] players)
+    {
+        var (code, seats) = await PlayedAsync(host, ContentRating.Family, [.. players.Select(p => (p.Name, p.Laughs))]);
+        await ChangeAsync(code, s =>
+        {
+            s.Notes[0].Played = [.. s.Players.Select(p => p.SeatId)];
+            foreach (var (name, laughs) in players) s.Notes[0].Feats[s.Players.Single(p => p.Name == name.Trim()).SeatId] = new() { [Feats.Laughs.Id] = laughs };
+        });
+        await host.Tv.InvokeAsync("ParlorUseSeason", code, season);
+        return (code, seats);
+    }
+
+    [Fact]
+    public async Task A_group_keeps_its_records_through_every_season_and_hears_when_one_is_broken()
+    {
+        var host = await HostAsync();
+        await using var tv = host.Tv;
+        var season = await SeasonAsync(host);
+        Assert.Empty(season.Records);
+        var (first, _) = await LaughsAsync(host, season.Id, ("Ada", 7), ("Ben", 4));
+        Assert.Empty((await StageAsync(host, first)).Records); // the first evening: there was nothing to break
+        await host.Tv.InvokeAsync("ParlorEnd", first);
+        var record = Assert.Single(Assert.Single(await SeasonsAsync(host)).Records);
+        Assert.Equal(("Most laughs in one evening", "7", "Ada"), (record.Title, record.Value, Assert.Single(record.Who)));
+        Assert.NotNull(record.On);
+
+        // A new season starts the points again, and not this.
+        (await host.Client.PostAsync($"/api/parlor-seasons/{season.Id}/next", null)).EnsureSuccessStatusCode();
+        Assert.Single(Assert.Single(await SeasonsAsync(host)).Records);
+        var (second, seats) = await LaughsAsync(host, season.Id, ("ada ", 5), ("Ben", 9));
+        var news = Assert.Single((await StageAsync(host, second)).Records);
+        Assert.Equal(("9", "Ben", "7", "Ada"), (news.Value, Assert.Single(news.Who), news.Was, Assert.Single(news.WasWho!)));
+        await host.Tv.InvokeAsync("ParlorEnd", second);
+        Assert.Single((await StageAsync(host, second)).Records); // the same after it's written down: it isn't compared with itself
+        Assert.Equal(2, (await StageAsync(host, second)).Titles.Count);
+
+        // Ben did better than ever, and Ada didn't.
+        foreach (var (seat, better) in new[] { (seats[0], false), (seats[1], true) })
+        {
+            await using var phone = await app.ConnectAsync(seat.Token);
+            Assert.Equal(better, (await phone.InvokeAsync<ParlorPlayerScreen>("JoinSeat")).Bests.Count == 1);
+        }
+
+        // Ben was Benny all along: his records come along. And taken out, they're gone.
+        (await host.Client.PutAsJsonAsync($"/api/parlor-seasons/{season.Id}/players", new SeasonRenameRequest("Ben", "Benny"))).EnsureSuccessStatusCode();
+        Assert.Equal(["Benny"], Assert.Single(Assert.Single(await SeasonsAsync(host)).Records).Who);
+        (await host.Client.DeleteAsync($"/api/parlor-seasons/{season.Id}/players?name=Benny")).EnsureSuccessStatusCode();
+        Assert.Equal("7", Assert.Single(Assert.Single(await SeasonsAsync(host)).Records).Value);
+    }
+
     [Fact]
     public async Task An_evening_can_be_counted_afterwards_moved_or_taken_out()
     {

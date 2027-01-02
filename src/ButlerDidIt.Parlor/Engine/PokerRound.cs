@@ -27,6 +27,10 @@ public sealed class PokerRound : ICardGame
     public int? Hands { get; set; }
     public bool LastCalled { get; set; }
     public bool Hints { get; set; } = true;
+    public TableBreak? Break { get; set; }
+
+    /// <summary>It's a tournament (#196), and this is how far it has got. Null for a number of hands.</summary>
+    public PokerNight? Night { get; set; }
 
     /// <summary>Everyone at the table, in the order they sit, clockwise.</summary>
     public List<PokerPlayer> Players { get; set; } = [];
@@ -61,7 +65,10 @@ public sealed class PokerRound : ICardGame
     /// <summary>What each pot came to and who won it, once the hand is over.</summary>
     public List<PokerPot> Pots { get; set; } = [];
 
-    /// <summary>What the game was worth to the evening, once it's over.</summary>
+    /// <summary>Who went out in the hand that has just been played, and who took their last chips.</summary>
+    public List<PokerKnockout> Knockouts { get; set; } = [];
+
+    /// <summary>What the game was worth to the evening, once it's over. At a poker night, knockouts are in it as they happen.</summary>
     public Dictionary<Guid, int> Points { get; set; } = [];
 
     /// <summary>A finished hand has a clock too: it moves on by itself, so the host can play along.</summary>
@@ -71,10 +78,19 @@ public sealed class PokerRound : ICardGame
     [JsonIgnore]
     public bool IsOver => Stage == PokerStage.Scores;
 
-    /// <summary>It's also over when one player has every chip, or when only bots have any: nobody came to watch those.</summary>
+    /// <summary>
+    /// It's also over when one player has every chip, or when only bots have any: nobody came to watch those. Not while
+    /// somebody is on their way to the table.
+    /// </summary>
     [JsonIgnore]
-    public bool IsLastHand => LastCalled || Hand >= Hands
-        || (Stage == PokerStage.HandOver && (Players.Count(p => p.Chips > 0) < 2 || Players.All(p => p.Chips == 0 || Bots.IsBot(this, p.SeatId))));
+    public bool IsLastHand => LastCalled || Hand >= Hands || (Stage == PokerStage.HandOver && Night?.Arriving.Count is not > 0 && IsDecided);
+
+    private bool IsDecided => Players.Count(p => p.Chips > 0) < 2 || Players.All(p => p.Chips == 0 || Bots.IsBot(this, p.SeatId));
+
+    [JsonIgnore]
+    public bool IsNight => Night is not null;
+
+    public bool IsResting(Guid seatId) => Players.Any(p => p.SeatId == seatId && p.Resting);
 
     [JsonIgnore]
     public bool HandIsOver => Stage == PokerStage.HandOver;
@@ -114,6 +130,9 @@ public sealed class PokerPlayer
     /// <summary>They let their time run out. They get a few seconds at most each turn until they're back.</summary>
     public bool Away { get; set; }
 
+    /// <summary>A poker night: they've stepped away (#196). Nobody waits for them: their turns are folded at once, until they're back.</summary>
+    public bool Resting { get; set; }
+
     /// <summary>Their cards are on the table: at the showdown, or because they chose to show them.</summary>
     public bool Shows { get; set; }
 
@@ -133,6 +152,9 @@ public sealed class PokerPlayer
     [JsonIgnore]
     public bool IsAllIn => IsLive && Chips == 0;
 }
+
+/// <param name="By">Whoever won the last pot they were in. More than one when it was split.</param>
+public sealed record PokerKnockout(Guid SeatId, List<Guid> By);
 
 /// <param name="Winners">More than one splits it.</param>
 /// <param name="Hand">The hand that won it, or null when everyone else folded.</param>

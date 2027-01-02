@@ -26,6 +26,7 @@ public sealed class EightsRound : ICardGame
     public int Hand { get; set; }
     public int? Hands { get; set; }
     public bool LastCalled { get; set; }
+    public TableBreak? Break { get; set; }
     public bool Hints { get; set; } = true;
 
     /// <summary>Everyone at the table, in the order they sit, clockwise.</summary>

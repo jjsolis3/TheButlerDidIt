@@ -138,6 +138,7 @@ public static class RingForService
         }
         r.Tips[c.SeatId] = r.Tips.GetValueOrDefault(c.SeatId) + RightAnswer;
         r.GotBy = c.SeatId;
+        s.Tally.Add(Feats.Knew, c.SeatId);
         if (r.Heard < r.Now.Words && (r.Quickest is not { } best || r.Heard * best.Words < best.Heard * r.Now.Words)) // the smaller part, compared without fractions
             r.Quickest = new(c.SeatId, r.Now.Text, r.Heard, r.Now.Words);
         Tell(r, s, c.Now);
@@ -160,7 +161,7 @@ public static class RingForService
     /// Only now, when nobody can answer any more: the order they came in isn't the order they were fast in, and tips that
     /// went up earlier would say who's right.
     /// </summary>
-    private static void GiveTips(RingRound r)
+    private static void GiveTips(RingRound r, ParlorState s)
     {
         var right = r.Picks.Where(p => p.Choice == r.Now!.Right).OrderBy(p => p.Ms).ToList();
         for (var i = 0; i < right.Count; i++)
@@ -168,6 +169,8 @@ public static class RingForService
             var tips = i < FastestFirst.Count ? FastestFirst[i] : AlsoRight;
             r.Picks[r.Picks.IndexOf(right[i])] = right[i] with { Tips = tips };
             r.Tips[right[i].SeatId] = r.Tips.GetValueOrDefault(right[i].SeatId) + tips;
+            s.Tally.Add(Feats.Knew, right[i].SeatId);
+            s.Tally.Add(Feats.Fastest, right[i].SeatId, right[i].Ms);
         }
         if (right is not [var first, ..]) return;
         r.GotBy = first.SeatId;
@@ -205,7 +208,7 @@ public static class RingForService
 
     private static void Tell(RingRound r, ParlorState s, DateTimeOffset now)
     {
-        if (r.Style == RingStyle.Everyone) GiveTips(r);
+        if (r.Style == RingStyle.Everyone) GiveTips(r, s);
         (r.Stage, r.RangBy, r.Deadline) = (RingStage.Told, null, now + TimeFor(s.Pace, RingStage.Told));
     }
 

@@ -1,6 +1,7 @@
 import { Button } from '../components/ui'
 import type { CheatView, ParlorStageView } from '../lib/types'
-import { LastHandButton } from './CardPages'
+import { Latecomers } from './CardNight'
+import { HostButtons } from './CardPages'
 import { CardSeats } from './CardSeats'
 import { cardCount, cheatNews, handTitle } from './cardText'
 import { ParlorClock } from './ParlorClock'
@@ -11,7 +12,6 @@ import { useStepSeconds } from './useStepSeconds'
 /** Cheat on the TV (#181): what somebody says they've put down, the pile it's for, and the truth once it's been turned over. */
 export function CheatTv({ stage, game, act }: { stage: ParlorStageView; game: CheatView; act: Act }) {
   const seconds = useStepSeconds(stage)
-  const late = stage.players.filter((p) => !p.inRound)
   const { claim } = game
   const over = game.stage === 'handOver'
   const turned = game.stage === 'turned'
@@ -63,12 +63,8 @@ export function CheatTv({ stage, game, act }: { stage: ParlorStageView; game: Ch
       />
 
       {act && (
-        <div className="mt-6 flex flex-wrap gap-4">
-          {over ? (
-            <Button className="px-6 py-3 text-lg" onClick={() => act('HostNextHand', stage.round, game.hand)}>
-              {game.last ? 'See the scores' : 'Next hand'}
-            </Button>
-          ) : turned ? (
+        <HostButtons stage={stage} game={game} over={over} act={act}>
+          {turned ? (
             <Button className="px-6 py-3 text-lg" onClick={() => act('ParlorHostNext', stage.round, game.turn)}>
               Go on
             </Button>
@@ -81,10 +77,9 @@ export function CheatTv({ stage, game, act }: { stage: ParlorStageView; game: Ch
               {seconds === 0 ? 'Time’s up…' : up?.bot ? `${up.name} is thinking…` : `Time's up for ${up?.name}`}
             </Button>
           )}
-          {!game.last && <LastHandButton round={stage.round} act={act} />}
-        </div>
+        </HostButtons>
       )}
-      {late.length > 0 && <p className="mt-4 text-sm text-muted">In from the next round: {late.map((p) => p.name).join(', ')}</p>}
+      <Latecomers stage={stage} open={null} />
     </section>
   )
 }

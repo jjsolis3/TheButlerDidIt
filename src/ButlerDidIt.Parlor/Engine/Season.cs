@@ -7,7 +7,8 @@ namespace ButlerDidIt.Parlor.Engine;
 /// <param name="Id">So the host's menu on the TV knows which one is picked: two groups can have the same name.</param>
 /// <param name="Title">What the host calls the group: "Friday crew".</param>
 /// <param name="Number">Which of its seasons this is, from 1.</param>
-public sealed record SeasonSoFar(Guid Id, string Title, int Number, IReadOnlyList<SeasonPlayer> Players);
+/// <param name="People">Everybody's bests (#196), from all of the group's seasons.</param>
+public sealed record SeasonSoFar(Guid Id, string Title, int Number, IReadOnlyList<SeasonPlayer> Players, IReadOnlyList<PersonSoFar> People);
 
 public sealed record SeasonPlayer(string Name, int Points);
 

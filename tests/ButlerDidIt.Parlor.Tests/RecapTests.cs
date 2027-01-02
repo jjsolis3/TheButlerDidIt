@@ -356,7 +356,7 @@ public class RecapTests
     public void Tonights_scores_join_the_standings_by_name()
     {
         var s = With(RelayPlayed(), x => (x.Players[0].Score, x.Players[1].Score, x.Players[2].Score) = (4, 7, 1));
-        var season = new SeasonSoFar(Guid.NewGuid(), "Friday crew", 2, [new("  ada ", 10), new("Zoe", 14), new("Cleo", 6)]);
+        var season = new SeasonSoFar(Guid.NewGuid(), "Friday crew", 2, [new("  ada ", 10), new("Zoe", 14), new("Cleo", 6)], []);
         var view = ParlorProjector.Stage(s, T0, season).Season!;
         Assert.Equal(("Friday crew", 2), (view.Title, view.Number));
         Assert.Equal([("Ada", 14, 4), ("Zoe", 14, null), ("Ben", 7, 7), ("Cleo", 7, 1)], view.Players.Select(p => (p.Name, p.Points, p.Tonight)));

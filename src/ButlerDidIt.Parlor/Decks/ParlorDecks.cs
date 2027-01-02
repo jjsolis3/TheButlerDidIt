@@ -38,7 +38,7 @@ public sealed record ParlorDecks(PromptDeck DoodleRelay, PromptDeck FlockTogethe
 }
 
 /// <summary>Checks every deck shares.</summary>
-internal static class DeckChecks
+public static class DeckChecks
 {
     // Children play the Family decks: silly is fine, gruesome, rude or boozy isn't.
     private static readonly string[] NotForFamilies =

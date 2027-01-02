@@ -72,6 +72,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
         {
             e.HasIndex(r => new { r.SeasonId, r.Number });
             e.HasIndex(r => r.PartyId);
+            e.Property(r => r.Feats).HasColumnType("jsonb").HasDefaultValue("{}"); // the evenings from before it was counted
             e.HasOne<ParlorSeasonEntity>().WithMany().HasForeignKey(r => r.SeasonId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Party>().WithMany().HasForeignKey(r => r.PartyId).OnDelete(DeleteBehavior.Cascade);
         });

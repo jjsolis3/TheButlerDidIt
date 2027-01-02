@@ -55,24 +55,28 @@ public static class Cards
 /// </summary>
 internal static class CardPlaces
 {
-    private static readonly int[] PointsByPlace = [3, 2, 1];
+    public static readonly IReadOnlyList<int> Usual = [3, 2, 1];
 
     /// <summary>
     /// 3, 2 and 1 points to the evening for the first three places, and none for whoever is last: with two players,
     /// second place is no achievement. Equal standings share a place. Bots take a place as well, or beating them would mean
     /// nothing; what it's worth is nobody's.
     /// </summary>
-    public static void Award<T>(ParlorState s, Dictionary<Guid, int> points, IEnumerable<(Guid SeatId, T Standing)> standings) where T : IComparable<T>
+    /// <param name="byPlace">What the first places are worth, when that's something else than usual.</param>
+    public static void Award<T>(ParlorState s, Dictionary<Guid, int> points, IEnumerable<(Guid SeatId, T Standing)> standings, IReadOnlyList<int>? byPlace = null) where T : IComparable<T>
     {
         var places = standings.GroupBy(x => x.Standing).OrderByDescending(g => g.Key).ToList();
-        foreach (var (place, worth) in places.Take(Math.Max(1, places.Count - 1)).Zip(PointsByPlace))
-            foreach (var (seat, _) in place)
-            {
-                var player = s.FindPlaying(seat);
-                if (player is null && !Bots.IsBot(s.Current!, seat)) continue; // they've left
-                points[seat] = worth;
-                if (player is not null) player.Score += worth;
-            }
+        foreach (var (place, worth) in places.Take(Math.Max(1, places.Count - 1)).Zip(byPlace ?? Usual))
+            foreach (var (seat, _) in place) Give(s, points, seat, worth);
+    }
+
+    /// <summary>On top of what the game has been worth to them so far. A bot's are written down too, and go nowhere.</summary>
+    public static void Give(ParlorState s, Dictionary<Guid, int> points, Guid seat, int worth)
+    {
+        var player = s.FindPlaying(seat);
+        if (player is null && !Bots.IsBot(s.Current!, seat)) return; // they've left
+        points[seat] = points.GetValueOrDefault(seat) + worth;
+        if (player is not null) player.Score += worth;
     }
 }
 
@@ -81,9 +85,25 @@ internal static class CardPlaces
 /// <param name="Decks">Blackjack only: how many packs are in the shoe. Poker is always played with one.</param>
 /// <param name="Hints">Whether players can ask their phone what to do (#175).</param>
 /// <param name="Bots">How many empty chairs the app plays for (#181). Fewer, when there isn't room for as many.</param>
-public sealed record CardTable(int? Hands, int Decks = Blackjack.UsualDecks, bool Hints = true, int Bots = 0)
+/// <param name="Night">
+/// Blackjack and Poker: a whole night of it (#196), whatever <paramref name="Hands"/> says. Poker is a tournament then, and
+/// Blackjack goes on until the host stops it.
+/// </param>
+/// <param name="Minutes">A poker night: about how long it should take.</param>
+/// <param name="SecondChance">A poker night: whoever is out early can come back, once.</param>
+public sealed record CardTable(int? Hands, int Decks = Blackjack.UsualDecks, bool Hints = true, int Bots = 0, bool Night = false, int Minutes = PokerNight.UsualMinutes, bool SecondChance = true)
 {
     public const int MaxHands = 50;
+}
+
+/// <summary>Time to fill the glasses (#196): between two hands, until the host deals again.</summary>
+public sealed class TableBreak
+{
+    /// <summary>When it began, or null: the host has asked for it, and it comes after this hand.</summary>
+    public DateTimeOffset? Since { get; set; }
+
+    /// <summary>Nobody called it: everyone has stepped away. Whoever comes back first ends it.</summary>
+    public bool Nobody { get; set; }
 }
 
 /// <summary>Somebody with a hand of cards, in the games about getting rid of them: Crazy Eights and Cheat (#181).</summary>

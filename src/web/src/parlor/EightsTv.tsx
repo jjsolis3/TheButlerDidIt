@@ -1,6 +1,7 @@
 import { Button } from '../components/ui'
 import type { EightsView, ParlorStageView } from '../lib/types'
-import { LastHandButton } from './CardPages'
+import { Latecomers } from './CardNight'
+import { HostButtons } from './CardPages'
 import { CardSeats } from './CardSeats'
 import { eightsNews, eightsOutcome, handTitle, suitFace } from './cardText'
 import { ParlorClock } from './ParlorClock'
@@ -11,7 +12,6 @@ import { useStepSeconds } from './useStepSeconds'
 /** Crazy Eights on the TV (#181): the card to match, whose turn it is, and how many cards everyone still has. */
 export function EightsTv({ stage, game, act }: { stage: ParlorStageView; game: EightsView; act: Act }) {
   const seconds = useStepSeconds(stage)
-  const late = stage.players.filter((p) => !p.inRound)
   const over = game.stage === 'handOver'
   const up = game.players.find((p) => p.seatId === game.up)
   return (
@@ -56,20 +56,13 @@ export function EightsTv({ stage, game, act }: { stage: ParlorStageView; game: E
       <CardSeats players={game.players} up={game.up} first={over ? game.wentOut : null} unit="point" act={act} status={(p) => (p.seatId === game.up && game.hasDrawn ? 'Drew a card…' : '')} />
 
       {act && (
-        <div className="mt-6 flex flex-wrap gap-4">
-          {over ? (
-            <Button className="px-6 py-3 text-lg" onClick={() => act('HostNextHand', stage.round, game.hand)}>
-              {game.last ? 'See the scores' : 'Next hand'}
-            </Button>
-          ) : (
-            <Button variant="ghost" onClick={() => act('ParlorCallTime')} disabled={seconds === 0 || up?.bot}>
-              {seconds === 0 ? 'Time’s up…' : up?.bot ? `${up.name} is thinking…` : `Time's up for ${up?.name}`}
-            </Button>
-          )}
-          {!game.last && <LastHandButton round={stage.round} act={act} />}
-        </div>
+        <HostButtons stage={stage} game={game} over={over} act={act}>
+          <Button variant="ghost" onClick={() => act('ParlorCallTime')} disabled={seconds === 0 || up?.bot}>
+            {seconds === 0 ? 'Time’s up…' : up?.bot ? `${up.name} is thinking…` : `Time's up for ${up?.name}`}
+          </Button>
+        </HostButtons>
       )}
-      {late.length > 0 && <p className="mt-4 text-sm text-muted">In from the next round: {late.map((p) => p.name).join(', ')}</p>}
+      <Latecomers stage={stage} open={null} />
     </section>
   )
 }

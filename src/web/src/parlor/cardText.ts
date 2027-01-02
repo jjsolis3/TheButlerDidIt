@@ -33,6 +33,9 @@ export const cardCount = (n: number) => `${n} ${n === 1 ? 'card' : 'cards'}`
 
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
+/** "1st", "2nd", "11th". Nobody has more than a dozen chairs. */
+export const ordinal = (n: number) => `${n}${{ 1: 'st', 2: 'nd', 3: 'rd' }[n] ?? 'th'}`
+
 /** 1200 as "1,200", in the reader's own way of writing it. */
 export const count = (chips: number) => chips.toLocaleString()
 
@@ -50,7 +53,26 @@ export interface CardTable {
   hints: boolean
   /** How many empty chairs the app plays for (#181) */
   bots: number
+  /** The whole night (#196): a poker tournament, or blackjack that keeps going. Then the number of hands doesn't matter */
+  night: boolean
+  /** A poker night: about how long it should take */
+  minutes: number
+  /** A poker night: whoever is out early can come back, once */
+  secondChance: boolean
 }
+
+/** What a whole night of it is called, and how it differs from a short game. */
+export const NIGHTS: Record<string, { title: string; short: string; body: string }> = {
+  blackjack: { title: '🌙 Blackjack night', short: '🃏 A short game', body: 'It keeps going until you stop it. Every ten hands, whoever won the most gets points. People can sit down and step away when they like.' },
+  poker: { title: '🏆 Poker night', short: '🃏 A short game', body: 'A tournament. The blinds go up with the clock until one of you has every chip: 10, 6 and 3 points, and one for everybody you knock out.' },
+}
+
+/** How long a poker night can take: the server's PokerNight.MinutesToChoose. */
+export const NIGHT_MINUTES = [
+  { id: 30, title: 'Half an hour' },
+  { id: 60, title: 'An hour' },
+  { id: 120, title: 'Two hours' },
+]
 
 /** A hand of Cheat takes as long as ten of Blackjack. */
 const MANY = [3, 6, 10, 15, 20, 30]
@@ -61,12 +83,14 @@ export const DECKS = [4, 6, 8]
 /** What "no end in sight" is called in this game. Poker ends by itself, when one of them has won all the chips. */
 export const noEnd = (game: string) => (game === 'poker' ? 'Until one of you has it all' : 'Keep playing until I stop it')
 
+const USUAL_TABLE = { decks: 6, hints: true, bots: 0, night: false, minutes: 60, secondChance: true }
+
 /** The card games, and how each is played when nobody picks anything else. */
 export const USUAL_TABLES: Record<string, CardTable> = {
-  blackjack: { hands: 6, decks: 6, hints: true, bots: 0 },
-  poker: { hands: 10, decks: 6, hints: true, bots: 0 },
-  'crazy-eights': { hands: 3, decks: 6, hints: true, bots: 0 },
-  cheat: { hands: 1, decks: 6, hints: true, bots: 0 },
+  blackjack: { ...USUAL_TABLE, hands: 6 },
+  poker: { ...USUAL_TABLE, hands: 10 },
+  'crazy-eights': { ...USUAL_TABLE, hands: 3 },
+  cheat: { ...USUAL_TABLE, hands: 1 },
 }
 
 /** How a host usually plays them (#194): their party settings, or the above without. */
@@ -78,8 +102,8 @@ export const usualTables = (mine: ParlorDefaults | null): Record<string, CardTab
           {
             ...table,
             hints: mine.hints,
-            ...(game === 'blackjack' && { hands: mine.blackjackHands, decks: mine.blackjackDecks }),
-            ...(game === 'poker' && { hands: mine.pokerHands }),
+            ...(game === 'blackjack' && { hands: mine.blackjackHands, decks: mine.blackjackDecks, night: mine.blackjackNight }),
+            ...(game === 'poker' && { hands: mine.pokerHands, night: mine.pokerNight, minutes: mine.pokerNightMinutes, secondChance: mine.pokerSecondChance }),
           },
         ]),
       )
@@ -101,6 +125,7 @@ export const isBlackjack = (hands: BlackjackHandView[]) => hands.length === 1 &&
 export function houseTitle({ house, houseTotal, players }: BlackjackView) {
   const hands = players.flatMap((p) => p.hands)
   if (hands.length > 0 && hands.every((h) => h.result === 'bust')) return 'Everyone went over!'
+  if (hands.length === 0) return 'Nobody is playing'
   if (houseTotal === null) return ''
   if (houseTotal > 21) return `The house went over, with ${houseTotal}!`
   return houseTotal === 21 && house.length === 2 ? 'Blackjack for the house!' : `The house has ${houseTotal}`
@@ -126,12 +151,16 @@ export function pokerOutcome({ pots, players }: PokerView): { title: string; lin
 
 /** What a player is up to in this betting round, in a word or two. */
 export function pokerStatus(p: PokerSeatView) {
-  if (p.out && !p.inHand) return 'Out'
+  if (p.out && !p.inHand) return p.place === null ? 'Out' : `Out, ${ordinal(p.place)}`
+  if (p.resting) return 'Stepped away'
   if (!p.inHand) return ''
   if (p.folded) return 'Folded'
   if (p.allIn) return 'All in'
   return { fold: 'Folded', check: 'Checked', call: 'Called', raise: 'Raised', none: '' }[p.lastMove ?? 'none']
 }
+
+/** "Ana and Ben knocked out Cy." */
+export const knockoutLine = ({ name, by }: { name: string; by: string[] }) => (by.length > 0 ? `${listNames(by)} knocked out ${name}!` : `${name} is out!`)
 
 // ---- Crazy Eights and Cheat
 

@@ -12,10 +12,12 @@ import { BlendResult } from './BlendPages'
 import { BlendPhone } from './BlendPhone'
 import { ButlerResult } from './ButlerPages'
 import { ButlerPhone } from './ButlerPhone'
+import { BreakNote, StepAway, TableSeat } from './CardNight'
 import { CardGameResult } from './CardPages'
 import { CheatPhone } from './CheatPhone'
 import { EightsPhone } from './EightsPhone'
 import { DrawingPad } from './DrawingPad'
+import { EveningTitles, NewRecords, OwnBests } from './EveningTitles'
 import { FlockPhone } from './FlockPhone'
 import { HouseResult } from './HousePages'
 import { HousePhone } from './HousePhone'
@@ -39,6 +41,7 @@ import { SlipPhone } from './SlipPhone'
 import { useHandInOnTime, useStepSeconds } from './useStepSeconds'
 import { WitResult } from './WitPages'
 import { WitPhone } from './WitPhone'
+import { WhatsNextPhone } from './WhatsNextPhone'
 
 type Invoke = <T = void>(method: string, ...args: unknown[]) => Promise<T>
 
@@ -58,9 +61,11 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
 
   if (gone || fatal) return <LostSeat gone={gone} fatal={fatal} onLeave={onLeave} />
   if (!player || !me) return <p className="p-8 text-center text-muted">Finding your seat…</p>
-  const { stage, task } = player
+  const { stage, task, seat } = player
   const relay = stage.relay
   const cardGame = stage.blackjack ?? stage.poker ?? stage.eights ?? stage.cheat
+  const mine = stage.titles.find((t) => t.seatId === me.seatId)
+  const resting = [...(stage.blackjack?.players ?? []), ...(stage.poker?.players ?? [])].some((p) => p.seatId === me.seatId && p.resting)
 
   return (
     <div className="mx-auto max-w-md space-y-5 px-4 py-5">
@@ -69,6 +74,9 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
       {stage.phase === 'lobby' && !stage.rules && (
         <Note title={`You're in, ${me.name}.`}>Keep this page open. When the host starts, your first turn appears here. You don't need to be able to draw!</Note>
       )}
+      {(stage.phase === 'lobby' || stage.betweenRounds) && !stage.rules && stage.phase !== 'finished' && <WhatsNextPhone player={player} invoke={invoke} />}
+      {stage.phase === 'playing' && !stage.betweenRounds && !stage.rules && <BreakNote stage={stage} />}
+      {seat && !stage.rules && <TableSeat seat={seat} poker={stage.poker !== null} resting={resting} invoke={invoke} />}
       {stage.phase === 'playing' && relay?.stage === 'passing' &&
         (task ? (
           // A new page is a new component, so nothing from the last one is left on it.
@@ -86,8 +94,9 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
       {stage.blend && player.card && <BlendPhone key={player.card.round} code={code} stage={stage} blend={stage.blend} card={player.card} me={player.seatId} invoke={invoke} />}
       {stage.slip && player.part && <SlipPhone stage={stage} slip={stage.slip} part={player.part} me={player.seatId} invoke={invoke} />}
       {stage.butler && player.butler && <ButlerPhone key={player.butler.round} code={code} stage={stage} game={stage.butler} part={player.butler} me={player.seatId} invoke={invoke} />}
-      {stage.blackjack && player.turn && <BlackjackPhone stage={stage} game={stage.blackjack} turn={player.turn} me={player.seatId} invoke={invoke} />}
-      {stage.poker && player.cards && <PokerPhone stage={stage} game={stage.poker} cards={player.cards} me={player.seatId} invoke={invoke} />}
+      {stage.blackjack && player.turn && !resting && <BlackjackPhone stage={stage} game={stage.blackjack} turn={player.turn} me={player.seatId} invoke={invoke} />}
+      {stage.poker && player.cards && !resting && <PokerPhone stage={stage} game={stage.poker} cards={player.cards} me={player.seatId} invoke={invoke} />}
+      {seat && !stage.rules && <StepAway seat={seat} invoke={invoke} />}
       {stage.eights && player.eights && <EightsPhone stage={stage} game={stage.eights} hand={player.eights} me={player.seatId} invoke={invoke} />}
       {stage.cheat && player.cheat && <CheatPhone stage={stage} game={stage.cheat} hand={player.cheat} me={player.seatId} invoke={invoke} />}
       {stage.ring && player.bell && <RingPhone stage={stage} ring={stage.ring} bell={player.bell} me={player.seatId} invoke={invoke} />}
@@ -95,11 +104,17 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
       {stage.pinch && player.pinch && <PinchPhone key={`${stage.round}-${stage.pinch.number}`} code={code} stage={stage} pinch={stage.pinch} part={player.pinch} me={player.seatId} invoke={invoke} />}
       {stage.between && player.between && <BetweenPhone key={`${stage.round}-${stage.between.number}`} code={code} stage={stage} between={stage.between} part={player.between} me={player.seatId} invoke={invoke} />}
       {stage.wit && player.wit && <WitPhone code={code} stage={stage} wit={stage.wit} part={player.wit} invoke={invoke} />}
-      {stage.phase === 'playing' && !stage.betweenRounds && !stage.rules && !me.inRound && relay?.stage !== 'reveal' && (
+      {stage.phase === 'playing' && !stage.betweenRounds && !stage.rules && !me.inRound && !seat?.canSitDown && !seat?.coming && relay?.stage !== 'reveal' && (
         <Note title={`You're in, ${me.name}.`}>They're in the middle of a round. You'll play from the next one.</Note>
       )}
       {((stage.phase === 'playing' && stage.betweenRounds) || stage.phase === 'finished') && (
         <section className="space-y-4">
+          {stage.phase === 'finished' && (
+            <>
+              {mine && <EveningTitles titles={[mine]} me={me.name} />}
+              <OwnBests bests={player.bests} />
+            </>
+          )}
           {relay && <RelayResult results={relay.results} me={player.seatId} />}
           {stage.flock && <FlockResult flock={stage.flock} me={player.seatId} />}
           {stage.blend && <BlendResult blend={stage.blend} me={player.seatId} />}
@@ -113,6 +128,13 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
           {stage.between && <BetweenResult between={stage.between} me={player.seatId} />}
           <h1 className="font-display text-3xl">{stage.phase === 'finished' ? 'Thanks for playing!' : 'Scores so far'}</h1>
           <Scoreboard players={stage.players} me={player.seatId} />
+          <NewRecords records={stage.records} />
+          {stage.titles.length > 1 && (
+            <>
+              <h2 className="font-display text-xl">And the others</h2>
+              <EveningTitles titles={stage.titles.filter((t) => t !== mine).reverse()} />
+            </>
+          )}
           {stage.phase === 'finished' && stage.season && <SeasonTable season={stage.season} me={me.name} />}
           {stage.phase === 'finished' && <RateGames token={token} />}
           {stage.phase === 'finished' ? (
@@ -120,7 +142,7 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
               Back to home
             </Link>
           ) : (
-            <p className="text-sm text-muted">The host can start another round.</p>
+            stage.nextBy === 'host' && <p className="text-sm text-muted">The host can start another round.</p>
           )}
         </section>
       )}

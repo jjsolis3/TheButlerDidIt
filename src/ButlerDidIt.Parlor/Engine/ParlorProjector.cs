@@ -20,16 +20,20 @@ public static partial class ParlorProjector
         s.Round, s.GameId is null ? null : ParlorGames.Find(s.GameId), s.Pace, s.BetweenRounds, Rules(s),
         s.Relay is null ? null : Relay(s, s.Relay), s.Flock is null ? null : Flock(s.Flock), s.Blend is null ? null : Blend(s.Blend),
         s.Slip is null ? null : Slip(s.Slip), s.Butler is null ? null : Butler(s.Butler),
-        s.Blackjack is null ? null : Blackjack(s.Blackjack), s.Poker is null ? null : Poker(s.Poker), s.Ring is null ? null : Ring(s, s.Ring),
+        s.Blackjack is null ? null : Blackjack(s.Blackjack), s.Poker is null ? null : Poker(s, s.Poker), s.Ring is null ? null : Ring(s, s.Ring),
         s.Wit is null ? null : Wit(s.Wit), s.House is null ? null : House(s.House), s.Pinch is null ? null : Pinch(s.Pinch), s.Between is null ? null : Between(s.Between),
         s.Eights is null ? null : Eights(s.Eights), s.Cheat is null ? null : Cheat(s.Cheat),
+        s.Current is ICardGame { Break: { } pause } ? new(pause.Since is not null, pause.Nobody) : null,
+        s.NextBy, s.BetweenRounds && s.Vote is { } vote ? Vote(s, vote) : null, s.BetweenRounds && s.Plan is { } plan ? Plan(s, plan) : null,
+        season is null ? [] : (s.Phase == ParlorPhase.Finished ? Engine.Records.Broken(season.People, Awards.Evening(s.Notes), s.Players) : s.BetweenRounds ? Engine.Records.BrokenJustNow(season.People, s) : []).Select(Record).ToList(),
+        s.Titles,
         season is not null && (s.BetweenRounds || s.Phase == ParlorPhase.Finished) ? Season.With(season, s) : null, s.Notes.Count > 0, AiHost(s), now);
 
     private static RulesView? Rules(ParlorState s)
     {
         if (s.Rules is not { } r) return null;
         var (game, readers) = (ParlorGames.Find(r.GameId)!, ParlorEngine.Reading(s).ToList());
-        var how = HowItGoes.For(game, readers.Count, r.Bells)!;
+        var how = HowItGoes.For(game, readers.Count, r.Bells, r.Table?.Night ?? false)!;
         return new(game, s.Round + 1, how.Aim, how.Steps, readers.Select(p => new RulesReaderView(p.SeatId, p.Name, r.Ready.Contains(p.SeatId))).ToList());
     }
 
@@ -93,7 +97,9 @@ public static partial class ParlorProjector
         if (s.Rules is not null) s = s.WithoutRound();
         return new(s.Version, Stage(s, now, season), seatId, Task(s, seatId), Answer(s, seatId), Card(s, seatId), Part(s, seatId),
             ButlerPart(s, seatId), BlackjackTurn(s, seatId), PokerCards(s, seatId), ToJudge(s, seatId), Bell(s, seatId), WitPart(s, seatId), PartInTheHouse(s, seatId), PinchPart(s, seatId), BetweenPart(s, seatId),
-            EightsHand(s, seatId), CheatHand(s, seatId));
+            EightsHand(s, seatId), CheatHand(s, seatId), Seat(s, seatId),
+            s.BetweenRounds && s.Vote is { Count: null } vote ? vote.Hearts.GetValueOrDefault(seatId) : null,
+            season is not null && s.Phase == ParlorPhase.Finished ? Engine.Records.OwnBests(season.People, Awards.Evening(s.Notes), s.FindPlayer(seatId)!).Select(Record).ToList() : []);
     }
 
     private static RelayTaskView? Task(ParlorState s, Guid seatId)

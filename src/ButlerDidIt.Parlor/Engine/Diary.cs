@@ -1,4 +1,3 @@
-using System.Globalization;
 using ButlerDidIt.Game;
 using ButlerDidIt.Game.Scenarios;
 
@@ -21,6 +20,9 @@ public sealed class RoundNote
     /// <summary>From when it was dealt until its result was in.</summary>
     public DateTimeOffset? BeganAt { get; set; }
     public DateTimeOffset? EndedAt { get; set; }
+
+    /// <summary>What everybody did in it (#196), for the titles at the end and for a group's records: see <see cref="Engine.Feats"/>.</summary>
+    public Dictionary<Guid, Dictionary<string, int>> Feats { get; set; } = [];
 }
 
 /// <summary>
@@ -75,7 +77,9 @@ internal static class Diary
             BlendRound r => About(r),
             SlipRound r => About(r),
             ButlerRound r => About(r),
+            BlackjackRound { Night: not null } r => AboutNight(r),
             BlackjackRound r => ([.. First(r, r.Points, "🃏", who => $"{who} finished with the most chips.")], []),
+            PokerRound { Night: not null } r => AboutNight(r),
             PokerRound r => ([.. First(r, r.Points, "🃏", who => $"{who} finished with the most chips.")], []),
             EightsRound r => ([.. First(r, r.Points, "🎱", who => $"{who} had the fewest points left: {r.Players.Min(p => p.Against)}.")], []),
             CheatRound r => About(r),
@@ -89,7 +93,8 @@ internal static class Diary
         // Called off: there's nothing to tell.
         if (round is BlendRound { Outcome: BlendOutcome.CalledOff } or ButlerRound { Outcome: ButlerOutcome.CalledOff } or HouseRound { Outcome: HouseOutcome.CalledOff }) return null;
 
-        var note = new RoundNote { Round = s.Round, GameId = s.GameId!, Winners = Winners(s), Moments = moments, Played = round.Seats.Where(x => !x.IsBot).Select(x => x.SeatId).ToList(), BeganAt = s.BeganAt, EndedAt = now };
+        var note = new RoundNote { Round = s.Round, GameId = s.GameId!, Winners = Winners(s, round), Moments = moments, Played = round.Seats.Where(x => !x.IsBot).Select(x => x.SeatId).ToList(), BeganAt = s.BeganAt, EndedAt = now };
+        note.Feats = Did(s, round, note);
         s.Notes.Add(note);
         foreach (var k in keepsakes)
         {
@@ -103,10 +108,24 @@ internal static class Diary
     /// <summary>
     /// Whoever's score went up the most since the round began: the same question for every game, whatever it counts in.
     /// </summary>
-    private static List<RoundSeat> Winners(ParlorState s)
+    private static List<RoundSeat> Winners(ParlorState s, IParlorRound round)
     {
+        // Except for a tournament. Somebody who came second may have knocked out more people, but nobody would say they won it.
+        if (round is PokerRound { Night: not null } night && Poker.Ranking(night).FirstOrDefault() is { } first && s.FindPlayer(first.SeatId) is { } champion) return [new(champion.SeatId, champion.Name)];
         var best = s.Players.Select(p => p.Score - p.ScoreBefore).DefaultIfEmpty().Max();
         return best == 0 ? [] : s.Players.Where(p => p.Score - p.ScoreBefore == best).Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
+    }
+
+    /// <summary>What people did, from what was counted along the way and what the round still knows. Not what bots did.</summary>
+    private static Dictionary<Guid, Dictionary<string, int>> Did(ParlorState s, IParlorRound round, RoundNote note)
+    {
+        Feats.Read(round, s.Tally);
+        foreach (var seat in note.Played)
+            if (s.FindPlayer(seat) is { } p && p.Score > p.ScoreBefore) s.Tally.Add(Feats.Points, seat, p.Score - p.ScoreBefore);
+        // Winning takes somebody to win against. Bots are for practice.
+        if (note.Played.Count > 1)
+            foreach (var winner in note.Winners) s.Tally.Add(Feats.RoundsWon, winner.SeatId);
+        return s.Tally.Counts.Where(x => note.Played.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value);
     }
 
     private static (List<Moment>, List<Keepsake>) About(RelayRound r)
@@ -197,7 +216,7 @@ internal static class Diary
         if (best > 0) moments.Add(new("🔔", $"{Names(r.Seats.Where(x => r.Tips.GetValueOrDefault(x.SeatId) == best).Select(x => x.Name).ToList())} collected the most tips: {best}."));
         if (r.Quickest is { } quick && r.Seats.Any(x => x.SeatId == quick.SeatId))
             moments.Add(new("⚡", quick.Ms is { } ms
-                ? $"{NameOf(r, quick.SeatId)} took {Seconds(ms)} to get “{quick.Question}”"
+                ? $"{NameOf(r, quick.SeatId)} took {Feats.Seconds(ms)} to get “{quick.Question}”"
                 : $"{NameOf(r, quick.SeatId)} needed only {quick.Heard} of the {quick.Words} words of “{quick.Question}”"));
         return (moments, []);
     }
@@ -272,6 +291,26 @@ internal static class Diary
         return first.Count == 0 ? [] : [new(icon, tell(Names(first)))];
     }
 
+    /// <summary>A poker night: who won it, who came next, and who sent the most people home.</summary>
+    private static (List<Moment>, List<Keepsake>) AboutNight(PokerRound r)
+    {
+        var moments = new List<Moment>();
+        var table = Poker.Ranking(r).Select(x => x.SeatId).ToList();
+        if (table.Count == 0) return ([], []);
+        var next = table.Skip(1).Take(2).Select(x => NameOf(r, x)).ToList();
+        moments.Add(new("🏆", $"{NameOf(r, table[0])} won the poker night{(r.Players.Count(p => p.Chips > 0) == 1 ? ", with every chip on the table" : ", with the most chips when it ended")}.{(next.Count == 0 ? "" : $" Next came {Names(next)}.")}"));
+        return (moments, []);
+    }
+
+    /// <summary>A blackjack night: who took the most from it, and how long it went on.</summary>
+    private static (List<Moment>, List<Keepsake>) AboutNight(BlackjackRound r)
+    {
+        var hands = r.Hand == 1 ? "1 hand" : $"{r.Hand} hands";
+        var most = r.Points.Values.DefaultIfEmpty().Max();
+        var who = r.Seats.Where(x => r.Points.GetValueOrDefault(x.SeatId) == most).Select(x => x.Name).ToList();
+        return ([new("🎩", most == 0 || who.Count == 0 ? $"{hands} of Blackjack, and the house kept everything." : $"{Names(who)} did best in {hands} of Blackjack: {most} {(most == 1 ? "point" : "points")}.")], []);
+    }
+
     private static (List<Moment>, List<Keepsake>) About(CheatRound r)
     {
         List<Moment> moments = [.. First(r, r.Points, "🤥", who => $"{who} had the fewest cards left: {r.Players.Min(p => p.Against)}.")];
@@ -286,9 +325,6 @@ internal static class Diary
         Most(r.Catches, "👀", (who, n) => $"{who} saw through {(n == 1 ? "a bluff" : $"{n} bluffs")}.");
         return (moments, []);
     }
-
-    /// <summary>"1.4 seconds", with a point wherever the server is.</summary>
-    private static string Seconds(int ms) => string.Create(CultureInfo.InvariantCulture, $"{ms / 1000.0:0.0} seconds");
 
     private static string NameOf(IParlorRound r, Guid seat) => r.Seats.FirstOrDefault(x => x.SeatId == seat)?.Name ?? "Someone";
 

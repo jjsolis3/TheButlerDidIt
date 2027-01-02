@@ -43,6 +43,10 @@ public sealed class BlackjackRound : ICardGame
     public int? Hands { get; set; } = Blackjack.UsualHands;
     public bool LastCalled { get; set; }
     public bool Hints { get; set; } = true;
+    public TableBreak? Break { get; set; }
+
+    /// <summary>It goes on all night (#196), and this is its score so far. Null for a number of hands.</summary>
+    public BlackjackNight? Night { get; set; }
 
     public List<BlackjackPlayer> Players { get; set; } = [];
 
@@ -60,7 +64,7 @@ public sealed class BlackjackRound : ICardGame
 
     public DateTimeOffset? Deadline { get; set; }
 
-    /// <summary>What the game was worth to the evening, once it's over.</summary>
+    /// <summary>What the game was worth to the evening, once it's over. At a blackjack night it's added to every ten hands.</summary>
     public Dictionary<Guid, int> Points { get; set; } = [];
 
     /// <summary>A settled hand has a clock too: it moves on by itself, so the host can play along.</summary>
@@ -75,6 +79,11 @@ public sealed class BlackjackRound : ICardGame
 
     [JsonIgnore]
     public bool HandIsOver => Stage == BlackjackStage.Settled;
+
+    [JsonIgnore]
+    public bool IsNight => Night is not null;
+
+    public bool IsResting(Guid seatId) => Players.Any(p => p.SeatId == seatId && p.Resting);
 
     public void CallOff() => (Stage, Deadline) = (BlackjackStage.Scores, null);
 
@@ -104,6 +113,18 @@ public sealed class BlackjackPlayer
 
     /// <summary>What the last hand won or cost them, once it's settled.</summary>
     public int? Change { get; set; }
+
+    /// <summary>Hands won in a row. One that gives the bet back doesn't break it.</summary>
+    public int InARow { get; set; }
+
+    /// <summary>A blackjack night: what they've won and lost since the last time it was scored.</summary>
+    public int SoFar { get; set; }
+
+    /// <summary>A blackjack night: they've stepped away. Their chair and their chips are kept, and nobody waits for them.</summary>
+    public bool Resting { get; set; }
+
+    /// <summary>A blackjack night: how many times in a row they let the time to bet run out.</summary>
+    public int Missed { get; set; }
 }
 
 public sealed class BlackjackHand
@@ -116,3 +137,43 @@ public sealed class BlackjackHand
 
     public BlackjackResult? Result { get; set; }
 }
+
+/// <summary>
+/// A blackjack night (#196): it just keeps going, until the host says it's the last hand.
+///
+/// - People come and go. Whoever comes late sits down with what everybody began with, and whoever steps away finds their chips
+///   where they left them.
+/// - Every ten hands the points for the evening go to whoever won the most in those ten: 3, 2 and 1. Then it starts from
+///   nothing again. So it doesn't matter who was there first, or who has lost everything an hour ago.
+/// - Only for winning. When the house has beaten everybody, nobody gets any.
+/// </summary>
+public sealed class BlackjackNight
+{
+    /// <summary>Hands between two scores.</summary>
+    public const int HandsToScore = 10;
+
+    /// <summary>When the host ends it in between, this many are enough to count.</summary>
+    public const int EnoughToScore = 5;
+
+    /// <summary>Somebody who has let this many bets go by isn't at the table.</summary>
+    public const int MissedBets = 2;
+
+    /// <summary>Ten hands are scored: that deserves a longer look than a hand.</summary>
+    public static readonly TimeSpan MoreTimeToLook = TimeSpan.FromSeconds(8);
+
+    /// <summary>Hands since the last score.</summary>
+    public int Played { get; set; }
+
+    /// <summary>How often it has been scored.</summary>
+    public int Scored { get; set; }
+
+    /// <summary>How the last ten went, best first.</summary>
+    public List<BlackjackTen> Last { get; set; } = [];
+
+    /// <summary>They were scored after the hand that's on the table now.</summary>
+    public bool JustScored { get; set; }
+}
+
+/// <param name="Won">What they won in those hands, or lost.</param>
+/// <param name="Points">What that was worth to the evening.</param>
+public sealed record BlackjackTen(Guid SeatId, string Name, int Won, int Points);

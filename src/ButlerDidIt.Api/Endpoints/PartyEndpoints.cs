@@ -218,6 +218,9 @@ public static class PartyEndpoints
             var evening = ButlerDidIt.Parlor.Engine.ParlorEngine.NewEvening(
                 BitConverter.ToInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(sizeof(long))), req.Rating, deck, seen);
             if (req.UseAi) evening.AiHost = await ButlerDidIt.Api.Parlor.ParlorButler.AvailableAsync(ai, media, ct);
+            // Who usually picks what's next (#196), from the host's settings. They can change it on the TV at any time.
+            var usual = await db.Users.AsNoTracking().FirstAsync(u => u.Id == hostId, ct);
+            evening = ButlerDidIt.Parlor.Engine.ParlorEngine.Apply(evening, catalog.Decks, new ButlerDidIt.Parlor.Engine.PickNextBy(parties.Now, HostPreferences.For(usual).Parlor.NextBy));
             var party = new Party
             {
                 Id = Guid.NewGuid(),
