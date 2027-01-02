@@ -2,6 +2,7 @@ using System.Security.Claims;
 using ButlerDidIt.Api.Auth;
 using ButlerDidIt.Api.Data;
 using ButlerDidIt.Api.Plans;
+using ButlerDidIt.Game;
 using ButlerDidIt.Parlor.Engine;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,7 +13,8 @@ namespace ButlerDidIt.Api.Parlor;
 /// <param name="Evenings">How many evenings this season has had.</param>
 /// <param name="Players">This season's standings, best first.</param>
 /// <param name="Past">The seasons before, the latest first.</param>
-public sealed record ParlorSeason(Guid Id, string Title, int Number, int Evenings, IReadOnlyList<SeasonStanding> Players, IReadOnlyList<PastSeason> Past);
+/// <param name="Records">The best anybody in the group has done (#196), in all of its seasons.</param>
+public sealed record ParlorSeason(Guid Id, string Title, int Number, int Evenings, IReadOnlyList<SeasonStanding> Players, IReadOnlyList<PastSeason> Past, IReadOnlyList<RecordView> Records);
 
 /// <param name="Wins">Evenings they won, shared wins included.</param>
 public sealed record SeasonStanding(string Name, int Points, int Evenings, int Wins);
@@ -34,8 +36,8 @@ public static class ParlorSeasons
     public const int MaxSeasons = 20;
 
     /// <summary>
-    /// The standings of this party's season without this party, or null when there's no such season (any more). Another
-    /// host's season reads the same as one that doesn't exist.
+    /// The standings of this party's season and the group's records, both without this party, or null when there's no such
+    /// season (any more). Another host's season reads the same as one that doesn't exist.
     /// </summary>
     public static async Task<SeasonSoFar?> BeforeAsync(AppDbContext db, Guid seasonId, Party party, CancellationToken ct)
     {
@@ -45,17 +47,22 @@ public static class ParlorSeasons
         var number = await db.SeasonResults.Where(r => r.SeasonId == seasonId && r.PartyId == party.Id).Select(r => (int?)r.Number).FirstOrDefaultAsync(ct) ?? season.Number;
         var players = await db.SeasonResults.Where(r => r.SeasonId == seasonId && r.Number == number && r.PartyId != party.Id)
             .GroupBy(r => r.Key).Select(g => new SeasonPlayer(g.Max(r => r.Name)!, g.Sum(r => r.Points))).ToListAsync(ct);
-        return new(season.Id, season.Title, number, players);
+        var evenings = await db.SeasonResults.AsNoTracking().Where(r => r.SeasonId == seasonId && r.PartyId != party.Id && r.Feats != "{}")
+            .Select(r => new { r.Name, r.At, r.Feats }).ToListAsync(ct);
+        return new(season.Id, season.Title, number, players, Records.SoFar(evenings.Select(r => Evening(r.Name, r.At, r.Feats))));
     }
+
+    private static PastEvening Evening(string name, DateTimeOffset at, string feats) => new(name, at, GameJson.Deserialize<Dictionary<string, int>>(feats));
 
     /// <summary>One row for each player of an evening that's over.</summary>
     public static IEnumerable<SeasonResultEntity> ResultsOf(Party party, ParlorState s, Guid seasonId, int number)
     {
         var best = s.Players.Select(p => p.Score).DefaultIfEmpty().Max();
+        var tonight = Awards.Evening(s.Notes).Counts;
         return s.Players.Select(p => new SeasonResultEntity
         {
             SeasonId = seasonId, Number = number, PartyId = party.Id, Name = p.Name, Key = Season.Key(p.Name), Points = p.Score, Won = best > 0 && p.Score == best,
-            At = party.UpdatedAt,
+            At = party.UpdatedAt, Feats = GameJson.Serialize(tonight.GetValueOrDefault(p.SeatId) ?? []),
         });
     }
 
@@ -67,7 +74,8 @@ public static class ParlorSeasons
             {
                 var table = Standings(g.ToList());
                 return new PastSeason(g.Key, Evenings(g), table.TakeWhile(p => p.Points == table[0].Points && p.Points > 0).Select(p => p.Name).ToList(), table[0].Points);
-            }).ToList());
+            }).ToList(),
+            Records.Of(Records.SoFar(results.Select(r => Evening(r.Name, r.At, r.Feats)))).Select(ParlorProjector.Record).ToList());
     }
 
     private static int Evenings(IEnumerable<SeasonResultEntity> results) => results.Select(r => r.PartyId).Distinct().Count();

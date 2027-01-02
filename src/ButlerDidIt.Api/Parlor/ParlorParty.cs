@@ -141,12 +141,12 @@ public sealed class ParlorService(PartyRuntime runtime, AppDbContext db)
 
 /// <summary>A game on the create page, the parlor games' own page (#194) and the settings. Everything in it is for everybody.</summary>
 /// <param name="Aim">What winning looks like, and <paramref name="Steps"/>: what you do (<see cref="HowItGoes"/>).</param>
-public sealed record ParlorGameSummary(string Id, string Title, string Icon, string Summary, int MinPlayers, int MaxPlayers, bool AdultsOnly, bool HasBots, string Aim, IReadOnlyList<string> Steps)
+public sealed record ParlorGameSummary(string Id, string Title, string Icon, string Summary, int MinPlayers, int MaxPlayers, bool AdultsOnly, bool HasBots, bool HasNights, string Aim, IReadOnlyList<string> Steps)
 {
     public static ParlorGameSummary Of(ParlorGame g)
     {
         var how = HowItGoes.ForThePage(g);
-        return new(g.Id, g.Title, g.Icon, g.Summary, g.MinPlayers, g.MaxPlayers, g.AdultsOnly, g.HasBots, how.Aim, how.Steps);
+        return new(g.Id, g.Title, g.Icon, g.Summary, g.MinPlayers, g.MaxPlayers, g.AdultsOnly, g.HasBots, g.HasNights, how.Aim, how.Steps);
     }
 }
 

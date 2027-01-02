@@ -57,6 +57,50 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(party.Id, now => new SitOut(now, seatId));
     }
 
+    // ------------------------------------------------------------------ who picks what's next (#196)
+
+    /// <summary>The host picks the games, or everybody votes, or there's a programme. Picking the vote again opens another.</summary>
+    public async Task ParlorPickNextBy(string code, NextBy by)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new PickNextBy(now, by));
+    }
+
+    /// <summary>A player gives their hearts to the games they'd like next. None: they don't mind.</summary>
+    public async Task ParlorHearts(int vote, List<string> games)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new GiveHearts(now, seatId, vote, games));
+    }
+
+    /// <summary>The host counts the hearts that are in, without waiting for the rest.</summary>
+    public async Task ParlorCountHearts(string code, int vote)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new CountHearts(now, vote));
+    }
+
+    /// <summary>A programme for the time they have, or another one for what's left of the evening.</summary>
+    public async Task ParlorPlan(string code, int minutes, Pace pace)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new PlanEvening(now, minutes, pace));
+    }
+
+    /// <summary>The host would rather have another game there.</summary>
+    public async Task ParlorSwapPlanned(string code, int id, Pace pace)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new SwapPlanned(now, id, pace));
+    }
+
+    /// <summary>The host takes a game off the programme.</summary>
+    public async Task ParlorDropPlanned(string code, int id)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new DropPlanned(now, id));
+    }
+
     /// <summary>Between rounds, the host deals from another of their own decks (#164), or from ours alone (null).</summary>
     public async Task ParlorUseDeck(string code, Guid? deckId)
     {
@@ -341,6 +385,27 @@ public sealed partial class PartyHub
     {
         var party = await RequireHostParty(code);
         await parlor.ExecuteAsync(party.Id, now => new LastHand(now, round));
+    }
+
+    /// <summary>The host calls a break after this hand, or ends one (#196).</summary>
+    public async Task HostBreak(string code, int round, bool on)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new CallBreak(now, round, on));
+    }
+
+    /// <summary>A poker or blackjack night: a player sits down at the table, for the first time or again.</summary>
+    public async Task CardsSitDown(int round)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new SitDown(now, seatId, round));
+    }
+
+    /// <summary>A player gets up for a while. Nobody waits for them, and their chips stay.</summary>
+    public async Task CardsStepAway(int round)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new StepAway(now, seatId, round));
     }
 
     /// <summary>Anyone at the table is ready for the next hand.</summary>
