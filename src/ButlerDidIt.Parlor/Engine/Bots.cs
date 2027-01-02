@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using ButlerDidIt.Game;
 
 namespace ButlerDidIt.Parlor.Engine;
@@ -34,9 +36,15 @@ public static class Bots
         var rng = new SeededRandom(s.Seed + 7919L * s.Round + 15_485_863L);
         var taken = s.Players.Select(p => Season.Key(p.Name)).ToHashSet();
         foreach (var name in rng.Pick(Staff.Where(n => !taken.Contains(Season.Key(n))).ToList(), wanted))
-            seats.Add(new(new Guid([.. Enumerable.Range(0, 16).Select(_ => (byte)rng.Next(256))]), name) { IsBot = true });
+            seats.Add(new(Id(s, name), name) { IsBot = true });
         return seats;
     }
+
+    /// <summary>
+    /// Every screen gets these ids, so they aren't made of the generator's own bytes: it's built to be repeatable, not to keep
+    /// a secret, and the seed behind it deals everyone's cards. A hash only goes one way.
+    /// </summary>
+    private static Guid Id(ParlorState s, string name) => new(SHA256.HashData(Encoding.UTF8.GetBytes($"{s.Seed} {s.Round} {name}")).AsSpan(0, 16));
 
     public static bool IsBot(IParlorRound r, Guid? seatId) => r.Seats.Any(x => x.SeatId == seatId && x.IsBot);
 
