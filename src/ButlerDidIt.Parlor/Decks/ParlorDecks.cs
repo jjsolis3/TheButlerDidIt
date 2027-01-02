@@ -326,12 +326,18 @@ public sealed record Scale(string Left, string Right)
     public static IEnumerable<string> Problems(IEnumerable<string> lines) =>
         lines.Where(l => TryRead(l) is null).Select(l => $"“{l}” must be two opposites with a slash between them, like “Cold / Hot”, each 1–{MaxEnd} characters");
 
+    /// <summary>
+    /// Words that may stand at one end and still give nothing away: a clue shouldn't be sent back over a "the". Words of one
+    /// or two letters never count. "Not" isn't one of these: for "Not a sport / A sport" it says it all.
+    /// </summary>
+    private static readonly HashSet<string> SayNothing = ["all", "and", "can", "for", "its", "just", "much", "one", "that", "the", "this", "too", "very", "way", "when", "with", "you", "your"];
+
     /// <summary>A word of the text that one end has and the other hasn't: for "A bad gift / A great gift" that's "bad" and "great".</summary>
     public string? WordIn(string text)
     {
         static string[] Words(string t) => t.Split([' ', '-', ',', '.', '!', '?', '/', '“', '”', '"'], StringSplitOptions.RemoveEmptyEntries);
         var (left, right) = (Words(Left), Words(Right));
-        var telling = left.Where(w => !right.Any(x => LooseText.SameThing(w, x))).Concat(right.Where(w => !left.Any(x => LooseText.SameThing(w, x)))).Where(w => w.Length >= 3).ToList();
+        var telling = left.Where(w => !right.Any(x => LooseText.SameThing(w, x))).Concat(right.Where(w => !left.Any(x => LooseText.SameThing(w, x)))).Where(w => w.Length >= 3 && !SayNothing.Contains(LooseText.Normalize(w))).ToList();
         return Words(text).FirstOrDefault(w => telling.Any(t => LooseText.SameThing(t, w)));
     }
 }

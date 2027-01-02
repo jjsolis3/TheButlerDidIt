@@ -126,6 +126,19 @@ public class SomewhereBetweenTests
         Assert.Equal("not", new Scale("Not a sport", "A sport").WordIn("Chess is not"));
     }
 
+    [Fact]
+    public void No_clue_is_sent_back_over_a_word_that_gives_nothing_away()
+    {
+        Assert.Null(new Scale("The worst chore", "Not a bad chore").WordIn("The moon at noon"));
+        Assert.Equal("worst", new Scale("The worst chore", "Not a bad chore").WordIn("The worst thing"));
+        foreach (var scale in Decks.SomewhereBetween.For(ContentRating.Mature).Select(Scale.Read))
+        {
+            Assert.Null(scale.WordIn("It's the one for you, with all that and a bit too much on the way"));
+            // What makes the two ends opposites still counts, for every line there is.
+            Assert.NotNull(scale.WordIn(scale.ToString()));
+        }
+    }
+
     // ------------------------------------------------------------------ placing
 
     [Fact]
