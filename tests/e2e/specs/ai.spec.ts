@@ -1,4 +1,4 @@
-import { expect, test, type Browser } from '@playwright/test'
+import { expect, test, type Browser } from './base'
 import { mkdirSync } from 'node:fs'
 import { unmask } from './mystery-play'
 

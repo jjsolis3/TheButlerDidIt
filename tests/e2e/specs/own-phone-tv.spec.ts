@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { mkdirSync } from 'node:fs'
 import { draw, gathered, phone, startGame } from './parlor-play'
 

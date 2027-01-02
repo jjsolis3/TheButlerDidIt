@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from './base'
 import { mkdirSync } from 'node:fs'
 import { addGuests, explain, settleGoals, unmask } from './mystery-play'
 
@@ -86,8 +86,11 @@ test('the murder mystery fills a TV and never scrolls, from the lobby to the awa
     await p.getByRole('button', { name: 'Secrets' }).click()
     await p.getByRole('button', { name: 'Reveal to everyone' }).first().click()
     await p.getByRole('button', { name: /^Clues/ }).click()
-    await p.getByLabel('Who looks guiltiest').selectOption({ label: 'Madame Zelda Moreau' })
   }
+  // The cast is dealt at random and nobody can suspect themselves, so: somebody both can pick, and neither accuses later.
+  const [hers, his] = await Promise.all(phones.map((p) => p.getByLabel('Who looks guiltiest').locator('option:not([value=""])').allTextContents()))
+  const suspect = hers.find((name) => his.includes(name) && !/Finch|Hargrove/.test(name))!
+  for (const p of phones) await p.getByLabel('Who looks guiltiest').selectOption({ label: suspect })
   await stage.getByRole('button', { name: 'End Act 1' }).click()
   await stage.getByRole('button', { name: 'Start mingling' }).click()
   await stage.getByRole('button', { name: 'End Act 2' }).click()
@@ -116,7 +119,7 @@ test('the murder mystery fills a TV and never scrolls, from the lobby to the awa
   await unmask(stage, 2, (step) => fitsBothScreens(stage, step === 'accusations' ? '08-accusations' : '09-suspects'))
   await fitsBothScreens(stage, '10-unmasked')
   await explain(stage, 5, () => fitsBothScreens(stage, '11-explanation'))
-  await expect(stage.getByRole('row', { name: /^Alice/ }).getByText('Madame Zelda Moreau')).toHaveCount(3) // after every act, until they say otherwise
+  await expect(stage.getByRole('row', { name: /^Alice/ }).getByText(suspect)).toHaveCount(3) // after every act, until they say otherwise
   await fitsBothScreens(stage, '12-how-close')
   await settleGoals(stage, 8, async (guest) => {
     if (guest <= 2) await fitsBothScreens(stage, `13-goals-${guest}`)

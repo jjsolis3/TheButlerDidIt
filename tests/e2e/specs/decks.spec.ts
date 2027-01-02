@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { SHOTS } from './escape-play'
 import { joinAs, newEvening, phone, startGame } from './parlor-play'

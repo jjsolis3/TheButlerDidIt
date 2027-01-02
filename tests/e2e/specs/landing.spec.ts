@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { mkdirSync } from 'node:fs'
 
 // The front doors: / offers both games, and /escape and /mystery each show their own shelf to

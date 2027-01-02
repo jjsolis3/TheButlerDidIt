@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { mkdirSync } from 'node:fs'
 
 // The sign-up form's check that a person is filling it in (Cloudflare Turnstile, #103). This test server has no

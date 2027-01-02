@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from './base'
 import { mkdirSync } from 'node:fs'
 
 // The admin hub (#102). Runs after ai.spec.ts, whose admin (admin@e2e.test) is the first account in this run's
