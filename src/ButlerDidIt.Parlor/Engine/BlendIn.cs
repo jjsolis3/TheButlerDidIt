@@ -39,7 +39,7 @@ public static class BlendIn
         var (own, ours) = (s.Deck?.BlendIn ?? [], decks.BlendIn.For(s.Rating));
         var topic = ParlorEngine.Prompts(s, own.Select(b => b.Topic).ToList(), ours.Select(b => b.Topic).ToList(), rng, 1)[0];
         var words = rng.Pick(own.Concat(ours).First(b => b.Topic == topic).Words, TopicDeck.WordsPerTopic);
-        var seats = rng.Pick(s.Players, s.Players.Count).Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
+        var seats = rng.Pick(s.ToDeal.ToList(), s.ToDeal.Count()).Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
         var order = seats.Select(x => x.SeatId).ToList();
         return new BlendRound
         {
@@ -128,7 +128,7 @@ public static class BlendIn
             var points = seat == r.Impostor
                 ? outcome switch { BlendOutcome.GotAway => 3, BlendOutcome.NamedIt => 2, _ => 0 }
                 : (r.Votes.TryGetValue(seat, out var vote) && vote == r.Impostor ? 1 : 0) + (outcome == BlendOutcome.Caught ? 1 : 0);
-            if (points == 0 || s.FindPlayer(seat) is not { } player) continue;
+            if (points == 0 || s.FindPlaying(seat) is not { } player) continue;
             r.Points[seat] = points;
             player.Score += points;
         }

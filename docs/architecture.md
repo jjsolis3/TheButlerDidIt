@@ -84,11 +84,14 @@ After every command, `PartyService.BroadcastAsync` sends a **complete snapshot**
 Two lighter messages sit beside the snapshots:
 - `npcTyping {interrogationId, text}`: an NPC's answer so far, while the AI is still writing it, sent to the stage and every seat at most every 150 ms. It isn't saved; the finished answer arrives in the next snapshot, and screens show `answer ?? typing[id]`, so the finished answer always wins.
 - `jobs`: sent to `user:{userId}` whenever one of that host's mystery or media jobs changes. It carries no data: the page re-fetches the job through its normal, access-checked endpoint, and still polls every 15 seconds in case a signal is lost.
+- `people`: to the host's screens, when somebody arrives, drops out or asks for their seat back (#188). It carries nothing: the page fetches the list, which only the host may.
+- `moved`: to one phone, when its player has gone on playing on another.
 - `cheer {emoji, name}` and `audience`: spectator mode's cheers, and the data-less "who's watching changed" signal for the host's TV (see section 6).
 
 On the client (`src/web/src/lib/hub.ts`):
 
-- Automatic reconnect retries forever with growing delays.
+- **Coming back is our own loop** (`stayConnected`, #188), not SignalR's `withAutomaticReconnect`. That one waits longer and longer, and a phone taken out of a pocket would sit out the rest of a 30-second wait. Ours tries after 0.5, 1, 2, 4 and then every 8 seconds, and at once when the page is looked at again or the network is back. It also knows when to stop: a token the server refuses won't work the next time either.
+- **The screen stays on** (`useWakeLock`) on the TV, and on phones in parlor games and escape rooms, where people wait for their turn and a sleeping phone loses its connection. Not on a mystery's phones: two hours of that would empty the battery.
 - After a reconnect the server sees a *new* connection that belongs to no groups, so the client calls `WatchParty` / `JoinSeat` again, which also returns a fresh snapshot.
 - Every view has a `version`; older messages that arrive late are ignored.
 
@@ -103,6 +106,14 @@ On the client (`src/web/src/lib/hub.ts`):
 | **Spectator** | The same kind of token, starting `w.`, issued on watching: the TV's view and cheers only (#112) | `SeatTokens.cs`, `SpectatorEndpoints.cs` |
 
 Guests don't need accounts. The 6-letter party code only gets you to the join page (and joins are rate-limited). The seat token is what proves you are "Bob" afterwards. The database stores only a SHA-256 hash of each token, like a password. Because the token lives in `localStorage`, a phone that sleeps, refreshes or drops off Wi-Fi rejoins the same seat.
+
+**Coming back without the token** (`People`, `PeopleEndpoints`, #188). A new phone, a private window or a cleared browser has no token, and the only thing its owner knows is their name. So a name belongs to one seat at a party (`Season.Key`: capitals and spaces don't matter), and joining with one that's taken asks "is that you?" instead of making a second player.
+- **Who's here.** `SeatPresence` counts each seat's open connections in memory, and `Seat.AwaySince` in the database says since when there have been none, so every server sees the same. A phone that closes says so at once. For a server that stopped without saying so, `PresenceWorker` looks every 15 seconds.
+- **Straight back in, when nobody can lose by it:** their phone is away, and the seat isn't the host's.
+- **The host says yes** when it could be somebody else: the seat still has a phone, a mystery has begun (a dossier is secret), or it's the host's own seat and the caller isn't signed in as the host. The question is on the TV and the remote (`PeopleAsking`), and the phone waits (`BackState`).
+- **One token at a time.** Coming back makes a new token, and the old one stops working in the same moment. The first phone is told ("moved"), so nobody plays a seat from two phones. The new token is only ever given to whoever asked; until the host says yes it's just a hash on the seat (`AskedTokenHash`).
+- **Pass-and-play seats can't be asked for.** They live on the host's device.
+- **Nobody is ever removed automatically.** The host sees who's away in every game (`PeoplePanel`), at any time, and decides: wait, take them out, or in a parlor game go on without them for this round (`SitOut`, below).
 
 SignalR sends the token as `Authorization: Bearer …`. For WebSockets, browsers can't set headers, so it goes in the `access_token` query string, which the server only accepts on `/hubs` paths.
 
@@ -641,6 +652,7 @@ A party has a `GameKind`: `Mystery`, `EscapeRoom` (#67) or `Parlor` (#156). Ever
 Quick games for the whole room (#156). One party is a whole **evening**: people join once, and each round is one game, picked on the TV. So there's one `GameKind` for all of them, and the lobby, latecomers, rounds and scores are written once. A new game adds its rules and its screens; [Parlor games](parlor-games.md) says how.
 
 - **The engine** (`ButlerDidIt.Parlor`) is pure, like the others: `ParlorEngine.Apply(state, decks, command)`. `ParlorState` holds the players with their scores, the round's number, the prompts already used, and each game's current round in its own property (`Relay` for Doodle Relay, `Flock` for Flock Together, `Blend` for Blend In, `Slip` for Slip-Up, `Butler` for Mind the Butler, `Blackjack`, `Poker`, `Ring` for Ring for Service, `Wit` for Best Served Witty, `House` for Nobody Leaves This House, `Pinch` for A Pinch of Truth, `Between` for Somewhere Between, `Eights` for Crazy Eights, `Cheat`). Only one is ever set. Every round is an `IParlorRound`, which says what the evening needs to know whichever game it is: who's in it, whether people are working against its clock, and whether it's over.
+- **Going on without somebody** (`SitOut`, #188) takes one player out of the round and leaves them in the evening, with their points. To a game it's the same as somebody leaving, so each one already knew what to do. A round can start without them as well (`Without`). `SitOutTests` does it at every moment of every game, and plays each to the end.
 - **Doodle Relay** (`DoodleRelay`): a pad per player. In step `s`, pad `i` is with player `i + s − 1`, so nobody gets the same pad twice, for as many steps as there are players (8 at most).
   - **What a player does follows from the last page with anything on it,** not from the step: words are drawn, a drawing is guessed. So a blank page (time ran out, the phone slept, the player left) never breaks the chain; the next player works from the page before.
   - **A step closes** when everyone has handed in, or `Grace` (4 seconds) after its time is up. Phones hand in what they have when they see the time run out, and the grace lets that arrive. Without a clock, the host's **Call time** does the same.
@@ -668,7 +680,12 @@ Quick games for the whole room (#156). One party is a whole **evening**: people 
   - **Opening takes two taps:** point at a door, which everybody sees on the TV, and then open it once more than half of those who may are pointing at it. So nobody opens one by accident, or over the others' heads. Stopping works the same way: it's "door" -1.
   - **The floor plan comes with the yes.** Whoever is asked to give the clues hasn't seen anything yet, so they can still say no and guess. After that they can't: `Ready` never goes back. Who's asked goes by who has done it least tonight (`GaveClues`).
   - **Half a board at most is from the host's own deck.** With twenty words about the same vacation, every clue would fit half the board.
-- **Ring for Service** (`RingForService`, #176): trivia, and the first to ring answers.
+- **Ring for Service** (`RingForService`, #176): trivia, in two ways. **Everybody answers** (`RingStyle.Everyone`, #186) is the usual one; **first to ring** is there for whoever likes the scramble.
+  - **When everybody answers, nobody can be too early.** The whole question is up at once, and the answers open when there's been time to read it (`OpensAt`: so much for every word). Before that there's nothing to tap, so smashing the button gets you nowhere.
+  - **Being quick is worth something, and being slow isn't worth nothing:** 3 tips for the fastest right answer, 2 for the next, 1 for every other. One tap each, and a wrong one costs nothing.
+  - **How long it took is counted on the phone,** from the moment the answers were on its screen, since whoever is far away would otherwise always be slower by their connection. The server knows when the tap got here, and takes off no more than a connection can cost (`OnTheWay`), so a phone that lies about it gains a second at most.
+  - **Nobody waits for a phone that's away.** It's told as soon as everyone has answered, or when the time is up, and the host can stop waiting.
+  - The rest of this is about first to ring.
   - **The server says who was first.** Commands for one party are handled one at a time, in the order they get here, so there's always exactly one winner, even when two phones ring at the same moment. A ring says how many wrong answers its phone had seen (`Try`): one that was on its way when somebody else rang isn't taken for the next chance.
   - **Every screen works out for itself how much of the question is up,** from the moment its first word went up (`AskedAt`) and the server's clock. Sending each word would be ten messages a question to every phone, and they'd never arrive in step. When somebody rings, the server does the same sum (`WordsAt`), cuts the question there, and sends only that much until their try is over.
   - **The question is on the phones too.** On a video call the shared TV is a second behind, and that would decide who rings first.
@@ -681,6 +698,8 @@ Quick games for the whole room (#156). One party is a whole **evening**: people 
   - **The TV never says who still has to vote,** only how many: whoever isn't on such a list wrote one of the answers. The tests swap the two writers and check that no screen but their own changes.
   - **Hiding an answer doesn't touch the votes.** The host decides what's on the TV, and the room decides what's funny.
 - **Nobody Leaves This House** (`NobodyLeaves`, #178): a whodunit of fifteen minutes. A culprit (two from seven players on), an inspector, a housekeeper, and guests.
+  - **First there's time to read** (`Briefing`, #187): how it goes and who wins on the TV, and your card on your phone. The first night begins when everyone has said they're ready, or when the host starts it.
+  - **Every moment says what to do now,** on the TV and on the phones (`whatToDo` in `houseText.ts`). On the phones it's the same words for everybody. What's different for each part, what your tap does tonight and how to play the day, is on the card (`onTheCard`).
   - **Everyone taps a name at night, whatever their part.** In one room, a phone that's being used is a clue. So it's one command for everybody (`TapName`), the same list with the same words around it, and the engine looks up what the tap does. Guests' taps are worth something too: the TV says in the morning who they suspected most.
   - **What gives a part away is only on the card** (`SecretCard`), which is face down until it's tapped. That goes for refusals as well: the housekeeper can't sit with the same person twice in a row, and hears so in the same words as a culprit who taps the other one. The browser test compares the phones' HTML, which has to be the same but for the names.
   - **The TV says how many have tapped, and never who.** Somebody who takes longer has more to think about.

@@ -51,7 +51,7 @@ public static class PinchOfTruth
         var cards = own.Concat(ours).DistinctBy(c => c.Question).ToDictionary(c => c.Question);
         return new PinchRound
         {
-            Seats = s.Players.Select(p => new RoundSeat(p.SeatId, p.Name)).ToList(),
+            Seats = s.ToDeal.Select(p => new RoundSeat(p.SeatId, p.Name)).ToList(),
             Questions = ParlorEngine.Prompts(s, own.Select(c => c.Question).ToList(), ours.Select(c => c.Question).ToList(), rng, Questions)
                 .Select(q => cards[q]).Select(c => new PinchQuestion(c.Question, c.Answer, (c as TruthCard)?.Also ?? [], c.Wrong, c.Note)).ToList(),
             Deadline = now + TimeFor(s.Pace, PinchStage.Writing),

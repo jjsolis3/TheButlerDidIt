@@ -2,6 +2,22 @@ import type { HouseSeatView, HouseView } from '../lib/types'
 import { listOf, PARTS } from './houseText'
 import { RemovePlayer, type Act } from './RemovePlayer'
 
+/** A few lines, each with a picture and a few words in bold. */
+export function Points({ items, className = '' }: { items: { icon: string; title: string; text: string }[]; className?: string }) {
+  return (
+    <ul className={`space-y-3 ${className}`}>
+      {items.map((x) => (
+        <li key={x.title} className="flex gap-3">
+          <span aria-hidden>{x.icon}</span>
+          <span>
+            <strong>{x.title}</strong> <span className="text-muted">{x.text}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /** Who's upstairs, and who's in the cellar: what they were, and whom they're knocking for. */
 export function WhoIsWhere({ house, act }: { house: HouseView; act?: Act }) {
   const [up, down] = [house.seats.filter((s) => !s.inCellar), house.seats.filter((s) => s.inCellar)]
@@ -11,9 +27,10 @@ export function WhoIsWhere({ house, act }: { house: HouseView; act?: Act }) {
         <h2 className="text-sm font-semibold tracking-widest text-muted uppercase">Upstairs</h2>
         <ul className="mt-3 flex flex-wrap gap-3 text-xl">
           {up.map((s) => (
-            <li key={s.seatId} className={`rounded-full border px-5 py-2 transition ${s.voted ? 'border-accent bg-accent/15' : 'border-line bg-surface'}`}>
+            <li key={s.seatId} className={`rounded-full border px-5 py-2 transition ${s.voted || s.ready ? 'border-accent bg-accent/15' : 'border-line bg-surface'}`}>
               {s.name}
               {s.voted && ' 🗳️'}
+              {s.ready && ' ✅'}
               {s.vote && <span className="text-muted"> → {s.vote}</span>}
               <RemovePlayer name={s.name} seatId={s.seatId} act={act} />
             </li>

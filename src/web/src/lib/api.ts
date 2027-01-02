@@ -51,6 +51,9 @@ import type {
   ProviderView,
   RoleView,
   SeatResponse,
+  BackAnswer,
+  BackResponse,
+  PersonView,
   ThemeCard,
   Tone,
   UsageReport,
@@ -78,9 +81,12 @@ export interface CreatePartyOptions {
 /** An error whose message came from the server and is safe to show to the user. */
 export class ApiError extends Error {
   readonly status: number
-  constructor(status: number, message: string) {
+  /** More about it, for a page that does something else than showing the message: "nameTaken" at the door (#188). */
+  readonly reason?: string
+  constructor(status: number, message: string, reason?: string) {
     super(message)
     this.status = status
+    this.reason = reason
   }
 }
 
@@ -131,13 +137,15 @@ async function request<T>(method: string, url: string, body?: unknown, seatToken
         : res.status === 429
           ? 'Too many tries from this network in the last minute. Wait a moment and try again.'
           : `Request failed (${res.status}).`
+    let reason: string | undefined
     try {
       const problem = await res.json()
       message = problem.detail ?? problem.title ?? message
+      reason = problem.reason
     } catch {
       /* not JSON */
     }
-    throw new ApiError(res.status, message)
+    throw new ApiError(res.status, message, reason)
   }
   if (res.status === 204) return undefined as T
   return (await res.json()) as T
@@ -304,6 +312,12 @@ export const api = {
   insights: (kind: 'mystery' | 'escape', id: string) => request<InsightsView>('GET', `/api/insights/${kind}/${encodeURIComponent(id)}`),
   party: (code: string) => request<PartyInfo>('GET', `/api/parties/${encodeURIComponent(code)}`),
   join: (code: string, name: string) => request<SeatResponse>('POST', `/api/parties/${encodeURIComponent(code)}/join`, { name }),
+  /** Back into a seat that's there already (#188): whose phone is away, "that's me", and what the host said. */
+  away: (code: string) => request<{ name: string }[]>('GET', `/api/parties/${encodeURIComponent(code)}/away`),
+  back: (code: string, name: string) => request<BackResponse>('POST', `/api/parties/${encodeURIComponent(code)}/back`, { name }),
+  backState: (seat: BackResponse) => request<{ state: BackAnswer }>('GET', `/api/parties/${encodeURIComponent(seat.code)}/back/${seat.seatId}`, undefined, seat.token),
+  /** For the host: who's at the party, and whose phone is away. */
+  people: (code: string) => request<PersonView[]>('GET', `/api/parties/${encodeURIComponent(code)}/people`),
   addSeat: (code: string, name: string, isLocal: boolean) =>
     request<SeatResponse>('POST', `/api/parties/${encodeURIComponent(code)}/seats`, { name, isLocal }),
 

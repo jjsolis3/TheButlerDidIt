@@ -50,7 +50,7 @@ public static class DoodleRelay
     internal static RelayRound Deal(ParlorState s, ParlorDecks decks, SeededRandom rng, DateTimeOffset now)
     {
         // A new passing order each round, so you don't always guess the same person's drawings.
-        var seats = rng.Pick(s.Players, s.Players.Count).Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
+        var seats = rng.Pick(s.ToDeal.ToList(), s.ToDeal.Count()).Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
         var round = new RelayRound
         {
             Seats = seats,
@@ -112,7 +112,7 @@ public static class DoodleRelay
     internal static void CloseStep(RelayRound r, ParlorState s, DateTimeOffset now) => FillBlanks(r, s, now, _ => true);
 
     /// <summary>Blank pages for anyone who has left.</summary>
-    internal static void SkipTheGone(RelayRound r, ParlorState s, DateTimeOffset now) => FillBlanks(r, s, now, seat => s.FindPlayer(seat.SeatId) is null);
+    internal static void SkipTheGone(RelayRound r, ParlorState s, DateTimeOffset now) => FillBlanks(r, s, now, seat => s.FindPlaying(seat.SeatId) is null);
 
     private static void FillBlanks(RelayRound r, ParlorState s, DateTimeOffset now, Func<RoundSeat, bool> who)
     {
@@ -209,7 +209,7 @@ public static class DoodleRelay
     public static List<RoundSeat> StillToVote(RelayRound r, ParlorState s)
     {
         if (r.Stage != RelayStage.Reveal || r.Pads[r.OpenPad] is not { Counted: false } pad || r.Shown < pad.Pages.Count) return [];
-        return r.Seats.Where(x => s.FindPlayer(x.SeatId) is not null && !pad.Votes.ContainsKey(x.SeatId) && ToJudge(pad, x.SeatId).Count > 0).ToList();
+        return r.Seats.Where(x => s.FindPlaying(x.SeatId) is not null && !pad.Votes.ContainsKey(x.SeatId) && ToJudge(pad, x.SeatId).Count > 0).ToList();
     }
 
     public static bool IsVoting(RelayRound r, ParlorState s) => StillToVote(r, s).Count > 0;

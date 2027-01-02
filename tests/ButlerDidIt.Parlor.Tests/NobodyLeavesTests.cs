@@ -15,7 +15,14 @@ public class NobodyLeavesTests
     private static ParlorState Do(ParlorState s, ParlorCommand c) => ParlorEngine.Apply(s, Decks, c);
     private static Guid Seat(int i) => Guid.Parse($"00000000-0000-0000-0000-{i + 1:D12}");
 
+    /// <summary>On the first night, with the briefing done.</summary>
     private static ParlorState Started(int players, Pace pace = Pace.Normal, long seed = 7, PersonalDeck? deck = null, bool host = false)
+    {
+        var s = Briefed(players, pace, seed, deck, host);
+        return Do(s, new GoOn(T0, null, s.Round, 0));
+    }
+
+    private static ParlorState Briefed(int players, Pace pace = Pace.Normal, long seed = 7, PersonalDeck? deck = null, bool host = false)
     {
         var s = ParlorEngine.NewEvening(seed, ContentRating.Family, deck);
         for (var i = 0; i < players; i++) s = Do(s, new AddParlorPlayer(T0, Seat(i), $"Player {i + 1}", IsHost: i == 0, IsLocal: false));
@@ -52,6 +59,36 @@ public class NobodyLeavesTests
     {
         foreach (var seat in s.House!.Upstairs.ToList()) s = Vote(s, seat, seat == against ? null : against);
         return s;
+    }
+
+    // ------------------------------------------------------------------ the briefing (#187)
+
+    [Fact]
+    public void The_first_night_waits_until_everyone_has_read_their_card()
+    {
+        var s = Briefed(5);
+        Assert.Equal((HouseStage.Briefing, T0.AddSeconds(90), 0), (View(s).Stage, View(s).Deadline!.Value, View(s).Loot.Count));
+        // There's a card to read, and nothing to tap yet.
+        Assert.All(s.Players, p => Assert.Equal((true, false, false), (Part(s, p.SeatId)!.CanReady, Part(s, p.SeatId)!.CanTap, Part(s, p.SeatId)!.CanGoOn)));
+        Assert.Same(s, Tap(s, Seat(0), Seat(1)));
+        for (var i = 0; i < 4; i++) s = Do(s, new HaveReadCard(T0, Seat(i), 1));
+        Assert.Equal([true, true, true, true, false], View(s).Seats.Select(x => x.Ready));
+        Assert.Same(s, Do(s, new HaveReadCard(T0, Seat(0), 1)));
+        var night = Do(s, new HaveReadCard(T0, Seat(4), 1));
+        Assert.Equal((HouseStage.Night, 1, T0.AddSeconds(60)), (View(night).Stage, View(night).Night, View(night).Deadline!.Value));
+        Assert.Same(night, Do(night, new GoOn(T0, null, 1, 0))); // the host's tap, a moment too late
+
+        // Somebody who never gets to it doesn't hold up the others: the clock, the host, or their leaving.
+        Assert.Equal(HouseStage.Night, View(TimeUp(s)).Stage);
+        Assert.Equal(HouseStage.Night, View(Do(s, new GoOn(T0, null, 1, 0))).Stage);
+        var guest = Guests(s)[0];
+        var others = Briefed(5);
+        foreach (var p in others.Players.Where(p => p.SeatId != guest).ToList()) others = Do(others, new HaveReadCard(T0, p.SeatId, 1));
+        Assert.Equal(HouseStage.Night, View(Do(others, new RemoveParlorPlayer(T0, guest))).Stage);
+        // A player can't cut the others' reading short.
+        var free = Briefed(5, Pace.NoClock);
+        Assert.Null(ParlorEngine.NextDueAt(free));
+        Assert.Throws<GameRuleException>(() => Do(free, new GoOn(T0, Seat(0), 1, 0)));
     }
 
     // ------------------------------------------------------------------ who's who

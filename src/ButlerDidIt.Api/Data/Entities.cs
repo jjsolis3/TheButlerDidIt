@@ -83,7 +83,7 @@ public sealed class InviteEntity
 
     public DateTimeOffset? UsedAt { get; set; }
 
-    /// <summary>The account gets free access to every game for good, instead of the free trial (#100).</summary>
+    /// <summary>The account gets free access for good, instead of the free trial (#100).</summary>
     public bool FreeAccess { get; set; }
 }
 
@@ -488,7 +488,21 @@ public sealed class Seat
     public bool IsLocal { get; set; }
     public bool IsHost { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>The last time a server had this seat's phone on the line (<see cref="Parties.SeatPresence"/>).</summary>
     public DateTimeOffset LastSeenAt { get; set; }
+
+    /// <summary>When its phone dropped out. Null while it's connected.</summary>
+    public DateTimeOffset? AwaySince { get; set; }
+
+    /// <summary>
+    /// Somebody on another phone says this is their seat (#188), and the host hasn't answered yet: the hash of the token
+    /// that phone has ready. When the host lets them in, it takes the place of <see cref="TokenHash"/>.
+    /// </summary>
+    [MaxLength(64)]
+    public string? AskedTokenHash { get; set; }
+
+    public DateTimeOffset? AskedAt { get; set; }
 }
 
 public sealed class PlayerNote

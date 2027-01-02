@@ -15,12 +15,12 @@ public class RingForServiceTests
     private static ParlorState Do(ParlorState s, ParlorCommand c) => ParlorEngine.Apply(s, Decks, c);
     private static Guid Seat(int i) => Guid.Parse($"00000000-0000-0000-0000-{i + 1:D12}");
 
-    private static ParlorState Started(int players, Pace pace = Pace.Normal, long seed = 7, PersonalDeck? deck = null, bool butler = false)
+    private static ParlorState Started(int players, Pace pace = Pace.Normal, long seed = 7, PersonalDeck? deck = null, bool butler = false, RingStyle bells = RingStyle.FirstToRing)
     {
         var s = ParlorEngine.NewEvening(seed, ContentRating.Family, deck);
         for (var i = 0; i < players; i++) s = Do(s, new AddParlorPlayer(T0, Seat(i), $"Player {i + 1}", IsHost: i == 0, IsLocal: false));
         if (butler) s = Do(s, new UseAiHost(T0, On: true, Voice: false));
-        return Do(s, new StartRound(T0, ParlorGames.RingForService.Id, pace));
+        return Do(s, new StartRound(T0, ParlorGames.RingForService.Id, pace, Bells: bells));
     }
 
     private static RingView View(ParlorState s) => ParlorProjector.Stage(s, T0).Ring!;
@@ -37,7 +37,125 @@ public class RingForServiceTests
     private static ParlorState TimeUp(ParlorState s) => Do(s, new ParlorTick(ParlorEngine.NextDueAt(s)!.Value));
     private static List<int> Tips(ParlorState s) => View(s).Seats.Select(x => x.Tips).ToList();
 
-    // ------------------------------------------------------------------ a question
+    // ------------------------------------------------------------------ everyone answers (#186)
+
+    private static ParlorState Everyone(int players, Pace pace = Pace.Normal) => Ask(Started(players, pace, bells: RingStyle.Everyone));
+
+    /// <summary>So many seconds after the answers went up.</summary>
+    private static ParlorState Pick(ParlorState s, int player, bool right, double seconds, int? ms = null)
+    {
+        var q = s.Ring!.Now!;
+        return Do(s, new AnswerRing(RingForService.OpensAt(s.Ring).AddSeconds(seconds), Seat(player), s.Round, s.Ring.Index, right ? q.Right : (q.Right + 1) % 4, ms));
+    }
+
+    [Fact]
+    public void Everyone_answers_and_the_fastest_right_ones_get_the_most()
+    {
+        var s = Everyone(6);
+        Assert.Equal(RingStyle.Everyone, Started(2, bells: default).Ring!.Style); // it's how it's played unless the host says otherwise
+        var opens = T0 + s.Ring!.Now!.Words * RingForService.PerWord + TimeSpan.FromSeconds(0.5);
+        Assert.Equal((s.Ring.Now.Text, opens, opens.AddSeconds(12)), (View(s).Question, View(s).OpensAt!.Value, View(s).Deadline!.Value));
+        for (var i = 0; i < 6; i++) Assert.Equal(View(s).Answers.Select(a => a.Text), Bell(s, i)!.Choices.Select(c => c.Text));
+        Assert.Equal(4, View(s).Answers.Count);
+
+        // Nobody gets ahead by tapping before the question could be read, and there's no bell to hit.
+        Assert.Same(s, Pick(s, 0, right: true, seconds: -2));
+        Assert.Same(s, Ring(s, 0));
+        Assert.Same(s, Do(s, new PassQuestion(T0, Seat(0), 1, 0)));
+
+        s = Pick(Pick(Pick(Pick(Pick(s, 3, false, 0.8), 1, true, 2), 0, true, 4), 2, true, 4.5), 4, true, 6);
+        Assert.Equal([true, true, true, true, true, false], View(s).Seats.Select(x => x.Out));
+        Assert.Equal([0, 0, 0, 0, 0, 0], Tips(s)); // not before everyone has
+        Assert.Same(s, Pick(s, 3, true, 7)); // the first one stands
+        Assert.Equal((0, (int?)null), (Bell(s, 3)!.Choices.Count, Bell(s, 5)!.Picked));
+        Assert.Equal((s.Ring!.Now!.Right + 1) % 4, Bell(s, 3)!.Picked);
+
+        s = Pick(s, 5, false, 9);
+        Assert.Equal((RingStage.Told, "Player 2"), (View(s).Stage, View(s).GotByName));
+        Assert.Equal([2, 3, 1, 0, 1, 0], Tips(s));
+        var right = View(s).Answers.Single(a => a.Right == true);
+        Assert.Equal([("Player 2", 2000, 3), ("Player 1", 4000, 2), ("Player 3", 4500, 1), ("Player 5", 6000, 1)], right.Picks.Select(p => (p.Name, p.Ms, p.Tips)));
+        Assert.Equal(["Player 4", "Player 6"], View(s).Answers.Where(a => a.Right == false).SelectMany(a => a.Picks).Select(p => p.Name));
+        Assert.Equal(View(s).Answer, right.Text);
+
+        // A new question, and nothing left over from the last one.
+        var next = Ask(s);
+        Assert.All(View(next).Seats, x => Assert.False(x.Out));
+        Assert.All(View(next).Answers, a => Assert.Equal((null, 0), (a.Right, a.Picks.Count)));
+        Assert.Null(View(next).Answer);
+    }
+
+    [Fact]
+    public void A_phone_far_away_says_how_long_its_player_took_and_is_believed_within_reason()
+    {
+        var s = Everyone(3);
+        // Half a second of their three was the connection. Player 1 was first here, and wasn't the fastest.
+        s = Pick(Pick(s, 0, true, 2.8, ms: 2800), 1, true, 3, ms: 2500);
+        // And nobody took no time at all.
+        s = Pick(s, 2, true, 5, ms: 0);
+        Assert.Equal([("Player 2", 2500), ("Player 1", 2800), ("Player 3", 4000)], View(s).Answers.Single(a => a.Right == true).Picks.Select(p => (p.Name, p.Ms)));
+        Assert.Equal([2, 3, 1], Tips(s));
+        // Nor longer than it was, or before the answers were up.
+        var odd = Pick(Pick(Pick(Ask(s), 0, true, 1, ms: 90_000), 1, true, -0.2, ms: -5), 2, false, 2, ms: int.MinValue);
+        Assert.Equal([0, 1000], View(odd).Answers.Single(a => a.Right == true).Picks.Select(p => p.Ms));
+    }
+
+    [Fact]
+    public void When_the_time_is_up_it_is_told_to_everyone_and_nobody_waits_for_somebody_who_has_gone()
+    {
+        var s = TimeUp(Pick(Everyone(3), 1, true, 2));
+        Assert.Equal((RingStage.Told, "Player 2"), (View(s).Stage, View(s).GotByName));
+        Assert.Equal([0, 3, 0], Tips(s));
+        s = TimeUp(Ask(s));
+        Assert.Equal((RingStage.Told, (string?)null), (View(s).Stage, View(s).GotByName));
+
+        s = Pick(Pick(Ask(s), 0, true, 1), 1, true, 2);
+        Assert.Equal(RingStage.Asking, View(s).Stage);
+        Assert.Equal(RingStage.Told, View(Do(s, new RemoveParlorPlayer(T0, Seat(2)))).Stage);
+        // Somebody who had answered, and isn't there any more, takes nothing from the others.
+        var gone = Pick(Do(s, new RemoveParlorPlayer(T0, Seat(0))), 2, true, 3);
+        Assert.Equal([6, 2], Tips(gone));
+    }
+
+    [Fact]
+    public void Until_its_told_no_screen_says_who_is_right_or_what_anyone_picked()
+    {
+        var s = Everyone(4);
+        var some = Pick(Pick(s, 0, right: true, 1), 1, right: false, 2);
+        foreach (var now in new[] { s, some })
+        {
+            var other = GameJson.Deserialize<ParlorState>(GameJson.Serialize(now));
+            foreach (var q in other.Ring!.Questions) (q.Right, q.Note) = ((q.Right + 1) % 4, "Another note");
+            Assert.Equal(GameJson.Serialize(ParlorProjector.Stage(now, T0)), GameJson.Serialize(ParlorProjector.Stage(other, T0)));
+            foreach (var p in now.Players) Assert.Equal(GameJson.Serialize(ParlorProjector.Player(now, p.SeatId, T0)), GameJson.Serialize(ParlorProjector.Player(other, p.SeatId, T0)));
+        }
+        // What they picked is on their own phone only.
+        var changed = GameJson.Deserialize<ParlorState>(GameJson.Serialize(some));
+        changed.Ring!.Picks[0] = changed.Ring.Picks[0] with { Choice = (changed.Ring.Picks[0].Choice + 1) % 4, Ms = 9 };
+        Assert.Equal(GameJson.Serialize(ParlorProjector.Stage(some, T0)), GameJson.Serialize(ParlorProjector.Stage(changed, T0)));
+        for (var i = 0; i < 4; i++)
+            Assert.Equal(i != 0, GameJson.Serialize(ParlorProjector.Player(some, Seat(i), T0)) == GameJson.Serialize(ParlorProjector.Player(changed, Seat(i), T0)));
+    }
+
+    [Fact]
+    public void The_recap_tells_who_was_quickest_when_everyone_answers()
+    {
+        var s = Pick(Pick(Everyone(2), 0, true, 3.24), 1, true, 4);
+        var question = s.Ring!.Now!.Text;
+        s = Pick(Pick(Ask(s), 0, false, 1), 1, true, 6);
+        while (!s.Ring!.IsOver) s = s.Ring.Stage == RingStage.Told ? Ask(s) : TimeUp(s);
+        Assert.Equal(["Player 2 collected the most tips: 5.", $"Player 1 took 3.2 seconds to get “{question}”"], Assert.Single(s.Notes).Moments.Select(m => m.Text));
+    }
+
+    [Fact]
+    public void The_butler_explains_the_way_its_being_played()
+    {
+        var facts = new[] { RingStyle.Everyone, RingStyle.FirstToRing }.Select(x => string.Join(" ", Assert.Single(Started(2, butler: true, bells: x).Cues).Facts)).ToList();
+        Assert.Contains("everybody picks an answer", facts[0]);
+        Assert.Contains("the first to ring answers it", facts[1]);
+    }
+
+    // ------------------------------------------------------------------ the first to ring: a question
 
     [Fact]
     public void Ten_questions_come_by_themselves_and_the_most_tips_win()

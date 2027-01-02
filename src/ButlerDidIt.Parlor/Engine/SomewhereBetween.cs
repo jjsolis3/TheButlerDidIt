@@ -45,7 +45,7 @@ public static class SomewhereBetween
 
     internal static BetweenRound Deal(ParlorState s, ParlorDecks decks, SeededRandom rng, DateTimeOffset now)
     {
-        var seats = s.Players.Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
+        var seats = s.ToDeal.Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
         // Round the same table every lap, so nobody's clues come right after each other.
         var (table, each) = (rng.Pick(seats, seats.Count), CluesEach(seats.Count));
         var scales = ParlorEngine.Prompts(s, s.Deck?.SomewhereBetween ?? [], decks.SomewhereBetween.For(s.Rating), rng, seats.Count * each);

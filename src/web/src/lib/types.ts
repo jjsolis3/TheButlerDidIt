@@ -433,6 +433,29 @@ export interface SeatResponse {
   code: string
 }
 
+/** Somebody who was playing already, on a new phone (#188). */
+export interface BackResponse extends SeatResponse {
+  name: string
+  /** They have their seat. Otherwise the host has been asked, and `token` says who's asking until there's an answer */
+  in: boolean
+}
+
+export type BackAnswer = 'in' | 'waiting' | 'refused'
+
+/** Somebody at the party, as the host sees them (#188). */
+export interface PersonView {
+  seatId: string
+  name: string
+  isHost: boolean
+  /** Plays on the host's own device */
+  isLocal: boolean
+  online: boolean
+  /** How long their phone has been away, when this list was made */
+  awaySeconds: number | null
+  /** Somebody on another phone says this seat is theirs, and is waiting for the host */
+  wantsBack: boolean
+}
+
 export interface Me {
   id: string
   email: string
@@ -628,7 +651,7 @@ export interface InviteView {
   status: InviteStatus
   usedBy: string | null
   usedAt: string | null
-  /** The account gets every game free for good, instead of the free trial */
+  /** The account gets its games free for good, instead of the free trial */
   freeAccess: boolean
 }
 
@@ -2311,11 +2334,15 @@ export interface ButlerPartView {
   canOpen: boolean
 }
 
+/** Who gets to answer in Ring for Service (#186). */
+export type RingStyle = 'everyone' | 'firstToRing'
 export type RingStageName = 'ready' | 'asking' | 'answering' | 'told' | 'scores'
 
 /** A round of Ring for Service on the TV (#176). */
 export interface RingView {
   stage: RingStageName
+  /** Whether everybody answers, or the first to ring (#186) */
+  style: RingStyle
   /** Which question it is, from 0 (-1 before the first): sent back with every tap */
   number: number
   count: number
@@ -2326,6 +2353,10 @@ export interface RingView {
   /** When its first word went up; null when it's all there, or has stopped */
   askedAt: string | null
   msPerWord: number
+  /** When everyone answers: the moment the answers go up, in the server's time */
+  opensAt: string | null
+  /** When everyone answers: what there is to pick from. Which is right, and who picked it, only once it's told. The fastest first */
+  answers: { number: number; text: string; right: boolean | null; picks: { seatId: string; name: string; ms: number; tips: number }[] }[]
   deadline: string | null
   /** Who's answering */
   rangBy: string | null
@@ -2337,7 +2368,7 @@ export interface RingView {
   note: string | null
   gotBy: string | null
   gotByName: string | null
-  /** out: has had their try at this question, or doesn't know it. points: once the round is over, what it gave them */
+  /** out: has answered this question, or doesn't know it. points: once the round is over, what it gave them */
   seats: { seatId: string; name: string; tips: number; out: boolean; points: number | null }[]
   /** Too few people were left to play on */
   cutShort: boolean
@@ -2350,13 +2381,15 @@ export interface RingBellView {
   /** How many wrong answers there have been: sent back with the ring */
   try: number
   canRing: boolean
-  /** For whoever rang: the answers to pick from. Empty for everyone else */
+  /** The answers to pick from: for everyone who hasn't yet, or only for whoever rang */
   choices: { number: number; text: string }[]
+  /** When everyone answers: which one they picked */
+  picked: number | null
   /** There's no clock, so anyone can go on to the next question */
   canGoOn: boolean
 }
 
-export type HouseStageName = 'night' | 'day' | 'verdict' | 'scores'
+export type HouseStageName = 'briefing' | 'night' | 'day' | 'verdict' | 'scores'
 export type HousePart = 'guest' | 'culprit' | 'inspector' | 'housekeeper'
 
 /** A game of Nobody Leaves This House on the TV (#178): only what everybody in the room may know. */
@@ -2391,6 +2424,8 @@ export interface HouseSeatView {
   /** What they were. Only for somebody in the cellar, and for everyone once it's over */
   part: HousePart | null
   inCellar: boolean
+  /** Before the first night: they've read their card (#187) */
+  ready: boolean
   /** By day: they've voted. For whom comes with the verdict */
   voted: boolean
   /** With the verdict: the name they voted for, or "nobody" */
@@ -2413,6 +2448,8 @@ export interface HousePartView {
   findings: { night: number; name: string; culprit: boolean }[]
   /** For the housekeeper: who'd be in the cellar without them */
   saved: string[]
+  /** Before the first night: they haven't said yet that they've read their card */
+  canReady: boolean
   canTap: boolean
   /** Whom they tapped tonight */
   tapped: string | null

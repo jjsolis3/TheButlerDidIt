@@ -23,7 +23,7 @@ namespace ButlerDidIt.Api.Hubs;
 ///   * Host controls take the party code and check the signed-in user owns the party.
 /// </summary>
 [Authorize(Policy = AuthPolicies.PartyMember)]
-public sealed partial class PartyHub(PartyService parties, PartyRuntime runtime, PartyDealer dealer, AppDbContext db, AiGameService aiGame, ButlerDidIt.Api.Escape.EscapeService escape, ButlerDidIt.Api.Escape.EscapeGameMaster gameMaster, ButlerDidIt.Api.Parlor.ParlorService parlor, ButlerDidIt.Api.Parlor.ParlorButler butler, CheerLimiter cheers) : Hub
+public sealed partial class PartyHub(PartyService parties, PartyRuntime runtime, PartyDealer dealer, AppDbContext db, AiGameService aiGame, ButlerDidIt.Api.Escape.EscapeService escape, ButlerDidIt.Api.Escape.EscapeGameMaster gameMaster, ButlerDidIt.Api.Parlor.ParlorService parlor, ButlerDidIt.Api.Parlor.ParlorButler butler, CheerLimiter cheers, SeatPresence presence, People people) : Hub
 {
     public static string StageGroup(Guid partyId) => $"stage:{partyId}";
     public static string SeatGroup(Guid seatId) => $"seat:{seatId}";
@@ -64,9 +64,21 @@ public sealed partial class PartyHub(PartyService parties, PartyRuntime runtime,
     {
         var (seatId, partyId) = RequireSeat();
         await Groups.AddToGroupAsync(Context.ConnectionId, SeatGroup(seatId));
-        await db.Seats.Where(s => s.Id == seatId).ExecuteUpdateAsync(u => u.SetProperty(s => s.LastSeenAt, parties.Now));
+        // Before the database is told, so a phone that drops out in this very moment is seen leaving.
+        presence.Here(Context, seatId, partyId);
+        await people.HereAsync(db, [(seatId, partyId)], CancellationToken.None);
         var (_, session) = await runtime.LoadAsync(partyId);
         return session.PlayerView(seatId, runtime.Now);
+    }
+
+    /// <summary>
+    /// A phone hung up, fell asleep or lost its Wi-Fi. The seat stays theirs; the host's list of people says they're away
+    /// (#188). The player doesn't have to do anything: the page comes back by itself, and then <see cref="JoinSeat"/> runs.
+    /// </summary>
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        if (presence.Gone(Context.ConnectionId) is { } left) await people.AwayAsync(db, left.SeatId, left.PartyId);
+        await base.OnDisconnectedAsync(exception);
     }
 
     /// <summary>
@@ -212,6 +224,14 @@ public sealed partial class PartyHub(PartyService parties, PartyRuntime runtime,
             if (seat is not null) db.Seats.Remove(seat);
         });
         await runtime.NotifySeatRemovedAsync(seatId);
+        await people.ChangedAsync(party.Id);
+    }
+
+    /// <summary>The host answers somebody on a new phone who says a seat is theirs (#188).</summary>
+    public async Task LetBackIn(string code, Guid seatId, bool yes)
+    {
+        var party = await RequireHostParty(code);
+        await people.AnswerAsync(db, party.Id, seatId, yes, Context.ConnectionAborted);
     }
 
     // ------------------------------------------------------------------ helpers

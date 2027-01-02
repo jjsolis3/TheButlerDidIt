@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { GuestsPanel } from '../components/GuestsPanel'
 import { nextSpeaker, spotlightTime, useHostCall, type Invoke } from '../components/HostControls'
+import { PeopleAsking, PeoplePanel } from '../components/PeoplePanel'
 import { NextButton } from '../components/NextButton'
 import { Countdown } from '../components/Scene'
 import { Button, ErrorText, StatusPill } from '../components/ui'
 import { api } from '../lib/api'
-import { stageGuide } from '../lib/guide'
+import { stageGuide, whenSomebodyLeaves } from '../lib/guide'
 import { useParty } from '../lib/hub'
 import { UnsupportedGame } from '../components/UnsupportedGame'
 import { EscapeStage } from '../escape/EscapeStage'
@@ -14,6 +15,7 @@ import { ParlorStage } from '../parlor/ParlorStage'
 import { useThemePalette } from '../lib/theme'
 import type { PartyInfo, StageView } from '../lib/types'
 import { useMe } from '../lib/useMe'
+import { usePeople, type Person } from '../lib/usePeople'
 
 /**
  * The host's remote: every host control from the TV's bottom bar, laid out for a phone, plus
@@ -52,14 +54,15 @@ function Centered({ children }: { children: React.ReactNode }) {
 }
 
 function RemoteScreen({ info }: { info: PartyInfo }) {
-  const { stage, status, fatal, invoke } = useParty({ code: info.code, watchStage: true })
+  const { people, refresh } = usePeople(info.code, info.isHost)
+  const { stage, status, fatal, invoke } = useParty({ code: info.code, watchStage: true, onPeople: refresh })
   useThemePalette(info.themeSlug)
   if (fatal) return <Centered>{fatal}</Centered>
   if (!stage) return <Centered>Connecting…</Centered>
-  return <Controls stage={stage} info={info} invoke={invoke} status={status} />
+  return <Controls stage={stage} info={info} people={people} invoke={invoke} status={status} />
 }
 
-function Controls({ stage, info, invoke, status }: { stage: StageView; info: PartyInfo; invoke: Invoke; status: string }) {
+function Controls({ stage, info, people, invoke, status }: { stage: StageView; info: PartyInfo; people: Person[]; invoke: Invoke; status: string }) {
   const { call, busy, error } = useHostCall(info.code, invoke)
   const mingle = stage.phase === 'act' && stage.actStep === 'mingle'
   const guide = stageGuide(stage, true)
@@ -73,8 +76,12 @@ function Controls({ stage, info, invoke, status }: { stage: StageView; info: Par
           <h1 className="font-display truncate text-2xl">{stage.scenario.title}</h1>
           <p className="text-sm text-muted">{guide.title}</p>
         </div>
-        {mingle && <Countdown timer={stage.timer} />}
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          {mingle && <Countdown timer={stage.timer} />}
+          <PeoplePanel people={people} call={call} leaves={whenSomebodyLeaves(stage)} />
+        </div>
       </header>
+      <PeopleAsking people={people} call={call} />
 
       {stage.tailoring && (
         <p className="candle rounded-xl border border-accent/60 bg-accent/10 p-3 text-sm" role="status">

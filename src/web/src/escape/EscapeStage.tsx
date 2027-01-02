@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { CheerBar, CheerOverlay } from '../components/Cheers'
 import { FitToScreen } from '../components/FitToScreen'
+import { PeopleAsking, PeoplePanel } from '../components/PeoplePanel'
 import { RecapShare } from '../components/RecapShare'
 import { QrCode } from '../components/Scene'
 import { Button, ErrorText, StatusPill } from '../components/ui'
@@ -10,6 +11,8 @@ import { api } from '../lib/api'
 import { useCheers } from '../lib/cheers'
 import { useParty } from '../lib/hub'
 import { TV_LAYOUT, useMediaQuery } from '../lib/useMediaQuery'
+import { usePeople } from '../lib/usePeople'
+import { useWakeLock } from '../lib/useWakeLock'
 import type { WatchingAs } from '../lib/seats'
 import type { EscapePlayerView, EscapePuzzleView, EscapeStageView, PartyInfo } from '../lib/types'
 import { EscapeClock } from './EscapeClock'
@@ -41,6 +44,8 @@ export function EscapeStage({ info, token, watcher }: { info: PartyInfo; token?:
   // Bumped whenever someone starts or stops watching, so the host's list refreshes (#112).
   const [audience, setAudience] = useState(0)
   const tvLayout = useMediaQuery(TV_LAYOUT)
+  const { people, refresh } = usePeople(info.code, info.isHost)
+  const [error, setError] = useState<string | null>(null)
   const { stage, status, fatal, invoke } = useParty<EscapeStageView, EscapePlayerView>({
     code: info.code,
     token,
@@ -48,12 +53,24 @@ export function EscapeStage({ info, token, watcher }: { info: PartyInfo; token?:
     onRemoved: watcher?.onRemoved,
     onCheer: cheers.add,
     onAudience: info.isHost ? () => setAudience((n) => n + 1) : undefined,
+    onPeople: refresh,
   })
+  useWakeLock(stage !== null)
   if (fatal) return <Centered>{watcher ? <WatchEnded onLeave={watcher.onLeave} /> : fatal}</Centered>
   if (!stage) return <Centered>Unlocking the room…</Centered>
 
   // While the clock runs on a big screen, the room fills it (#116) and the host's watchers sit in its header.
   const fullScreen = tvLayout && stage.phase === 'playing'
+  const call = (method: string, ...args: unknown[]) => {
+    setError(null)
+    invoke(method, info.code, ...args).catch((e: Error) => setError(e.message))
+  }
+  const asking = info.isHost && (
+    <>
+      <PeopleAsking people={people} call={call} />
+      <ErrorText>{error}</ErrorText>
+    </>
+  )
   return (
     <div className={`grain min-h-dvh ${watcher && !fullScreen ? 'pb-28' : ''}`}>
       <StatusPill status={status} />
@@ -63,6 +80,8 @@ export function EscapeStage({ info, token, watcher }: { info: PartyInfo; token?:
         invoke={invoke}
         tv={tvLayout}
         inset={!!watcher}
+        people={info.isHost && <PeoplePanel people={people} call={call} leaves={() => (stage.phase === 'playing' ? 'Their clues go to the others.' : 'Take them off the list?')} />}
+        asking={asking}
         watchers={info.isHost && <WatchersPanel code={info.code} refresh={audience} variant="chip" />}
       />
       {info.isHost && !fullScreen && (
@@ -90,10 +109,29 @@ function WatchEnded({ onLeave }: { onLeave: () => void }) {
 
 /**
  * Split out so the sound hook only runs once there is a room to play. `tv` is the full-screen layout (#116): while
- * the clock runs, the room fills the screen, with the sound switch and the host's watchers in its header.
+ * the clock runs, the room fills the screen, with the sound switch, the host's people and watchers in its header.
+ * `asking` is what the host has to answer now: somebody wants their seat back (#188).
  * `inset` leaves room for a watcher's cheer bar along the bottom.
  */
-function Tv({ stage, info, invoke, tv, watchers, inset }: { stage: EscapeStageView; info: PartyInfo; invoke: Invoke; tv: boolean; watchers: ReactNode; inset: boolean }) {
+function Tv({
+  stage,
+  info,
+  invoke,
+  tv,
+  people,
+  asking,
+  watchers,
+  inset,
+}: {
+  stage: EscapeStageView
+  info: PartyInfo
+  invoke: Invoke
+  tv: boolean
+  people: ReactNode
+  asking: ReactNode
+  watchers: ReactNode
+  inset: boolean
+}) {
   const sound = useAtmosphere(stage)
   const over = stage.phase === 'escaped' || stage.phase === 'failed'
   // Each new stage after the first opens with a reveal (#110), once per TV: the intro already covered the first.
@@ -124,18 +162,25 @@ function Tv({ stage, info, invoke, tv, watchers, inset }: { stage: EscapeStageVi
           controls={
             <>
               {soundSwitch}
+              {people}
               {watchers}
               {kitSwitch}
             </>
           }
         />
+        {/* Over the room rather than above it: the full screen has no space to give. */}
+        <div className="fixed inset-x-0 top-4 z-40 mx-auto w-full max-w-3xl px-4 [&_[role=alert]>div]:bg-surface">{asking}</div>
         {reveal}
       </main>
     )
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8">
-      <div className="mb-2 flex justify-end">{soundSwitch}</div>
+      <div className="mb-2 flex justify-end gap-2">
+        {people}
+        {soundSwitch}
+      </div>
+      {asking}
       {stage.phase === 'lobby' && <Lobby stage={stage} info={info} invoke={invoke} sound={sound.on} duck={sound.duck} />}
       {stage.phase === 'playing' && <Room stage={stage} info={info} invoke={invoke} tv={false} controls={kitSwitch} />}
       {over && <Ending stage={stage} code={info.code} isHost={info.isHost} />}

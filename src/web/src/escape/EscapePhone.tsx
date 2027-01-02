@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { FeedbackCard } from '../components/FeedbackCard'
+import { LostSeat } from '../components/LostSeat'
 import { Button, ErrorText, StatusPill, inputClass } from '../components/ui'
 import { useParty } from '../lib/hub'
+import { useWakeLock } from '../lib/useWakeLock'
 import type { EscapePlayerView, EscapePuzzleView, EscapeStageView } from '../lib/types'
 import { EscapeClock } from './EscapeClock'
 import { ItemInspector } from './ItemInspector'
@@ -22,23 +24,15 @@ type Invoke = <T = void>(method: string, ...args: unknown[]) => Promise<T>
  * is carrying (to look at closely or put together), and the group's notebook.
  */
 export function EscapePhone({ code, token, onLeave }: { code: string; token: string; onLeave: () => void }) {
-  const [removed, setRemoved] = useState(false)
-  const { player, status, fatal, invoke } = useParty<EscapeStageView, EscapePlayerView>({
+  const { player, status, fatal, gone, invoke } = useParty<EscapeStageView, EscapePlayerView>({
     code,
     token,
     joinSeat: true,
-    onRemoved: () => setRemoved(true),
   })
+  // Everyone's clues are on their phones, and somebody is always about to need theirs.
+  useWakeLock(!gone && (player?.stage.phase === 'lobby' || player?.stage.phase === 'playing'))
 
-  if (removed || fatal) {
-    return (
-      <div className="mx-auto max-w-md space-y-4 p-6 text-center">
-        <p className="font-display text-2xl">{removed ? 'The host removed your seat.' : 'We lost your seat.'}</p>
-        {fatal && <p className="text-muted">{fatal}</p>}
-        <Button onClick={onLeave}>Join again</Button>
-      </div>
-    )
-  }
+  if (gone || fatal) return <LostSeat gone={gone} fatal={fatal} onLeave={onLeave} />
   if (!player) return <p className="p-8 text-center text-muted">Finding your seat…</p>
   const stage = player.stage
 

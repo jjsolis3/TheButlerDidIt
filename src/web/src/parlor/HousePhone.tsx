@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Button, ErrorText } from '../components/ui'
 import type { HousePartView, HouseView, ParlorStageView } from '../lib/types'
-import { aPart, listOf, PARTS } from './houseText'
+import { Points } from './HousePages'
+import { aPart, howItGoes, listOf, onTheCard, PARTS, whatToDo, whoWins } from './houseText'
 import { ParlorClock } from './ParlorClock'
 import { PickOne } from './PickOne'
 import { SecretCard } from './SecretCard'
@@ -27,7 +28,10 @@ export function HousePhone({ stage, house, part, me, invoke }: { stage: ParlorSt
   const inCellar = house.seats.find((s) => s.seatId === me)?.inCellar ?? false
   const others = house.seats.filter((s) => !s.inCellar && s.seatId !== me)
   const names = others.map((s) => ({ id: s.seatId, title: s.name }))
+  const ready = house.seats.find((s) => s.seatId === me)?.ready ?? false
+  const notReady = house.seats.filter((s) => !s.ready).length
   const title = {
+    briefing: ready ? 'Ready!' : 'Read your card',
     night: inCellar ? 'It’s dark down here' : part.canTap ? 'Tap a name' : 'Good night',
     day: inCellar ? 'Keep knocking!' : part.canVote ? 'Who did it?' : 'You’ve voted',
     verdict: house.sent ? `${house.sent.name} goes to the cellar` : 'Nobody goes to the cellar',
@@ -39,22 +43,38 @@ export function HousePhone({ stage, house, part, me, invoke }: { stage: ParlorSt
       <header className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold tracking-widest text-accent uppercase">
-            {house.stage === 'night' ? 'Night' : 'Day'} {house.night} of {house.nights}
+            {house.stage === 'briefing' ? 'Before the first night' : `${house.stage === 'night' ? 'Night' : 'Day'} ${house.night} of ${house.nights}`}
           </p>
           <h1 className="font-display text-3xl leading-tight">{title}</h1>
         </div>
         <ParlorClock seconds={seconds} />
       </header>
 
+      <div className="rounded-xl border border-accent/50 bg-accent/5 px-4 py-3" data-testid="what-now">
+        <h2 className="text-xs font-semibold tracking-widest text-accent uppercase">What to do now</h2>
+        <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm">
+          {whatToDo(house, { inCellar, done: house.stage === 'briefing' ? ready : house.stage === 'night' ? !part.canTap : !part.canVote }).map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ol>
+      </div>
+
       <PartCard house={house} part={part} inCellar={inCellar} />
+
+      {house.stage === 'briefing' &&
+        (ready ? (
+          <p className="text-center text-muted" role="status">
+            {notReady > 0 ? `${notReady} still reading…` : 'Here we go…'}
+          </p>
+        ) : (
+          <Button className="w-full py-4 text-lg" disabled={!part.canReady} onClick={() => invoke('HouseReady', part.round).catch((e: Error) => setError(e.message))}>
+            I've read my card: I'm ready
+          </Button>
+        ))}
 
       {part.canTap && (
         <PickOne label="Who's on your mind tonight?" note="What it does is on your card. It's final, and nobody hears about it." options={names} confirm={(name) => `Tap ${name}`} timeUp={timeUp} send={(id) => invoke('HouseTap', part.round, house.night, id)} />
       )}
-      {house.stage === 'night' && !part.canTap && (
-        <p className="rounded-xl border border-line bg-surface p-5 text-center text-muted">{inCellar ? 'You’ll hear in the morning who’s next. Then you can knock for whoever you suspect.' : 'The others are still awake. Look as if you were asleep.'}</p>
-      )}
-
       {part.canVote && (
         <PickOne
           label="Who goes to the cellar?"
@@ -65,11 +85,8 @@ export function HousePhone({ stage, house, part, me, invoke }: { stage: ParlorSt
           send={(id) => invoke('HouseVote', part.round, house.night, id === NOBODY ? null : id)}
         />
       )}
-      {house.stage === 'day' && !inCellar && !part.canVote && <p className="rounded-xl border border-line bg-surface p-5 text-center text-muted">The others are still thinking. You can keep talking.</p>}
-
       {part.canKnock && (
         <div className="space-y-3" role="group" aria-label="Who do you suspect?">
-          <p className="text-muted">You can't vote from down here, but they can hear you. Who do you suspect? The TV shows it.</p>
           {others.map((s) => (
             <Button key={s.seatId} className="w-full py-3 text-lg" variant={part.knock === s.seatId ? 'primary' : 'ghost'} aria-pressed={part.knock === s.seatId} onClick={() => run('HouseKnock', s.seatId)}>
               {part.knock === s.seatId && '✊ '}
@@ -88,21 +105,21 @@ export function HousePhone({ stage, house, part, me, invoke }: { stage: ParlorSt
         </Button>
       )}
       <ErrorText>{error}</ErrorText>
+
+      {/* There for whoever needs it, at any time, and the same for everybody. */}
+      <details className="rounded-xl border border-line bg-surface px-4 py-3 text-sm" open={house.stage === 'briefing'}>
+        <summary className="min-h-8 cursor-pointer content-center font-semibold">❓ How it goes, and who wins</summary>
+        <Points className="mt-3" items={[...howItGoes(house.nights), ...whoWins(house.culprits, house.nights)]} />
+      </details>
     </section>
   )
 }
 
-/** Who they are, what their tap does tonight, and what they've found out. Every part has about as much on it as the next. */
+/** Who they are, what that means right now, and what they've found out. Every part has about as much on it as the next. */
 function PartCard({ house, part, inCellar }: { house: HouseView; part: HousePartView; inCellar: boolean }) {
   const nameOf = (seat: string | null) => house.seats.find((s) => s.seatId === seat)?.name
-  const does = {
-    culprit: part.practice ? 'Tonight you only take the silver. From tomorrow on, whoever you tap is locked in the cellar.' : 'Whoever you tap is locked in the cellar. Don’t get caught before the storm is over!',
-    inspector: part.practice ? 'You start tomorrow. Tonight, tap anyone. From then on you find out whether the one you tap did it.' : 'Whoever you tap, you find out in the morning whether they did it.',
-    housekeeper: part.practice ? 'Everyone is safe tonight, so tap anyone. From tomorrow on, whoever you tap can’t be locked up.' : 'Whoever you tap can’t be locked up tonight. Somebody else every night, and never yourself.',
-    guest: 'You had nothing to do with it. Tap whoever you suspect: in the morning the TV says who was suspected most.',
-  }[part.part]
   const lines = [
-    inCellar ? 'You’re in the cellar, and everyone knows who you are.' : does,
+    ...(inCellar ? ['You’re in the cellar, and everyone knows who you are. You still win with your side.'] : onTheCard(house, part)),
     part.partners.length > 0 && `In it with you: ${listOf(part.partners)}.`,
     ...part.findings.map((f) => `Night ${f.night}: ${f.name} ${f.culprit ? 'did it!' : 'is innocent.'}`),
     part.saved.length > 0 && `Without you, ${listOf(part.saved)} would be in the cellar.`,
@@ -110,5 +127,5 @@ function PartCard({ house, part, inCellar }: { house: HouseView; part: HousePart
     part.tapped && `Tonight you tapped ${nameOf(part.tapped)}.`,
   ].filter((line) => typeof line === 'string')
   const { icon, name } = PARTS[part.part]
-  return <SecretCard above="You are" title={`${icon} ${part.part === 'guest' ? 'A guest' : part.part === 'culprit' && house.culprits > 1 ? 'A culprit' : `The ${name}`}`} below={lines} tall seconds={10} />
+  return <SecretCard above="You are" title={`${icon} ${part.part === 'guest' ? 'A guest' : part.part === 'culprit' && house.culprits > 1 ? 'A culprit' : `The ${name}`}`} below={lines} tall seconds={house.stage === 'briefing' ? 25 : 12} />
 }

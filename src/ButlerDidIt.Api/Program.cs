@@ -150,6 +150,10 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(PartyEndpoints.JoinRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = joinsPerMinute, Window = TimeSpan.FromMinutes(1) }));
+    // Looking at who was already playing doesn't count as joining: a whole party looks, and then joins.
+    o.AddPolicy(PartyEndpoints.LookRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = joinsPerMinute * 3, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy(AuthEndpoints.EmailRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(15) }));
@@ -190,6 +194,10 @@ builder.Services.AddSingleton<NarrationQueue>();
 builder.Services.AddSingleton<IPartySavedHandler, NarrationTrigger>();
 builder.Services.AddHostedService<NarrationWorker>();
 builder.Services.AddSingleton<GameModules>();
+builder.Services.AddSingleton<SeatPresence>();
+builder.Services.AddSingleton<People>();
+builder.Services.AddSingleton<PresenceWorker>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<PresenceWorker>());
 builder.Services.AddScoped<PartyRuntime>();
 builder.Services.AddScoped<PartyService>();
 builder.Services.AddScoped<PartyDealer>();
@@ -253,6 +261,8 @@ var signalR = builder.Services
         o.AddFilter<GameRuleHubFilter>();
         // The default is 32 KB, and a full drawing (Drawing.MaxPoints) is a little more. Everything else a phone sends is tiny.
         o.MaximumReceiveMessageSize = 64 * 1024;
+        // A phone that hears nothing for 25 seconds (lib/hub.ts) hangs up and tries again. The default is 15, which is too close to that.
+        o.KeepAliveInterval = TimeSpan.FromSeconds(10);
     })
     .AddJsonProtocol(o =>
     {
@@ -352,6 +362,7 @@ app.MapMysteryMediaEndpoints();
 app.MapInsightsEndpoints();
 app.MapPartyEndpoints();
 app.MapSpectatorEndpoints();
+app.MapPeopleEndpoints();
 app.MapMediaEndpoints();
 app.MapAiEndpoints();
 app.MapGenerationEndpoints();

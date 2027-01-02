@@ -29,7 +29,7 @@ public static class Bots
     /// <summary>Everyone at the table: the people at the party, and as many of the staff as were asked for and fit in.</summary>
     internal static List<RoundSeat> Table(ParlorState s, CardTable? choice)
     {
-        var seats = s.Players.Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
+        var seats = s.ToDeal.Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
         var wanted = Math.Min(choice?.Bots ?? 0, ParlorGames.MaxPlayers - seats.Count);
         if (wanted <= 0) return seats;
         // Always the same staff for the same round, so a reloaded game doesn't change its guests.

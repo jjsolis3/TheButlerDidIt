@@ -45,7 +45,14 @@ public static class ParlorEngine
         switch (command)
         {
             case AddParlorPlayer c: AddPlayer(s, c); break;
-            case RemoveParlorPlayer c: RemovePlayer(s, decks, c); break;
+            case RemoveParlorPlayer c:
+                s.Players.RemoveAll(p => p.SeatId == c.SeatId);
+                GoOnWithout(s, decks, c.SeatId, c.Now);
+                break;
+            case SitOut c:
+                s.FindPlayer(c.SeatId)!.SatOut = s.Round;
+                GoOnWithout(s, decks, c.SeatId, c.Now);
+                break;
             case SetParlorPlayerPhoto c: (s.FindPlayer(c.SeatId) ?? throw new GameRuleException("You're not at this party.")).PhotoUrl = c.PhotoUrl; break;
             case StartRound c: Start(s, decks, c); break;
             case UseDeck c: Use(s, c.Deck); break;
@@ -99,6 +106,7 @@ public static class ParlorEngine
             case ServeWit c: BestServedWitty.HandIn(Wit(s), s, c); break;
             case LaughAt c: BestServedWitty.Vote(Wit(s), s, c); break;
             case HideWit c: BestServedWitty.Hide(Wit(s), c); break;
+            case HaveReadCard c: NobodyLeaves.Ready(House(s), s, c); break;
             case TapName c: NobodyLeaves.Tap(House(s), s, decks, c); break;
             case VoteToCellar c: NobodyLeaves.Vote(House(s), s, c); break;
             case KnockFor c: NobodyLeaves.Knock(House(s), c); break;
@@ -126,6 +134,7 @@ public static class ParlorEngine
     {
         ParlorTick c => NextDueAt(s) is not { } due || c.Now < due,
         HandInPage c => s.Relay is not { Stage: RelayStage.Passing } r || c.Round != s.Round || c.Step != r.Step || DoodleRelay.HasHandedIn(r, c.SeatId),
+        SitOut c => s.Current is not { IsOver: false } r || s.FindPlaying(c.SeatId) is null || r.Seats.All(x => x.SeatId != c.SeatId),
         UseSeason c => c.SeasonId == s.SeasonId,
         UseAiHost c => c.On == s.AiHost.On && (c.On && c.Voice) == s.AiHost.Voice,
         SayLine c => EveningHost.Waiting(s, c.CueId) is null,
@@ -165,12 +174,13 @@ public static class ParlorEngine
         DrawOrPass c => s.Eights is not { Stage: EightsStage.Playing } r || c.Round != s.Round || c.Turn != r.Turn || c.SeatId != r.Up,
         PutDown c => s.Cheat is not { Stage: CheatStage.Playing } r || c.Round != s.Round || c.Turn != r.Turn || c.SeatId != r.Up,
         DoubtIt c => s.Cheat is not { } r || c.Round != s.Round || c.Turn != r.Turn || !Cheat.CanDoubt(r, c.SeatId),
-        RingBell c => s.Ring is not { Stage: RingStage.Asking } r || c.Round != s.Round || c.Question != r.Index || c.Try != r.Tries.Count || RingForService.IsOut(r, c.SeatId) || IsLate(s, c.Now),
-        AnswerRing c => s.Ring is not { Stage: RingStage.Answering } r || c.Round != s.Round || c.Question != r.Index || c.SeatId != r.RangBy || IsLate(s, c.Now),
+        RingBell c => s.Ring is not { Stage: RingStage.Asking, Style: RingStyle.FirstToRing } r || c.Round != s.Round || c.Question != r.Index || c.Try != r.Tries.Count || RingForService.IsOut(r, c.SeatId) || IsLate(s, c.Now),
+        AnswerRing c => s.Ring is not { } r || c.Round != s.Round || c.Question != r.Index || !RingForService.CanAnswer(r, c.SeatId, c.Now) || IsLate(s, c.Now),
         PassQuestion c => s.Ring is not { } r || c.Round != s.Round || c.Question != r.Index || !RingForService.CanRing(r, c.SeatId),
         ServeWit c => s.Wit is not { Stage: WitStage.Writing } r || c.Round != s.Round || !BestServedWitty.ToWrite(r, c.SeatId).Contains(c.Course),
         LaughAt c => s.Wit is not { } r || c.Round != s.Round || c.Course != r.Index || !BestServedWitty.CanVote(r, c.SeatId),
         HideWit c => s.Wit is not { Stage: WitStage.Voting or WitStage.Counted } r || c.Round != s.Round || c.Course != r.Index,
+        HaveReadCard c => s.House is not { } r || c.Round != s.Round || !NobodyLeaves.StillReading(r, c.SeatId),
         TapName c => s.House is not { } r || c.Round != s.Round || c.Night != r.Night || !NobodyLeaves.CanTap(r, c.SeatId),
         VoteToCellar c => s.House is not { } r || c.Round != s.Round || c.Night != r.Night || !NobodyLeaves.CanVote(r, c.SeatId),
         KnockFor c => s.House is not { } r || c.Round != s.Round || c.Night != r.Night || !NobodyLeaves.CanKnock(r, c.SeatId),
@@ -233,6 +243,7 @@ public static class ParlorEngine
     {
         RingRound { Stage: RingStage.Ready or RingStage.Told } r => r.Index,
         WitRound { Stage: WitStage.Counted } r => r.Index,
+        HouseRound { Stage: HouseStage.Briefing } => 0,
         HouseRound { Stage: HouseStage.Verdict } r => r.Night,
         PinchRound { Stage: PinchStage.Told } r => r.Index,
         BetweenRound { Stage: BetweenStage.Shown } r => r.Index,
@@ -241,7 +252,7 @@ public static class ParlorEngine
     };
 
     /// <summary>Players, too, can go on from a result, but only without a clock. With one it happens by itself, and nobody can hurry the others past it.</summary>
-    public static bool CanGoOn(ParlorState s) => s.Pace == Pace.NoClock && ResultUp(s) is not null;
+    public static bool CanGoOn(ParlorState s) => s.Pace == Pace.NoClock && ResultUp(s) is not null && s.House is not { Stage: HouseStage.Briefing };
 
     private static void OnToTheNext(ParlorState s, GoOn c)
     {
@@ -283,33 +294,32 @@ public static class ParlorEngine
         if (name.Length is 0 or > 40) throw new GameRuleException("Pick a name of 1–40 characters.");
         // Names say who drew, who's bluffing and whose points these are, so two people can't share one.
         if (s.Players.Any(p => Season.Key(p.Name) == Season.Key(name)))
-            throw new GameRuleException($"There's already a {name} here. Add an initial, so everyone knows who's who. (If that's you on another phone, ask the host to remove the first one.)");
+            throw new GameRuleException($"There's already a {name} here. Add an initial, so everyone knows who's who.");
         s.Players.Add(new ParlorPlayer { SeatId = c.SeatId, Name = name, IsHost = c.IsHost });
     }
 
-    private static void RemovePlayer(ParlorState s, ParlorDecks decks, RemoveParlorPlayer c)
+    /// <summary>The others shouldn't wait for someone who has left, or whose phone is away.</summary>
+    private static void GoOnWithout(ParlorState s, ParlorDecks decks, Guid seat, DateTimeOffset now)
     {
-        s.Players.RemoveAll(p => p.SeatId == c.SeatId);
-        // The others shouldn't wait for someone who's gone.
         switch (s.Current)
         {
-            case RelayRound r: DoodleRelay.SomeoneLeft(r, s, c.Now); break;
-            case FlockRound r: FlockTogether.SomeoneLeft(r, c.SeatId); break;
-            case BlendRound r: BlendIn.SomeoneLeft(r, s, c.SeatId, c.Now); break;
-            case SlipRound r: SlipUp.SomeoneLeft(r, s, c.SeatId, c.Now); break;
-            case ButlerRound r: MindTheButler.SomeoneLeft(r, s, c.SeatId, c.Now); break;
-            case BlackjackRound r: Blackjack.SomeoneLeft(r, s, c.SeatId, c.Now); break;
-            case PokerRound r: Poker.SomeoneLeft(r, s, c.SeatId, c.Now); break;
-            case EightsRound r: CrazyEights.SomeoneLeft(r, s, c.SeatId, c.Now); break;
-            case CheatRound r: Cheat.SomeoneLeft(r, s, c.SeatId, c.Now); break;
-            case RingRound r: RingForService.SomeoneLeft(r, s, c.SeatId, c.Now); break;
-            case WitRound r: BestServedWitty.SomeoneLeft(r, s, c.SeatId, c.Now); break;
-            case HouseRound r: NobodyLeaves.SomeoneLeft(r, s, decks, c.SeatId, c.Now); break;
-            case PinchRound r: PinchOfTruth.SomeoneLeft(r, s, c.SeatId, c.Now); break;
-            case BetweenRound r: SomewhereBetween.SomeoneLeft(r, s, c.SeatId, c.Now); break;
+            case RelayRound r: DoodleRelay.SomeoneLeft(r, s, now); break;
+            case FlockRound r: FlockTogether.SomeoneLeft(r, seat); break;
+            case BlendRound r: BlendIn.SomeoneLeft(r, s, seat, now); break;
+            case SlipRound r: SlipUp.SomeoneLeft(r, s, seat, now); break;
+            case ButlerRound r: MindTheButler.SomeoneLeft(r, s, seat, now); break;
+            case BlackjackRound r: Blackjack.SomeoneLeft(r, s, seat, now); break;
+            case PokerRound r: Poker.SomeoneLeft(r, s, seat, now); break;
+            case EightsRound r: CrazyEights.SomeoneLeft(r, s, seat, now); break;
+            case CheatRound r: Cheat.SomeoneLeft(r, s, seat, now); break;
+            case RingRound r: RingForService.SomeoneLeft(r, s, seat, now); break;
+            case WitRound r: BestServedWitty.SomeoneLeft(r, s, seat, now); break;
+            case HouseRound r: NobodyLeaves.SomeoneLeft(r, s, decks, seat, now); break;
+            case PinchRound r: PinchOfTruth.SomeoneLeft(r, s, seat, now); break;
+            case BetweenRound r: SomewhereBetween.SomeoneLeft(r, s, seat, now); break;
         }
         // Bots would play on by themselves, for nobody.
-        if (CardGame(s) is { IsOver: false } game && game.Seats.All(x => s.FindPlayer(x.SeatId) is null)) game.CallOff();
+        if (CardGame(s) is { IsOver: false } game && game.Seats.All(x => s.FindPlaying(x.SeatId) is null)) game.CallOff();
     }
 
     private static void Start(ParlorState s, ParlorDecks decks, StartRound c)
@@ -320,8 +330,10 @@ public static class ParlorEngine
         if (game.AdultsOnly && s.Rating == ContentRating.Family) throw new GameRuleException($"{game.Title} is for grown-ups, and this is a Family party.");
         if (!Enum.IsDefined(c.Pace)) throw new GameRuleException("Pick how long everyone gets.");
         if (c.Table is { Bots: < 0 or > Bots.Most }) throw new GameRuleException($"Play with at most {Bots.Most} bots.");
-        if (s.Players.Count == 0) throw new GameRuleException("Somebody has to play.");
-        if (s.Players.Count + (game.HasBots ? c.Table?.Bots ?? 0 : 0) < game.MinPlayers) throw new GameRuleException($"{game.Title} needs at least {game.MinPlayers} players.");
+        var left = (c.Without ?? []).Where(x => s.FindPlayer(x) is not null).Distinct().ToList();
+        var people = s.Players.Count - left.Count;
+        if (people == 0) throw new GameRuleException("Somebody has to play.");
+        if (people + (game.HasBots ? c.Table?.Bots ?? 0 : 0) < game.MinPlayers) throw new GameRuleException($"{game.Title} needs at least {game.MinPlayers} players.");
         if (c.Table is { Hands: < 1 or > CardTable.MaxHands }) throw new GameRuleException($"Play 1 to {CardTable.MaxHands} hands, or as many as you like.");
         if (c.Table is { } table && !Blackjack.DecksToChoose.Contains(table.Decks)) throw new GameRuleException($"Play with {string.Join(", ", Blackjack.DecksToChoose.SkipLast(1))} or {Blackjack.DecksToChoose[^1]} decks.");
 
@@ -330,6 +342,7 @@ public static class ParlorEngine
         s.Pace = c.Pace;
         s.Round++;
         foreach (var p in s.Players) p.ScoreBefore = p.Score;
+        foreach (var x in left) s.FindPlayer(x)!.SatOut = s.Round;
         // Each round deals its own way, and always the same way for the same party: a reloaded game can't change its prompts.
         var rng = new SeededRandom(s.Seed + 7919L * s.Round);
         s.ClearRound();
@@ -342,7 +355,7 @@ public static class ParlorEngine
         else if (game == ParlorGames.Poker) s.Poker = Poker.Deal(s, c.Table, rng, c.Now);
         else if (game == ParlorGames.CrazyEights) s.Eights = CrazyEights.Deal(s, c.Table, rng, c.Now);
         else if (game == ParlorGames.Cheat) s.Cheat = Cheat.Deal(s, c.Table, rng, c.Now);
-        else if (game == ParlorGames.RingForService) s.Ring = RingForService.Deal(s, decks, rng, c.Now);
+        else if (game == ParlorGames.RingForService) s.Ring = RingForService.Deal(s, decks, rng, c.Bells, c.Now);
         else if (game == ParlorGames.BestServedWitty) s.Wit = BestServedWitty.Deal(s, decks, rng, c.Now);
         else if (game == ParlorGames.NobodyLeaves) s.House = NobodyLeaves.Deal(s, decks, rng, c.Now);
         else if (game == ParlorGames.PinchOfTruth) s.Pinch = PinchOfTruth.Deal(s, decks, rng, c.Now);
@@ -358,7 +371,7 @@ public static class ParlorEngine
     internal static void AwardPlaces(ParlorState s, Dictionary<Guid, int> points, IEnumerable<KeyValuePair<Guid, int>> collected)
     {
         int[] byPlace = [3, 2, 1];
-        foreach (var (place, worth) in collected.Where(x => s.FindPlayer(x.Key) is not null).GroupBy(x => x.Value).OrderByDescending(g => g.Key).Zip(byPlace))
+        foreach (var (place, worth) in collected.Where(x => s.FindPlaying(x.Key) is not null).GroupBy(x => x.Value).OrderByDescending(g => g.Key).Zip(byPlace))
             foreach (var (seat, _) in place)
             {
                 points[seat] = worth;

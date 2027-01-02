@@ -14,7 +14,12 @@ public sealed record ParlorTick(DateTimeOffset Now) : ParlorCommand(Now);
 
 /// <summary>The host starts a round, of any game, whenever no other round is going.</summary>
 /// <param name="Table">For the card games. Without it they're played the usual way.</param>
-public sealed record StartRound(DateTimeOffset Now, string GameId, Pace Pace, CardTable? Table = null) : ParlorCommand(Now);
+/// <param name="Bells">For Ring for Service: who gets to answer.</param>
+/// <param name="Without">Whose phone is away: they sit this one out, and keep their seat and their points.</param>
+public sealed record StartRound(DateTimeOffset Now, string GameId, Pace Pace, CardTable? Table = null, RingStyle Bells = RingStyle.Everyone, IReadOnlyList<Guid>? Without = null) : ParlorCommand(Now);
+
+/// <summary>The host goes on without somebody who's gone quiet, for the rest of this round. Unlike leaving, it costs them nothing else.</summary>
+public sealed record SitOut(DateTimeOffset Now, Guid SeatId) : ParlorCommand(Now);
 
 /// <summary>The host changes which of their own decks is dealt first, or goes back to ours (null), between rounds.</summary>
 public sealed record UseDeck(DateTimeOffset Now, PersonalDeck? Deck) : ParlorCommand(Now);
@@ -160,8 +165,9 @@ public sealed record NextHand(DateTimeOffset Now, Guid? SeatId, int Round, int H
 /// <summary>A player rings their bell.</summary>
 public sealed record RingBell(DateTimeOffset Now, Guid SeatId, int Round, int Question, int Try) : ParlorCommand(Now);
 
-/// <summary>Whoever rang picks one of the answers.</summary>
-public sealed record AnswerRing(DateTimeOffset Now, Guid SeatId, int Round, int Question, int Choice) : ParlorCommand(Now);
+/// <summary>A player picks one of the answers: everyone does, or whoever rang.</summary>
+/// <param name="Ms">How long they took, by their own phone. Only when everyone answers.</param>
+public sealed record AnswerRing(DateTimeOffset Now, Guid SeatId, int Round, int Question, int Choice, int? Ms = null) : ParlorCommand(Now);
 
 /// <summary>A player doesn't know it. When nobody else can ring either, there's nothing to wait for.</summary>
 public sealed record PassQuestion(DateTimeOffset Now, Guid SeatId, int Round, int Question) : ParlorCommand(Now);
@@ -200,6 +206,9 @@ public sealed record PlaceMarker(DateTimeOffset Now, Guid SeatId, int Round, int
 public sealed record HidePointClue(DateTimeOffset Now, int Round, int Turn, bool Hidden) : ParlorCommand(Now);
 
 // ---- Nobody Leaves This House. Everything says which night it's about, or the day after it.
+
+/// <summary>A player has read their card, and how the game goes. When everyone has, the first night begins.</summary>
+public sealed record HaveReadCard(DateTimeOffset Now, Guid SeatId, int Round) : ParlorCommand(Now);
 
 /// <summary>A player taps a name at night. What it does depends on their part.</summary>
 public sealed record TapName(DateTimeOffset Now, Guid SeatId, int Round, int Night, Guid Target) : ParlorCommand(Now);

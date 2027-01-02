@@ -91,6 +91,9 @@ public class IsolationTests(IsolationFactory app) : IClassFixture<IsolationFacto
         ["GET /api/escape-rooms/{id}/leaderboard"] = "times only; a host's own room only for them or with a party's code",
         ["GET /api/parties/{code}"] = "the join page (the code is the invitation)",
         ["POST /api/parties/{code}/join"] = "a guest taking a seat (rate-limited)",
+        ["GET /api/parties/{code}/away"] = "the join page: the names of players whose phone dropped out (rate-limited)",
+        ["POST /api/parties/{code}/back"] = "a player asking for their own seat back; the host decides when it could be somebody else (rate-limited)",
+        ["GET /api/parties/{code}/back/{seatId:guid}"] = "what the host answered, to whoever asked (their token says who)",
         ["POST /api/parties/{code}/watch"] = "watching the TV, when the host allows it",
         ["GET /api/recap/{slug}"] = "a recap the host shared (random link)",
         ["GET /api/escape-recap/{slug}"] = "an escape recap the host shared (random link)",
@@ -381,6 +384,7 @@ public class IsolationTests(IsolationFactory app) : IClassFixture<IsolationFacto
             : p.ParameterType == typeof(Guid) || p.ParameterType == typeof(Guid?) ? Guid.NewGuid()
             : p.ParameterType == typeof(int) || p.ParameterType == typeof(int?) ? 5
             : p.ParameterType == typeof(bool) ? false
+            : p.ParameterType == typeof(RoundChoices) ? new RoundChoices()
             : p.ParameterType.IsEnum ? Enum.GetValues(p.ParameterType).GetValue(0)
             : (object)"x").ToArray();
 

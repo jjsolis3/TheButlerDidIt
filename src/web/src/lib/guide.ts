@@ -123,6 +123,19 @@ export function stageGuide(stage: StageView, host: boolean): Guide {
   }
 }
 
+/** People can come and go until the truth is out. After that everyone's part is over. */
+export const canComeAndGo = (stage: StageView) => stage.phase !== 'reveal' && stage.phase !== 'awards' && stage.phase !== 'finished'
+
+/** What the host is asked before taking somebody out (#188), or null once it's too late for that. */
+export function whenSomebodyLeaves(stage: StageView): ((person: { seatId: string }) => string) | null {
+  if (!canComeAndGo(stage)) return null
+  return ({ seatId }) => {
+    const playing = stage.players.find((p) => p.seatId === seatId)?.characterId
+    const character = stage.cast.find((c) => c.characterId === playing)?.name
+    return stage.phase !== 'lobby' && character ? `The narrator takes over ${character}?` : 'Take them off the list?'
+  }
+}
+
 /** For a guest's phone: the same moment, but personal. */
 export function playerGuide(view: PlayerView): Guide {
   const stage = view.stage

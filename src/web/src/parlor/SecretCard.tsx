@@ -16,7 +16,7 @@ export function SecretCard({ above, title, below, tall = false, seconds = 6 }: {
       onClick={() => setOpen(!open)}
       aria-expanded={open}
       data-testid="role-card"
-      className={`grid w-full place-items-center overflow-y-auto rounded-2xl border border-line bg-surface px-4 text-center hover:border-accent ${tall ? 'h-60 py-3' : 'h-32'}`}
+      className={`grid w-full place-items-center overflow-y-auto rounded-2xl border border-line bg-surface px-4 text-center hover:border-accent ${tall ? 'h-72 py-3' : 'h-32'}`}
     >
       {open ? (
         <span>

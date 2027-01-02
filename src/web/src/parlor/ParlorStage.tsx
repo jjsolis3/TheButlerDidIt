@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { CheerBar, CheerOverlay } from '../components/Cheers'
+import { PeopleAsking, PeoplePanel } from '../components/PeoplePanel'
 import { RecapShare } from '../components/RecapShare'
 import { QrCode } from '../components/Scene'
 import { Button, ErrorText, inputClass, StatusPill } from '../components/ui'
@@ -7,10 +8,12 @@ import { WatchersPanel } from '../components/WatchersPanel'
 import { api } from '../lib/api'
 import { useCheers } from '../lib/cheers'
 import { useParty } from '../lib/hub'
-import { PACES } from '../lib/partyOptions'
+import { BELLS, PACES } from '../lib/partyOptions'
 import type { WatchingAs } from '../lib/seats'
 import { PARLOR_PALETTE, usePalette } from '../lib/theme'
-import type { Pace, ParlorDeckSummary, ParlorGame, ParlorPlayerScreen, ParlorStageView, PartyInfo, RelayView } from '../lib/types'
+import { usePeople, AWAY_SECONDS, type Person } from '../lib/usePeople'
+import { useWakeLock } from '../lib/useWakeLock'
+import type { Pace, ParlorDeckSummary, ParlorGame, ParlorPlayerScreen, ParlorStageView, PartyInfo, RelayView, RingStyle } from '../lib/types'
 import { BlackjackTv } from './BlackjackTv'
 import { BlendResult } from './BlendPages'
 import { BlendTv } from './BlendTv'
@@ -25,6 +28,7 @@ import { FlockResult } from './FlockPages'
 import { FlockTv } from './FlockTv'
 import { HouseResult } from './HousePages'
 import { HouseTv } from './HouseTv'
+import { listOf } from './houseText'
 import { BetweenResult } from './BetweenPages'
 import { BetweenTv } from './BetweenTv'
 import { PinchResult } from './PinchPages'
@@ -70,6 +74,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
   const [error, setError] = useState<string | null>(null)
   // Somebody watching on their phone is often in the same room as the TV: one voice is enough until they ask for it.
   const [muted, setMuted] = useState(!!watcher)
+  const { people, refresh } = usePeople(info.code, info.isHost)
   const { stage, status, fatal, invoke } = useParty<ParlorStageView, ParlorPlayerScreen>({
     code: info.code,
     token,
@@ -77,7 +82,9 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
     onRemoved: watcher?.onRemoved,
     onCheer: cheers.add,
     onAudience: info.isHost ? () => setAudience((n) => n + 1) : undefined,
+    onPeople: refresh,
   })
+  useWakeLock(stage !== null)
   useGameSounds(stage, muted)
   if (fatal) return <Centered>{fatal}</Centered>
   if (!stage) return <Centered>Sharpening the pencils…</Centered>
@@ -92,6 +99,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
   const relay = stage.relay
   const cardGame = stage.blackjack ?? stage.poker ?? stage.eights ?? stage.cheat
   const joining = stage.phase === 'lobby'
+  const playing = stage.phase === 'playing' && !stage.betweenRounds
 
   return (
     <div className={`grain min-h-dvh ${watcher ? 'pb-28' : ''}`}>
@@ -105,6 +113,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
             {stage.deck && ` · 🎴 ${stage.deck}`}
           </p>
           <div className="flex items-center gap-4">
+            {act && <PeoplePanel people={people} call={act} leaves={(p) => (playing ? `The round goes on without ${p.name}.` : 'Their points go with them.')} />}
             {!joining && stage.phase !== 'finished' && (
               <p className="text-sm text-muted">
                 Late? Join at {window.location.host}/join with <span className="font-mono text-ink">{info.code}</span>
@@ -119,8 +128,9 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
           </div>
         </header>
         <ErrorText>{error}</ErrorText>
+        {act && <PeopleAsking people={people} call={act} inRound={playing ? stage.players.filter((p) => p.inRound).map((p) => p.seatId) : []} />}
         {stage.aiHost && <ButlerLine host={stage.aiHost} inPlay={stage.phase === 'playing' && !stage.betweenRounds} muted={muted} raised={!!watcher} />}
-        {joining && <Lobby stage={stage} info={info} act={act} />}
+        {joining && <Lobby stage={stage} info={info} people={people} act={act} />}
         {relay?.stage === 'passing' && <Passing stage={stage} relay={relay} act={act} />}
         {relay?.stage === 'reveal' && <Reveal round={stage.round} relay={relay} act={act} />}
         {stage.flock && stage.flock.stage !== 'scores' && <FlockTv stage={stage} flock={stage.flock} act={act} />}
@@ -155,7 +165,7 @@ export function ParlorStage({ info, token, watcher }: { info: PartyInfo; token?:
             </section>
             {act && (
               <section>
-                <StartRound stage={stage} act={act} again>
+                <StartRound stage={stage} people={people} act={act} again>
                   <Button variant="ghost" onClick={() => confirm('End the evening? The scores stay up, and nobody can start another round.') && act('ParlorEnd')}>
                     End the evening
                   </Button>
@@ -200,7 +210,7 @@ function Centered({ children }: { children: ReactNode }) {
   return <div className="grid min-h-dvh place-items-center p-6 text-center text-muted">{children}</div>
 }
 
-function Lobby({ stage, info, act }: { stage: ParlorStageView; info: PartyInfo; act: Act }) {
+function Lobby({ stage, info, people, act }: { stage: ParlorStageView; info: PartyInfo; people: Person[]; act: Act }) {
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_auto]">
       <div>
@@ -219,7 +229,7 @@ function Lobby({ stage, info, act }: { stage: ParlorStageView; info: PartyInfo; 
         )}
         {act ? (
           <div className="mt-10">
-            <StartRound stage={stage} act={act} />
+            <StartRound stage={stage} people={people} act={act} />
           </div>
         ) : (
           <p className="mt-8 text-muted">The host starts the first game.</p>
@@ -242,7 +252,7 @@ function Lobby({ stage, info, act }: { stage: ParlorStageView; info: PartyInfo; 
 }
 
 /** Pick a game and how long everyone gets. The next round starts from the last one's choices. `children` go beside the start button. */
-function StartRound({ stage, act, again = false, children }: { stage: ParlorStageView; act: NonNullable<Act>; again?: boolean; children?: ReactNode }) {
+function StartRound({ stage, people, act, again = false, children }: { stage: ParlorStageView; people: Person[]; act: NonNullable<Act>; again?: boolean; children?: ReactNode }) {
   const [games, setGames] = useState<ParlorGame[]>([])
   const [picked, setPicked] = useState<string | null>(stage.game?.id ?? null)
   const [pace, setPace] = useState<Pace>(stage.round > 0 ? stage.pace : 'normal')
@@ -253,19 +263,24 @@ function StartRound({ stage, act, again = false, children }: { stage: ParlorStag
     const { hands, hints, players } = played
     return { ...USUAL_TABLES, [stage.game.id]: { hands, hints, decks: stage.blackjack?.decks ?? 6, bots: players.filter((p) => p.bot).length } }
   })
+  const [bells, setBells] = useState<RingStyle>(stage.ring?.style ?? 'everyone')
+  // Nobody has to wait for a phone that isn't there (#188). The host can still deal them in.
+  const [leaveOut, setLeaveOut] = useState(true)
   useEffect(() => {
     // Blackjack and Poker are for grown-ups (#165): a Family party doesn't get to see them.
     api.parlorGames().then((all) => setGames(all.filter((g) => !g.adultsOnly || stage.rating === 'mature')), () => {})
   }, [stage.rating])
   const game = games.find((g) => g.id === picked) ?? games[0]
   if (!game) return null
-  const people = stage.players.length
+  const away = people.filter((p) => !p.online && p.awayFor >= AWAY_SECONDS)
+  const without = leaveOut ? away.map((p) => p.seatId) : []
+  const ready = stage.players.filter((p) => !without.includes(p.seatId)).length
   const table: CardTable | undefined = tables[game.id]
-  const chairs = game.hasBots ? Math.max(game.maxPlayers - Math.max(people, 1), 0) : 0
+  const chairs = game.hasBots ? Math.max(game.maxPlayers - Math.max(ready, 1), 0) : 0
   const bots = table ? Math.min(table.bots, chairs) : 0
   // Bots don't play by themselves.
-  const missing = Math.max(game.minPlayers - people - bots, people === 0 ? 1 : 0)
-  const start = () => (table ? act('ParlorStartCards', game.id, pace, table.hands, table.decks, table.hints, bots) : act('ParlorStart', game.id, pace))
+  const missing = Math.max(game.minPlayers - ready - bots, ready === 0 ? 1 : 0)
+  const start = () => act('ParlorStartWith', game.id, pace, { table: table ? { ...table, bots } : null, bells, without })
 
   return (
     <div className="max-w-5xl space-y-5">
@@ -294,6 +309,15 @@ function StartRound({ stage, act, again = false, children }: { stage: ParlorStag
         ))}
       </div>
       {table && <TableChoice game={game} table={table} chairs={chairs} onChange={(t) => setTables({ ...tables, [game.id]: t })} />}
+      {game.id === 'ring-for-service' && <BellsChoice bells={bells} onChange={setBells} />}
+      {away.length > 0 && (
+        <label className="flex min-h-11 cursor-pointer items-center gap-3">
+          <input type="checkbox" className="accent-[var(--theme-accent)]" checked={leaveOut} onChange={(e) => setLeaveOut(e.target.checked)} />
+          <span className="text-sm">
+            <span className="font-semibold">📵 Start without {listOf(away.map((p) => p.name))}</span> <span className="text-muted">while their phone is away. They keep their points, and can play the next round.</span>
+          </span>
+        </label>
+      )}
       <DeckChoice stage={stage} act={act} />
       <SeasonChoice stage={stage} act={act} />
       <ButlerChoice stage={stage} act={act} />
@@ -306,9 +330,24 @@ function StartRound({ stage, act, again = false, children }: { stage: ParlorStag
       {missing > 0 && (
         <p className="text-sm text-muted">
           {game.title} needs at least {game.minPlayers} players: {missing} more to go.
-          {game.hasBots && people > 0 && ' Or let bots have the empty chairs.'}
+          {game.hasBots && ready > 0 && ' Or let bots have the empty chairs.'}
         </p>
       )}
+    </div>
+  )
+}
+
+/** Who gets to answer in Ring for Service (#186). Two different games with the same questions. */
+function BellsChoice({ bells, onChange }: { bells: RingStyle; onChange: (bells: RingStyle) => void }) {
+  return (
+    <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Who gets to answer">
+      {BELLS.map((b) => (
+        <label key={b.id} className={`cursor-pointer rounded-xl border p-3 ${bells === b.id ? 'border-accent bg-accent/10' : 'border-line bg-surface'}`}>
+          <input type="radio" name="ring-style" className="sr-only" checked={bells === b.id} onChange={() => onChange(b.id)} />
+          <span className="text-sm font-semibold">{b.title}</span>
+          <span className="mt-1 block text-xs text-muted">{b.body}</span>
+        </label>
+      ))}
     </div>
   )
 }

@@ -15,6 +15,9 @@ public static class SeatTokens
     public const string SeatIdClaim = "seat_id";
     public const string PartyIdClaim = "party_id";
     public const string WatcherIdClaim = "watcher_id";
+
+    /// <summary>The hash of the token a phone came in with, so a connection that's still open can be checked again later.</summary>
+    public const string TokenHashClaim = "seat_token_hash";
     public const string HeaderName = "X-Seat-Token";
 
     /// <summary>A watcher's token starts with this, so the handler knows which table to look in (#112).</summary>
@@ -106,6 +109,7 @@ public sealed class SeatTokenHandler(
         [
             new Claim(SeatTokens.SeatIdClaim, seat.Id.ToString()),
             new Claim(SeatTokens.PartyIdClaim, seat.PartyId.ToString()),
+            new Claim(SeatTokens.TokenHashClaim, hash),
             new Claim(ClaimTypes.Name, seat.DisplayName),
         ], SeatTokens.Scheme);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SeatTokens.Scheme));
