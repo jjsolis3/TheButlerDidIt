@@ -47,9 +47,9 @@
           }
         ],
         "objectives": [
-          "Don't get found out. Point everyone at the cake or the Victory Cup.",
+          { "text": "Don't get found out. Point everyone at the cake or the Victory Cup.", "check": "notCaught" },
           "Get your old science-fair notebook out of the time capsule before anyone reads it.",
-          "Keep Mike from finding out about the recipe."
+          { "text": "Keep Mike from finding out about the recipe.", "check": "keepsSecret", "about": ["nina-recipe"] }
         ],
         "knows": [
           "The principal had three treats tonight: your Volcano Fizz, Crystal's cake and Rocky's Victory Cup of punch.",
@@ -98,8 +98,8 @@
           }
         ],
         "objectives": [
-          "Keep your crown, and your secret.",
-          "Find out who made the principal sleep forever.",
+          { "text": "Keep your crown, and your secret.", "check": "keepsSecret", "about": ["crystal-votes"] },
+          { "text": "Find out who made the principal sleep forever.", "check": "namesKiller" },
           "Make sure the reunion is still the best party anyone has ever been to."
         ],
         "knows": [
@@ -149,8 +149,8 @@
           }
         ],
         "objectives": [
-          "Keep the championship trophy, and the truth about the playbook, safe.",
-          "Find out who made the principal sleep forever.",
+          { "text": "Keep the championship trophy, and the truth about the playbook, safe.", "check": "keepsSecret", "about": ["rocky-playbook"] },
+          { "text": "Find out who made the principal sleep forever.", "check": "namesKiller" },
           "Lead the team one more time: get everyone working together."
         ],
         "knows": [
@@ -200,9 +200,9 @@
           }
         ],
         "objectives": [
-          "Find out who hurt Grandpa.",
+          { "text": "Find out who hurt Grandpa.", "check": "namesKiller" },
           "Help the Class of '86 open the time capsule, like Grandpa wanted.",
-          "Keep the key's hiding place secret, unless telling helps catch the culprit."
+          { "text": "Keep the key's hiding place secret, unless telling helps catch the culprit.", "check": "keepsSecret", "about": ["penny-key"] }
         ],
         "knows": [
           "At nine you said goodnight to Grandpa in his office. He was yawning like a hippo. 'Nina's Volcano Fizz tasted of peppermint tonight, Penny,' he said.",
@@ -304,7 +304,7 @@
         "objectives": [
           "Find out whether Nina ever gave you any credit.",
           "Keep the music playing; the Class of '86 needs a soundtrack.",
-          "Find out what happened to the principal."
+          { "text": "Find out what happened to the principal.", "check": "namesKiller" }
         ],
         "knows": [
           "At ten you found the principal in his chair. A Volcano Fizz bottle, a cake plate and the Victory Cup were on his desk, all empty. The trophy case outside was empty too.",
@@ -355,7 +355,7 @@
         "objectives": [
           "Get the scoop of the century.",
           "Return the yearbook before anyone notices.",
-          "Help solve the mystery. Reporters love a front page."
+          { "text": "Help solve the mystery. Reporters love a front page.", "check": "namesKiller" }
         ],
         "knows": [
           "At quarter past nine you tried to interview the principal, but he was nodding off. 'That fizz of Nina's was too strong, Scoop,' he mumbled. 'Minty.'",
@@ -406,7 +406,7 @@
         "objectives": [
           "Get the trophy back into the case before anyone blames you for something worse.",
           "Decide when to admit you took it.",
-          "Find out what really happened to the principal."
+          { "text": "Find out what really happened to the principal.", "check": "namesKiller" }
         ],
         "knows": [
           "At half past nine the principal was fast asleep in his chair, very still. You peeked in on your way to the trophy case.",

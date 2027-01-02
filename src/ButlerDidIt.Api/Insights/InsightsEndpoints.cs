@@ -141,7 +141,7 @@ public static class InsightsEndpoints
     /// <summary>Mysteries: from the reveal on (the accusations are in). Escape rooms: once the clock has stopped.</summary>
     private static bool GameOver(Party party) => party.Kind switch
     {
-        GameKind.Mystery => GameJson.Deserialize<GameState>(party.State).Phase is Phase.Reveal or Phase.Awards or Phase.Finished,
+        GameKind.Mystery => GameEngine.TruthIsOut(GameJson.Deserialize<GameState>(party.State)),
         GameKind.EscapeRoom => GameJson.Deserialize<EscapeState>(party.State).Phase is EscapePhase.Escaped or EscapePhase.Failed,
         _ => false,
     };

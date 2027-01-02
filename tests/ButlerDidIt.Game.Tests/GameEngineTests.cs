@@ -109,12 +109,16 @@ public class GameEngineTests
             (Phase.Act, 1, ActStep.Cinematic),
             (Phase.Act, 1, ActStep.Mingle),
             (Phase.Accusation, 1, ActStep.Cinematic),
-            // Reveal: guesses, unmasking, 2 explanation paragraphs, scores = 5 steps
+            // Reveal: nobody accused anyone, so the suspects, the killer, 2 explanation paragraphs, how close we were = 5 steps
             (Phase.Reveal, 1, ActStep.Cinematic),
             (Phase.Reveal, 1, ActStep.Cinematic),
             (Phase.Reveal, 1, ActStep.Cinematic),
             (Phase.Reveal, 1, ActStep.Cinematic),
             (Phase.Reveal, 1, ActStep.Cinematic),
+            // A turn for each of the three guests to show their goals
+            (Phase.Goals, 1, ActStep.Cinematic),
+            (Phase.Goals, 1, ActStep.Cinematic),
+            (Phase.Goals, 1, ActStep.Cinematic),
             (Phase.Awards, 1, ActStep.Cinematic),
         ], phases);
     }

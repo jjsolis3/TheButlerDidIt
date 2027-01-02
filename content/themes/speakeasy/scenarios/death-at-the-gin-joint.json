@@ -47,7 +47,7 @@
           }
         ],
         "objectives": [
-          "Don't get caught. Point everyone at Sal (he threatened Lou) or at Pike and those heart drops.",
+          { "text": "Don't get caught. Point everyone at Sal (he threatened Lou) or at Pike and those heart drops.", "check": "notCaught" },
           "Nobody must look inside your compact, or in the cellar.",
           "Get to Hollywood, one way or another."
         ],
@@ -99,8 +99,8 @@
         ],
         "objectives": [
           "Find Lou's payoff ledger before anyone else does, and make it disappear.",
-          "Keep the investigation pointed away from the police, and from you.",
-          "Find out who killed Lou, so it's somebody else's problem."
+          { "text": "Keep the investigation pointed away from the police, and from you.", "check": "notAccused", "about": ["oreilly"] },
+          { "text": "Find out who killed Lou, so it's somebody else's problem.", "check": "namesKiller" }
         ],
         "knows": [
           "At twenty past twelve Lou was sweating buckets, his jaw clenched tight. He could barely count out your envelope, and his Velvet Fizz was half gone.",
@@ -149,8 +149,8 @@
           }
         ],
         "objectives": [
-          "Keep the audit from finding the missing ten thousand.",
-          "Find out who killed Lou before somebody decides it was you.",
+          { "text": "Keep the audit from finding the missing ten thousand.", "check": "keepsSecret", "about": ["pike-skim"] },
+          { "text": "Find out who killed Lou before somebody decides it was you.", "check": "namesKiller" },
           "Protect your mother, whatever happens."
         ],
         "knows": [
@@ -201,8 +201,8 @@
         ],
         "objectives": [
           "Get the Blue Parrot, at your price, now that Lou's gone.",
-          "Keep your deal with Frankie quiet.",
-          "Find the killer. It's bad for business when people think you did it."
+          { "text": "Keep your deal with Frankie quiet.", "check": "keepsSecret", "about": ["sal-frankie"] },
+          { "text": "Find the killer. It's bad for business when people think you did it.", "check": "namesKiller" }
         ],
         "knows": [
           "At ten past twelve Lou was sipping Vera's Velvet Fizz and pulling a face: 'Tastes like a penny tonight.'",
@@ -251,9 +251,9 @@
           }
         ],
         "objectives": [
-          "Keep your side business with Sal quiet.",
+          { "text": "Keep your side business with Sal quiet.", "check": "keepsSecret", "about": ["frankie-water"] },
           "Prove the Velvet Fizz left your bar clean.",
-          "Find out who killed Lou."
+          { "text": "Find out who killed Lou.", "check": "namesKiller" }
         ],
         "knows": [
           "At five to midnight you mixed Vera's Velvet Fizz, gin, lemon, sugar, egg white and soda, and set it on the bar. Vera picked it up.",
@@ -353,7 +353,7 @@
           }
         ],
         "objectives": [
-          "Protect Vera, if you can, for as long as you can.",
+          { "text": "Protect Vera, if you can, for as long as you can.", "check": "notAccused", "about": ["vera"] },
           "Tell the truth about what you saw, if the truth is needed.",
           "Keep playing. The Blue Parrot never stops."
         ],
@@ -404,8 +404,8 @@
           }
         ],
         "objectives": [
-          "Keep your cover, and the ledger, safe until dawn.",
-          "Find out who killed Lou: a murder charge would crack this whole city open.",
+          { "text": "Keep your cover, and the ledger, safe until dawn.", "check": "keepsSecret", "about": ["grace-agent"] },
+          { "text": "Find out who killed Lou: a murder charge would crack this whole city open.", "check": "namesKiller" },
           "Find out which cop in this room is on the payroll."
         ],
         "knows": [

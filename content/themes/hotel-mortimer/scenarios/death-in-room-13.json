@@ -47,8 +47,8 @@
           }
         ],
         "objectives": [
-          "Don't get caught. Point everyone at Julian (he poured her sherry and he's broke) or at Agnes (she has the key to Room 13).",
-          "Nobody must look at the back of your spirit cabinet.",
+          { "text": "Don't get caught. Point everyone at Julian (he poured her sherry and he's broke) or at Agnes (she has the key to Room 13).", "check": "notCaught" },
+          { "text": "Nobody must look at the back of your spirit cabinet.", "check": "keepsSecret", "about": ["zora-passage"] },
           "Find the detective's report before it's read aloud."
         ],
         "knows": [
@@ -99,7 +99,7 @@
         ],
         "objectives": [
           "Find a way to pay your debts before Monday.",
-          "Find out who killed Aunt Cordelia before someone decides it was the disinherited nephew.",
+          { "text": "Find out who killed Aunt Cordelia before someone decides it was the disinherited nephew.", "check": "namesKiller" },
           "Get a look at the new will."
         ],
         "knows": [
@@ -150,7 +150,7 @@
         ],
         "objectives": [
           "Find out the truth about your mother.",
-          "Keep your secret until you're ready.",
+          { "text": "Keep your secret until you're ready.", "check": "keepsSecret", "about": ["agnes-mother"] },
           "Keep the hotel running, whatever happens. Guests still need towels."
         ],
         "knows": [
@@ -201,8 +201,8 @@
         ],
         "objectives": [
           "Stay in Room 12, somehow.",
-          "Find out who did it: you'd like one last great scene.",
-          "Keep your voice a secret."
+          { "text": "Find out who did it: you'd like one last great scene.", "check": "namesKiller" },
+          { "text": "Keep your voice a secret.", "check": "keepsSecret", "about": ["vivienne-voice"] }
         ],
         "knows": [
           "At ten past eleven, in the dark, you smelled sandalwood pass behind your chair, towards the ballroom corridor. Madame Zora wears sandalwood.",
@@ -252,8 +252,8 @@
         ],
         "objectives": [
           "Tell the truth about how Cordelia died, for once.",
-          "Keep your old certificates quiet.",
-          "Find the killer, before the police look at your bag."
+          { "text": "Keep your old certificates quiet.", "check": "keepsSecret", "about": ["crowe-certificates"] },
+          { "text": "Find the killer, before the police look at your bag.", "check": "namesKiller" }
         ],
         "knows": [
           "You examined Cordelia at twenty past eleven, on the floor of Room 13. You know how she died, and you'll say so.",
@@ -303,7 +303,7 @@
         ],
         "objectives": [
           "Get the pearls back where they belong before anyone thinks you're a thief. Or worse.",
-          "Find out who did it. You've read everyone's telegrams.",
+          { "text": "Find out who did it. You've read everyone's telegrams.", "check": "namesKiller" },
           "Keep your job."
         ],
         "knows": [
@@ -353,7 +353,7 @@
           }
         ],
         "objectives": [
-          "Keep the chain-rattling quiet. Nobody likes a fake ghost.",
+          { "text": "Keep the chain-rattling quiet. Nobody likes a fake ghost.", "check": "keepsSecret", "about": ["lucky-chain"] },
           "Tell what you saw from the gallery, when it matters.",
           "Get out of this hotel alive. It has a reputation."
         ],
@@ -404,7 +404,7 @@
           }
         ],
         "objectives": [
-          "Find the killer. It's the first murder of your career.",
+          { "text": "Find the killer. It's the first murder of your career.", "check": "namesKiller" },
           "Protect your report until the police arrive.",
           "Don't fire your revolver. You've never fired it."
         ],

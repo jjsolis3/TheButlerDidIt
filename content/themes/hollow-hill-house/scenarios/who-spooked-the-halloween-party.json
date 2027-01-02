@@ -47,7 +47,7 @@
           }
         ],
         "objectives": [
-          "Don't get found out. Point everyone at the pumpkin soup or the witch's-brew punch.",
+          { "text": "Don't get found out. Point everyone at the pumpkin soup or the witch's-brew punch.", "check": "notCaught" },
           "Hide your sticky oven gloves and your measuring spoon.",
           "Keep your nine Golden Pumpkins. Make it ten, if you can."
         ],
@@ -99,8 +99,8 @@
         ],
         "objectives": [
           "Save the pumpkin patch.",
-          "Find out who made Mr. Bramble sleep forever.",
-          "Keep your fertiliser secret. A gardener has his pride."
+          { "text": "Find out who made Mr. Bramble sleep forever.", "check": "namesKiller" },
+          { "text": "Keep your fertiliser secret. A gardener has his pride.", "check": "keepsSecret", "about": ["hodge-giant"] }
         ],
         "knows": [
           "You took Mr. Bramble his pumpkin soup at twenty to nine. He'd just finished a caramel apple, and he was yawning already.",
@@ -150,8 +150,8 @@
         ],
         "objectives": [
           "Buy Hollow Hill House, somehow.",
-          "Find out who spoiled the party.",
-          "Keep your magic tricks secret."
+          { "text": "Find out who spoiled the party.", "check": "namesKiller" },
+          { "text": "Keep your magic tricks secret.", "check": "keepsSecret", "about": ["zandini-tricks"] }
         ],
         "knows": [
           "You took Mr. Bramble his punch at ten to nine. He could hardly keep his eyes open. There was a sticky caramel-apple stick on his plate.",
@@ -200,9 +200,9 @@
           }
         ],
         "objectives": [
-          "Find out who spooked Great-Uncle Barnaby.",
+          { "text": "Find out who spooked Great-Uncle Barnaby.", "check": "namesKiller" },
           "Get the Golden Pumpkin back where it belongs.",
-          "Keep the secret passage secret, unless it helps."
+          { "text": "Keep the secret passage secret, unless it helps.", "check": "keepsSecret", "about": ["milo-passage"] }
         ],
         "knows": [
           "At nine you said goodnight to Great-Uncle in the library. He was yawning like a hippo. 'That caramel apple tasted of cinnamon tonight, Milo,' he said.",
@@ -252,9 +252,9 @@
           }
         ],
         "objectives": [
-          "Keep your 'powers' a mystery.",
+          { "text": "Keep your 'powers' a mystery.", "check": "keepsSecret", "about": ["moonbeam-bowl"] },
           "Prove your prediction was just a guess.",
-          "Help solve the mystery. The spirits would want you to."
+          { "text": "Help solve the mystery. The spirits would want you to.", "check": "namesKiller" }
         ],
         "knows": [
           "At a quarter past nine you tried to read Mr. Bramble's palm, but he was nodding off. 'Cinnamon,' he mumbled. 'Why did the apple taste of cinnamon?'",
@@ -303,8 +303,8 @@
           }
         ],
         "objectives": [
-          "Find out who did this to your old friend.",
-          "Keep 'Mrs. Gourd' a secret.",
+          { "text": "Find out who did this to your old friend.", "check": "namesKiller" },
+          { "text": "Keep 'Mrs. Gourd' a secret.", "check": "keepsSecret", "about": ["pumphrey-gourd"] },
           "Look after everyone, especially Milo."
         ],
         "knows": [
@@ -354,9 +354,9 @@
           }
         ],
         "objectives": [
-          "Keep your promise about the pumpkin, unless it matters.",
+          { "text": "Keep your promise about the pumpkin, unless it matters.", "check": "keepsSecret", "about": ["stitch-pumpkin"] },
           "Get the costume bill paid, somehow.",
-          "Find out who did it. You know every cape at this party."
+          { "text": "Find out who did it. You know every cape at this party.", "check": "namesKiller" }
         ],
         "knows": [
           "You made every cape at the party. One has a torn hem, and the missing scrap is caught on the library door.",
@@ -407,7 +407,7 @@
         "objectives": [
           "Put the Golden Pumpkin back before anyone blames you for something worse.",
           "Decide when to own up.",
-          "Help find out what really happened. Mr. Bramble was cool."
+          { "text": "Help find out what really happened. Mr. Bramble was cool.", "check": "namesKiller" }
         ],
         "knows": [
           "At twenty past nine Mr. Bramble was fast asleep in his chair in the library. You walked right past.",

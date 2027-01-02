@@ -26,6 +26,18 @@ export interface DocSecret {
   [key: string]: unknown
 }
 
+/** How a goal is decided (#184). Mirrors GoalCheck in Objective.cs. */
+export type GoalCheck = 'table' | 'namesKiller' | 'notCaught' | 'keepsSecret' | 'accused' | 'notAccused'
+
+/** In the file a goal the table votes on is just its text; one the game decides is an object. */
+export type DocGoal = string | { text: string; check?: GoalCheck; about?: string[] }
+
+export const goalParts = (g: DocGoal) => (typeof g === 'string' ? { text: g, check: 'table' as GoalCheck, about: [] } : { text: g.text, check: g.check ?? 'table', about: g.about ?? [] })
+
+/** As short as it can be, the way the server writes it. */
+export const goalFrom = (g: { text: string; check: GoalCheck; about: string[] }): DocGoal =>
+  g.check === 'table' ? g.text : { text: g.text, check: g.check, ...(g.about.length > 0 ? { about: g.about } : {}) }
+
 export interface DocCharacter {
   id: string
   name: string
@@ -37,7 +49,7 @@ export interface DocCharacter {
   private: {
     backstory: string
     secrets: DocSecret[]
-    objectives: string[]
+    objectives: DocGoal[]
     knows: string[]
     alibi: string
     lines: Record<string, string[]>

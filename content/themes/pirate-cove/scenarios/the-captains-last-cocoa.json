@@ -47,7 +47,7 @@
           }
         ],
         "objectives": [
-          "Don't get caught. Point suspicion at anyone else, especially the First Mate and the rival captain.",
+          { "text": "Don't get caught. Point suspicion at anyone else, especially the First Mate and the rival captain.", "check": "notCaught" },
           "Keep everyone away from the tall palm tree on the beach.",
           "Get the crew to agree the captain simply died of his weak heart."
         ],
@@ -99,8 +99,8 @@
           }
         ],
         "objectives": [
-          "Keep your letters to the Navy secret.",
-          "Find out who really harmed the captain. You loved the old sea dog, even if you shouted at him.",
+          { "text": "Keep your letters to the Navy secret.", "check": "keepsSecret", "about": ["grace-pardon"] },
+          { "text": "Find out who really harmed the captain. You loved the old sea dog, even if you shouted at him.", "check": "namesKiller" },
           "Make the crew see you as the next captain."
         ],
         "knows": [
@@ -150,8 +150,8 @@
           }
         ],
         "objectives": [
-          "Prove nobody poisoned the captain with YOUR cooking.",
-          "Keep quiet that you left the galley unguarded, unless it helps clear your name.",
+          { "text": "Prove nobody poisoned the captain with YOUR cooking.", "check": "notAccused", "about": ["cookie"] },
+          { "text": "Keep quiet that you left the galley unguarded, unless it helps clear your name.", "check": "keepsSecret", "about": ["cookie-unguarded"] },
           "Find the thief who was in your galley."
         ],
         "knows": [
@@ -202,8 +202,8 @@
           }
         ],
         "objectives": [
-          "Find out who hurt the captain.",
-          "Don't get in trouble for being out of your hammock.",
+          { "text": "Find out who hurt the captain.", "check": "namesKiller" },
+          { "text": "Don't get in trouble for being out of your hammock.", "check": "keepsSecret", "about": ["pip-rigging"] },
           "Look after the captain's books."
         ],
         "knows": [
@@ -254,8 +254,8 @@
         ],
         "objectives": [
           "Get a look at the real second half of the map.",
-          "Keep your rowing boat secret.",
-          "Help catch the villain, as long as it doesn't cost you the treasure."
+          { "text": "Keep your rowing boat secret.", "check": "keepsSecret", "about": ["nell-boat"] },
+          { "text": "Help catch the villain, as long as it doesn't cost you the treasure.", "check": "namesKiller" }
         ],
         "knows": [
           "The first half of the map shows Skull Rock; the second half shows where the real hoard lies.",
@@ -306,7 +306,7 @@
         "objectives": [
           "Keep Squawk safe and well fed.",
           "Work out where Squawk learned his new words.",
-          "Keep the gold coin business quiet."
+          { "text": "Keep the gold coin business quiet.", "check": "keepsSecret", "about": ["beak-coin"] }
         ],
         "knows": [
           "Squawk sleeps in the captain's cabin, and tonight he came out chattering new words.",
@@ -356,8 +356,8 @@
         ],
         "objectives": [
           "Get the second half of the map by any means (short of murder).",
-          "Keep your hidden crew secret.",
-          "Make sure you're not blamed for Bones's death."
+          { "text": "Keep your hidden crew secret.", "check": "keepsSecret", "about": ["scarlett-crew"] },
+          { "text": "Make sure you're not blamed for Bones's death.", "check": "notAccused", "about": ["scarlett"] }
         ],
         "knows": [
           "Bones told you the map half was 'safe where only my key can reach it'.",
@@ -406,7 +406,7 @@
           }
         ],
         "objectives": [
-          "Keep your real job secret for as long as you can.",
+          { "text": "Keep your real job secret for as long as you can.", "check": "keepsSecret", "about": ["ledger-clerk"] },
           "Get the map back to the Governor.",
           "Survive the night among pirates."
         ],

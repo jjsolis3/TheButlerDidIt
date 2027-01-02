@@ -47,7 +47,7 @@
           }
         ],
         "objectives": [
-          "Keep your affair with Captain Rafferty hidden for as long as you can.",
+          { "text": "Keep your affair with Captain Rafferty hidden for as long as you can.", "check": "keepsSecret", "about": ["evelyn-affair"] },
           "Find out what the new will says about you.",
           "Discover who has been going through Reginald's desk."
         ],
@@ -98,8 +98,8 @@
           }
         ],
         "objectives": [
-          "Do not let anyone discover you were selling the vintage port.",
-          "Prove you were not in the study at 9:47.",
+          { "text": "Do not let anyone discover you were selling the vintage port.", "check": "keepsSecret", "about": ["hargrove-port"] },
+          { "text": "Prove you were not in the study at 9:47.", "check": "notAccused", "about": ["hargrove"] },
           "Find out whether the new will names you as family."
         ],
         "knows": [
@@ -149,7 +149,7 @@
           }
         ],
         "objectives": [
-          "Do not get caught. Encourage suspicion of Hargrove and Captain Rafferty.",
+          { "text": "Do not get caught. Encourage suspicion of Hargrove and Captain Rafferty.", "check": "notCaught" },
           "Insist the time of death was 9:47, when you were at the séance.",
           "If anyone mentions digitalis, explain that you gave your last dose to a patient yesterday."
         ],
@@ -201,7 +201,7 @@
         ],
         "objectives": [
           "Find out who really gets the money under the new will.",
-          "Keep the stolen cash a secret.",
+          { "text": "Keep the stolen cash a secret.", "check": "keepsSecret", "about": ["violet-barn"] },
           "Learn the truth about how your mother died."
         ],
         "knows": [
@@ -252,7 +252,7 @@
         ],
         "objectives": [
           "Get hold of the shipping ledger before anyone reads it.",
-          "Protect Evelyn from suspicion.",
+          { "text": "Protect Evelyn from suspicion.", "check": "notAccused", "about": ["evelyn"] },
           "Explain why your cufflink was in the study."
         ],
         "knows": [
@@ -302,7 +302,7 @@
           }
         ],
         "objectives": [
-          "Keep your true identity secret.",
+          { "text": "Keep your true identity secret.", "check": "keepsSecret", "about": ["zelda-fraud"] },
           "Find out whose confession Reginald wanted.",
           "Deliver at least one spooky 'message from beyond' to the group."
         ],
@@ -353,7 +353,7 @@
           }
         ],
         "objectives": [
-          "Protect your nephew.",
+          { "text": "Protect your nephew.", "check": "keepsSecret", "about": ["omalley-nephew"] },
           "Find out who moved the port decanter from your serving hatch.",
           "Spread at least two juicy pieces of gossip."
         ],

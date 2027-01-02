@@ -52,9 +52,9 @@
       "private": {
         "backstory": "YOU ARE THE MURDERER. You married Reginald for security and found a gilded cage. You love Captain Jack Rafferty, and this week Reginald found out: about Jack, and about the cheque you forged. Tomorrow's new will leaves you an annuity only if you leave Blackwood Manor forever and never see Jack again. At the séance, when the storm cut the lights at 9:52, you slipped your hand from Madame Zelda's, crept to the study where Reginald was dozing after his heart drops, and smothered him with a cushion. Then you staged the scene like a music-hall set: a blow with the candlestick, the clock wound back to 9:47. Stay gracious. Point everyone at the doctor.",
         "objectives": [
-          "Do not get caught. Insist you held hands at the séance all evening.",
-          "Steer suspicion to Dr. Finch (the decanter, the digitalis, the cold hand) and to Hargrove (the fingerprints).",
-          "Keep Jack Rafferty out of it. He knows nothing."
+          { "text": "Do not get caught. Insist you held hands at the séance all evening.", "check": "notCaught" },
+          { "text": "Steer suspicion to Dr. Finch (the decanter, the digitalis, the cold hand) and to Hargrove (the fingerprints).", "check": "accused", "about": ["finch", "hargrove"] },
+          { "text": "Keep Jack Rafferty out of it. He knows nothing.", "check": "notAccused", "about": ["rafferty"] }
         ],
         "knows": [
           "Reginald quarrelled with Dr. Finch in the study before dinner. You heard Reginald shout, 'Margaret deserved better than you!'",
@@ -66,9 +66,9 @@
       "private": {
         "backstory": "You did NOT kill Reginald, but you have every reason to look as if you did. Fifteen years ago you arrived drunk at the bedside of Margaret, the first Lady Blackwood, and fumbled a dose. Reginald found your old letter admitting it and has been tormenting you with it. Tonight, as his physician, you served him his usual heart drops (digitalis) in his port at 9:15. Now he is dead, and every clue that mentions medicine will point at you.",
         "objectives": [
-          "Prove you never left the séance table.",
-          "Keep the truth about Margaret's death buried if you possibly can.",
-          "Find out who really killed Reginald before the police arrive and find your letter."
+          { "text": "Prove you never left the séance table.", "check": "notAccused", "about": ["finch"] },
+          { "text": "Keep the truth about Margaret's death buried if you possibly can.", "check": "keepsSecret", "about": ["finch-margaret"] },
+          { "text": "Find out who really killed Reginald before the police arrive and find your letter.", "check": "namesKiller" }
         ],
         "knows": [
           "Captain Rafferty and Reginald argued about money in the study at 8:30.",

@@ -88,9 +88,9 @@
       "private": {
         "backstory": "YOU ARE THE MURDERER. Six years ago a patient died on your operating table and you were struck off in Brussels. Cornelius Vane found out, and he's taken five hundred pounds a month from you ever since. Tonight at dinner he said: pay in Istanbul, or he'd wire Brussels. You told him, 'Sleep well tonight, Monsieur Vane.' At half past twelve he asked for 'a big one tonight, Doctor; I want to sleep like the dead.' You gave him four ampoules of morphine instead of one. It works slowly: he was still well enough to lock himself in at a quarter to one. You threw the broken ampoules in the corridor bin on your way back.",
         "objectives": [
-          "Don't get caught. The door was chained from inside: let them chase the roof, the countess and her connecting door.",
+          { "text": "Don't get caught. The door was chained from inside: let them chase the roof, the countess and her connecting door.", "check": "notCaught" },
           "Nobody must count the ampoules in your bag.",
-          "Keep your past buried. If it comes out, you'll hang for this."
+          { "text": "Keep your past buried. If it comes out, you'll hang for this.", "check": "keepsSecret", "about": ["doctor-struck"] }
         ],
         "knows": [
           "Four ampoules of morphine will stop a man's breathing in half an hour or so. He'll feel hot and stifled first.",
@@ -107,7 +107,7 @@
       "private": {
         "backstory": "The Volkov emerald belonged to your family for two hundred years, until the Bolsheviks took it and sold it for nothing to Cornelius Vane. Tonight he told you the price to buy it back was your pride, and that he'd unbolt the connecting door at one o'clock so you could come and beg. At one you swallowed your pride and knocked softly on that door, whispering his name. It was bolted on his side, and all you heard through it was his slow, heavy snoring. You went back to bed, humiliated. You did not kill him. But you had every reason to.",
         "objectives": [
-          "Clear your name. Wanting a man dead is not the same as killing him.",
+          { "text": "Clear your name. Wanting a man dead is not the same as killing him.", "check": "notAccused", "about": ["countess"] },
           "Find the Volkov emerald: it's yours by right.",
           "Don't let anyone learn you knocked on that door at one."
         ],

@@ -88,7 +88,7 @@
       "private": {
         "backstory": "YOU ARE THE MURDERER. You and Walt divorced in 1979, but his hundred-thousand-dollar life insurance policy still names you. Tonight he told you he'd cancel it on Monday, and your job with it. At a quarter to eleven, in the boathouse, you didn't give him twenty units of insulin. You gave him three hundred, from three vials, and stayed to watch him start to sweat. You threw the empty vials in the infirmary sharps bin. At ten to midnight you took the burlap mask from the unlocked crafts cabin and left it on the dock, so everyone would blame the legend.",
         "objectives": [
-          "Don't get caught. Point everyone at Dana (she was soaked and furious) or at the legend.",
+          { "text": "Don't get caught. Point everyone at Dana (she was soaked and furious) or at the legend.", "check": "notCaught" },
           "Nobody must count the vials in Walt's kit, or look in the sharps bin.",
           "Collect on the policy, if you can."
         ],
@@ -107,9 +107,9 @@
       "private": {
         "backstory": "In the summer of 1962 a boy called Tommy Vail drowned in Blackwater Lake while the lifeguard on duty, your father Ed Reyes, slept at his post. Walt kept the report in his safe for twenty-two years, and tonight he told you it was going to the Vail family's lawyer on Monday. At a quarter past eleven, tying up the canoes in the storm, you looked into the boathouse. You were furious, and you'd have said something you'd regret. You did not kill him. But you have the best reason of anyone to hate him, and you snagged your red jacket on a nail on the dock.",
         "objectives": [
-          "Clear your name without anyone reading the 1962 report.",
-          "Protect your father.",
-          "Find out who really killed Walt."
+          { "text": "Clear your name without anyone reading the 1962 report.", "check": "notAccused", "about": ["dana"] },
+          { "text": "Protect your father.", "check": "keepsSecret", "about": ["dana-father"] },
+          { "text": "Find out who really killed Walt.", "check": "namesKiller" }
         ],
         "knows": [
           "Walt is diabetic. Nurse Brenda gives him his insulin shot every night at a quarter to eleven.",

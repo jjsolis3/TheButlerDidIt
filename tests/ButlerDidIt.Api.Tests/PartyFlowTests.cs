@@ -127,6 +127,36 @@ public class PartyFlowTests(ApiFactory app) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Guests_vote_from_their_phones_on_each_other_s_goals_and_the_scores_wait_for_it()
+    {
+        var (_, cookie, party) = await CreatePartyAsync();
+        var phones = new List<(Guid SeatId, Microsoft.AspNetCore.SignalR.Client.HubConnection Hub)>();
+        foreach (var name in new[] { "Alice", "Bob", "Cara" })
+        {
+            var joined = await JoinAsync(party.Code, name);
+            phones.Add((joined.SeatId, await app.ConnectAsync(joined.Token)));
+        }
+        await using var stage = await app.ConnectAsync(cookie: cookie);
+        await stage.InvokeAsync("StartGame", party.Code);
+        async Task<StageView> Tv() => await stage.InvokeAsync<StageView>("WatchParty", party.Code);
+        while ((await Tv()).Phase != Phase.Goals) await stage.InvokeAsync("Advance", party.Code);
+
+        var onStage = (await Tv()).Goals!;
+        var goal = onStage.Goals.Select((g, i) => (g, i)).First(x => x.g.ByTable).i;
+        var voters = phones.Where(p => p.SeatId != onStage.SeatId).ToList();
+        foreach (var (_, hub) in voters) await hub.InvokeAsync("CastGoalVote", onStage.SeatId, goal, true);
+        Assert.True((await Tv()).Goals!.Goals[goal].Done);
+        Assert.True((await voters[0].Hub.InvokeAsync<PlayerView>("JoinSeat")).GoalBallot![goal]);
+
+        var own = await Assert.ThrowsAsync<HubException>(() => phones.Single(p => p.SeatId == onStage.SeatId).Hub.InvokeAsync("CastGoalVote", onStage.SeatId, goal, true));
+        Assert.Contains("your own goals", own.Message);
+        Assert.Empty((await Tv()).Reveal!.Scores);
+        while ((await Tv()).Phase != Phase.Awards) await stage.InvokeAsync("Advance", party.Code);
+        Assert.Contains((await Tv()).Reveal!.Scores.Single(l => l.SeatId == onStage.SeatId).Breakdown, b => b.StartsWith("Pulled off"));
+        foreach (var (_, hub) in phones) await hub.DisposeAsync();
+    }
+
+    [Fact]
     public async Task A_late_guest_takes_over_a_narrators_character_until_the_accusations_begin()
     {
         var (_, cookie, party) = await CreatePartyAsync();

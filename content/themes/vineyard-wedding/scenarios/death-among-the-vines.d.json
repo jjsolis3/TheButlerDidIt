@@ -84,8 +84,8 @@
       "private": {
         "backstory": "YOU ARE THE MURDERER. Your father made his blessing conditional: sign over your share of the vineyard, or there's no wedding money and no villa. After the toast he took the contract to the library and sent for you: sign tonight, or Sofia learns about you and Chiara. At twenty-five past twelve you left Tommy on the terrace ('I'll settle it, one way or another'; he promised to say you never left). In the library your father shouted, then clutched his chest and reached for the pills on the side table. You picked up the bottle, put it in your pocket, and waited until he was still. You left at ten to one. Hang your jacket somewhere, and never mention the library.",
         "objectives": [
-          "Do not get caught. You were on the terrace with Tommy from eleven until one; Tommy will back you.",
-          "Steer suspicion to Luca (the chalice) and Vittoria (the will, and she hands out his pills every night).",
+          { "text": "Do not get caught. You were on the terrace with Tommy from eleven until one; Tommy will back you.", "check": "notCaught" },
+          { "text": "Steer suspicion to Luca (the chalice) and Vittoria (the will, and she hands out his pills every night).", "check": "accused", "about": ["luca", "vittoria"] },
           "Get rid of the pill bottle in your jacket pocket before anyone looks."
         ],
         "knows": [
@@ -104,9 +104,9 @@
       "private": {
         "backstory": "You are really Luca Ferrante. Twenty years ago Aldo Moretti sold fake vintages under his own label and, when he was caught, blamed your father. The Ferrante vineyard was ruined. You took this job to get close to Aldo and make him pay, but when the moment came you couldn't do it. Instead you've been quietly swapping his precious bottles for cheap wine and selling the real ones. At half past eleven you borrowed the pruning gloves to cut roses for the bridal table. You did NOT kill Aldo, but if anyone learns your real name, you're the obvious suspect.",
         "objectives": [
-          "Keep your real name secret.",
-          "Keep the bottle-swapping quiet.",
-          "Find out who really killed Aldo. Justice for your father should be a trial, not a poisoning."
+          { "text": "Keep your real name secret.", "check": "keepsSecret", "about": ["luca-ferrante"] },
+          { "text": "Keep the bottle-swapping quiet.", "check": "keepsSecret", "about": ["luca-bottles"] },
+          { "text": "Find out who really killed Aldo. Justice for your father should be a trial, not a poisoning.", "check": "namesKiller" }
         ],
         "alibi": "From half past eleven I was cutting roses and then in the cellar choosing tomorrow's wines. After the toast I was clearing glasses in the kitchen.",
         "lines": {
@@ -119,7 +119,7 @@
     "tommy": {
       "private": {
         "objectives": [
-          "Nobody finds out about the rings.",
+          { "text": "Nobody finds out about the rings.", "check": "keepsSecret", "about": ["tommy-rings"] },
           "Get free of Aldo's IOU now that he's dead, if you can.",
           "You promised to cover for Marco. Decide whether a promise to a friend is worth more than the truth."
         ],

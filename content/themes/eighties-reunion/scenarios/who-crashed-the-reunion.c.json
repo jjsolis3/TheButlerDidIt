@@ -64,9 +64,9 @@
       "private": {
         "backstory": "YOU DID IT. Before the 1986 championship game you peeked at the other team's playbook. Tonight Principal Plunkett told you he'd found the other coach's letter about it in the time capsule, and at ten he'd set the record straight. You told him, 'Maybe you should sleep on it, Principal.' At ten past eight you went into the kitchen to polish the Victory Cup and borrowed the nurse's key from Dotty's key ring. You took some Sleepy Salts from the nurse's cabinet, stirred them into the Victory Cup of punch, and carried it in at ten to nine, like every reunion. You only meant him to nap through the time capsule. You didn't know how weak his heart was. Now nobody must find out.",
         "objectives": [
-          "Don't get found out. Point everyone at the Volcano Fizz, or at Crystal's cake.",
+          { "text": "Don't get found out. Point everyone at the Volcano Fizz, or at Crystal's cake.", "check": "notCaught" },
           "Get rid of your polishing cloth.",
-          "Keep the championship trophy, and the truth about the playbook, safe."
+          { "text": "Keep the championship trophy, and the truth about the playbook, safe.", "check": "keepsSecret", "about": ["rocky-playbook"] }
         ],
         "knows": [
           "The nurse's Sleepy Salts are a fine green grit that smells of peppermint. Neon Prom Punch is bright blue, and hides it.",
@@ -95,9 +95,9 @@
           }
         ],
         "objectives": [
-          "Clear your name. A scientist's secret is not the same as a culprit's.",
+          { "text": "Clear your name. A scientist's secret is not the same as a culprit's.", "check": "notAccused", "about": ["nina"] },
           "Get your old science-fair notebook out of the time capsule before anyone reads it.",
-          "Find out who really did this."
+          { "text": "Find out who really did this.", "check": "namesKiller" }
         ],
         "knows": [
           "The principal had three treats tonight: your Volcano Fizz, Crystal's cake and Rocky's Victory Cup of punch.",

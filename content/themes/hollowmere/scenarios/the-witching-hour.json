@@ -47,9 +47,9 @@
           }
         ],
         "objectives": [
-          "Don't get caught. Point everyone at the witch: Morgana's poppet and salt are right there.",
+          { "text": "Don't get caught. Point everyone at the witch: Morgana's poppet and salt are right there.", "check": "notCaught" },
           "Nobody must find your ink and your blank old paper in the museum office.",
-          "Protect the Charter's reputation, and the town's."
+          { "text": "Protect the Charter's reputation, and the town's.", "check": "keepsSecret", "about": ["prudence-forgery"] }
         ],
         "knows": [
           "Josiah drinks mulled cider from his pewter flask all evening. Molly at the inn fills it.",
@@ -99,8 +99,8 @@
         ],
         "objectives": [
           "Get the resort approved, now that Josiah's vote is gone.",
-          "Keep the bribes quiet.",
-          "Find out who killed Josiah. It's bad for business."
+          { "text": "Keep the bribes quiet.", "check": "keepsSecret", "about": ["grant-bribe"] },
+          { "text": "Find out who killed Josiah. It's bad for business.", "check": "namesKiller" }
         ],
         "knows": [
           "At a quarter to twelve you knocked on the mill door. It was latched from inside, and nobody answered.",
@@ -149,8 +149,8 @@
           }
         ],
         "objectives": [
-          "Protect the church, and your family's name.",
-          "Find out who killed Josiah.",
+          { "text": "Protect the church, and your family's name.", "check": "keepsSecret", "about": ["ward-judge"] },
+          { "text": "Find out who killed Josiah.", "check": "namesKiller" },
           "Let the past rest, if it will."
         ],
         "knows": [
@@ -201,8 +201,8 @@
         ],
         "objectives": [
           "Clear Abigail Thorne's name.",
-          "Stop this town blaming the witch, again.",
-          "Find out who killed Josiah. He was on your side."
+          { "text": "Stop this town blaming the witch, again.", "check": "notAccused", "about": ["morgana"] },
+          { "text": "Find out who killed Josiah. He was on your side.", "check": "namesKiller" }
         ],
         "knows": [
           "At twenty-five to twelve you took Josiah a sprig of rowan in the mill. He was cheerful, wide awake, and said midnight would be 'a night to remember'.",
@@ -252,7 +252,7 @@
         ],
         "objectives": [
           "Get your bills paid, somehow.",
-          "Find out who killed Josiah.",
+          { "text": "Find out who killed Josiah.", "check": "namesKiller" },
           "Keep the cider flowing. People need something warm tonight."
         ],
         "knows": [
@@ -304,7 +304,7 @@
         "objectives": [
           "Keep your role as the judge.",
           "Find your gavel.",
-          "Solve the mystery. It's the role of a lifetime."
+          { "text": "Solve the mystery. It's the role of a lifetime.", "check": "namesKiller" }
         ],
         "knows": [
           "You lost your gavel at about eleven, on the green. You haven't seen it since.",
@@ -354,8 +354,8 @@
         ],
         "objectives": [
           "Get the story, and get it first.",
-          "Keep the missing six minutes quiet.",
-          "Solve the murder on camera. That's an Emmy."
+          { "text": "Keep the missing six minutes quiet.", "check": "keepsSecret", "about": ["kendra-tape"] },
+          { "text": "Solve the murder on camera. That's an Emmy.", "check": "namesKiller" }
         ],
         "knows": [
           "Your tape shows the mill door: Morgana at 11:35, Prudence at 11:40, Grant at 11:45, the Reverend at 11:50. Then six missing minutes while you changed the tape.",
@@ -404,8 +404,8 @@
           }
         ],
         "objectives": [
-          "Find Josiah's killer. He was your friend.",
-          "Keep the truck quiet.",
+          { "text": "Find Josiah's killer. He was your friend.", "check": "namesKiller" },
+          { "text": "Keep the truck quiet.", "check": "keepsSecret", "about": ["hatch-truck"] },
           "Keep order. This town panics easy."
         ],
         "knows": [

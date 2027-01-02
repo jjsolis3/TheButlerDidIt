@@ -37,6 +37,9 @@ export interface NextAction {
   confirm?: string
 }
 
+/** How many accusations are read out: the steps of the reveal before the suspects, the killer, the explanation and "how close were we?". */
+const accusationSteps = (stage: StageView) => stage.players.filter((p) => p.hasAccused).length
+
 /** The one big "what's next" button for this moment of the evening (see NextButton). */
 export function nextAction(stage: StageView): NextAction | null {
   // From the moment this screen shows: if the TV and the remote are pressed together, the second does nothing.
@@ -62,8 +65,18 @@ export function nextAction(stage: StageView): NextAction | null {
     }
     case 'reveal': {
       const r = stage.reveal!
-      if (r.step === r.stepCount - 1) return advance('On to the awards')
-      return advance(r.step === 0 ? 'Unmask the killer' : 'Continue')
+      if (r.stage === 'accusation') return advance(r.step + 1 < accusationSteps(stage) ? 'Next accusation' : 'Cross off the innocent')
+      if (r.stage === 'suspects') return advance('Unmask the killer')
+      // A mystery can be written without goals, and then the awards come straight after. The server knows; the button says what's true for both.
+      return advance(r.stage === 'howClose' ? 'Settle the scores' : 'Continue')
+    }
+    case 'goals': {
+      const g = stage.goals!
+      const waiting = g.voters - g.voted
+      return advance(
+        g.step + 1 < g.stepCount ? 'Next guest' : 'On to the awards',
+        waiting > 0 ? `${waiting === 1 ? '1 guest is' : `${waiting} guests are`} still voting. Go on anyway?` : undefined,
+      )
     }
     case 'awards':
       return advance('Close voting & announce')

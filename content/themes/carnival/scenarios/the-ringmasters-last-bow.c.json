@@ -56,9 +56,9 @@
       "private": {
         "backstory": "YOU ARE THE MURDERER. Silas has owned your contract since you were sixteen. Tonight he sold it to Barlow's sideshow, 'one bearded lady, contract and costumes, five hundred dollars', and laughed at the nine hundred dollars you and Samson saved to buy your freedom. At ten to twelve, while everyone watched the magic show, you climbed the iron ladder on the back of his red wagon, stuffed your red knitted shawl down the stovepipe, and hooked the back shutter closed from outside. The coal fumes did the rest. At a quarter past twelve you knocked loudly on his door, so someone would remember your 'visit'. At half past you climbed back up, pulled out the shawl, and hid it under a trunk in the sideshow tent.",
         "objectives": [
-          "Don't get caught. Your threat at dinner was public; let them think it was only words.",
-          "Point suspicion at Mysterio (his impossible alibi) and Bingo (his siphon on the desk).",
-          "Keep Samson out of it. He knows nothing, and he must go on knowing nothing."
+          { "text": "Don't get caught. Your threat at dinner was public; let them think it was only words.", "check": "notCaught" },
+          { "text": "Point suspicion at Mysterio (his impossible alibi) and Bingo (his siphon on the desk).", "check": "accused", "about": ["mysterio", "bingo"] },
+          { "text": "Keep Samson out of it. He knows nothing, and he must go on knowing nothing.", "check": "notAccused", "about": ["samson"] }
         ],
         "knows": [
           "Coal fumes have no smell you'd notice in a smoky wagon, and they send a man to sleep for good.",
@@ -75,9 +75,9 @@
       "private": {
         "backstory": "For twelve years your Vanishing Cabinet has sold Silas Crane's tickets. Last month Silas sold its secret, the trapdoor and the mirrors, to Barlow Brothers for two thousand dollars, and tonight he told you you're finished after Sunday. You could have killed him. You didn't. During the trick you did what you always do: dropped through the trapdoor and crouched in the dust under the stage for ten minutes, breathing sawdust, until it was time to reappear. Your real dagger isn't in its case because you pawned it in Dayton last month to pay the rent. You'd rather die than admit either of those things.",
         "objectives": [
-          "Protect the secret of the cabinet. The trapdoor is your whole career.",
+          { "text": "Protect the secret of the cabinet. The trapdoor is your whole career.", "check": "keepsSecret", "about": ["mysterio-trapdoor"] },
           "Don't let anyone learn you pawned the real dagger.",
-          "Find out who really killed Silas, before your 'impossible' alibi starts looking suspicious."
+          { "text": "Find out who really killed Silas, before your 'impossible' alibi starts looking suspicious.", "check": "namesKiller" }
         ],
         "knows": [
           "Silas always drinks a glass of seltzer with his ulcer powder after the show. Bingo fills the siphon.",

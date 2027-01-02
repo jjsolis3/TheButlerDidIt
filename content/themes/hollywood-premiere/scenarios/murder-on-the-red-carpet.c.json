@@ -88,7 +88,7 @@
       "private": {
         "backstory": "YOU ARE THE MURDERER. Rex Hartley had a folder of sworn statements from six stars: your column invented stories, and you took money to keep others out. On Monday it was going to the Times, and you'd be finished. You told him you'd make sure he 'got a good night's sleep'. You can't sleep without your Seconal. Before your 'interview' at nine you crushed a whole bottle into a twist of paper. You poured Rex a glass of champagne with the powder in it, and he drank it laughing. At four minutes past nine you left, slipping the empty pill bottle into your bag.",
         "objectives": [
-          "Don't get caught. Point everyone at the award on the floor (Dolores was the last visitor) or Victor's lights.",
+          { "text": "Don't get caught. Point everyone at the award on the floor (Dolores was the last visitor) or Victor's lights.", "check": "notCaught" },
           "Get rid of the pill bottle in your bag.",
           "Find Rex's folder and destroy it."
         ],
@@ -107,9 +107,9 @@
       "private": {
         "backstory": "Four years ago, before anyone knew your name, you married Rex Hartley in Tijuana, and neither of you ever got a divorce. Now you're engaged to Sol Mandel's son, and tonight Rex said the newspapers would have your marriage certificate on Monday unless you broke it off. At half past nine you went to his dressing room to beg. He was yawning and slurring, sprawled in his chair. I thought he was drunk. You told him, 'Over my dead body, Rex. Or yours,' and walked out at twenty-five to ten, crying. You did not kill him. But you said it.",
         "objectives": [
-          "Clear your name without anyone learning about Tijuana.",
+          { "text": "Clear your name without anyone learning about Tijuana.", "check": "notAccused", "about": ["dolores"] },
           "Find the marriage certificate before the police do.",
-          "Keep your engagement, and your career, alive."
+          { "text": "Keep your engagement, and your career, alive.", "check": "keepsSecret", "about": ["dolores-married"] }
         ],
         "lines": {
           "act3": [

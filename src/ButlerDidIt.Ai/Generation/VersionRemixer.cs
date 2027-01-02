@@ -124,6 +124,7 @@ public sealed class VersionRemixer(AiGateway ai)
             return (null, [ex.Message]);
         }
 
+        ScenarioValidator.RepairGoals(version);
         errors.AddRange(ScenarioValidator.Validate(version));
         if (version.Solution.MurdererId != killerId)
             errors.Add($"The solution's murdererId must be \"{killerId}\", not \"{version.Solution.MurdererId}\".");
@@ -165,6 +166,7 @@ public sealed class VersionRemixer(AiGateway ai)
               {{(killer.Required ? "" : "Also set \"required\": true for them.")}}
             - {{oldKiller?.Name ?? "The old killer"}} is now innocent: rewrite their backstory (no "YOU ARE THE MURDERER"), but leave
               them something that looks suspicious.
+            - {{MysteryGenerator.GoalFormat}} Give both of them new objectives to match.
             - Clues must be FAIR: at least {{ScenarioValidator.MinCluesAgainstMurderer}} genuine clues ("redHerring": false) point to "{{killer.Id}}",
               spread over the acts, with the decisive one in the final act. Clues that pointed to the old killer must be
               rewritten, re-aimed or turned into red herrings. Keep suspicion on at least 2 innocent suspects.

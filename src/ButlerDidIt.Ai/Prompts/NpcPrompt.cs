@@ -50,7 +50,7 @@ public static class NpcPrompt
                 sb.AppendLine($"- {s.Text}{(revealed ? " (already public, so you can't deny it)" : "")}");
             }
         }
-        if (p.Objectives.Count > 0) sb.AppendLine("Your goals tonight: " + string.Join(" ", p.Objectives));
+        if (p.Objectives.Count > 0) sb.AppendLine("Your goals tonight: " + string.Join(" ", p.Objectives.Select(o => o.Text)));
 
         if (isMurderer)
         {

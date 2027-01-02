@@ -52,7 +52,7 @@
       "private": {
         "backstory": "YOU DID IT. The captain promised you a ship of your own for ten years, and tonight he told you you'd never have one. You didn't want to hurt him. You only wanted him to sleep through tomorrow's sailing so you could take the Salty Maiden out and prove you're the better captain. At half past ten you took him his bedtime biscuit, sprinkled with a whole pouch of Skull Rock sleepy-moss. His weak heart couldn't take it. Now keep your head. Point everyone at the Quartermaster: he's a thief, after all.",
         "objectives": [
-          "Don't get caught. Point suspicion at Flint (the map, the boot prints) and at Cookie (the cocoa).",
+          { "text": "Don't get caught. Point suspicion at Flint (the map, the boot prints) and at Cookie (the cocoa).", "check": "notCaught" },
           "Keep the sleepy-moss pouch out of sight.",
           "Get the crew to accept you as the next captain."
         ],
@@ -67,9 +67,9 @@
       "private": {
         "backstory": "For years you have shaved a coin or two off every crew member's share and buried your stash under the tall palm. This week the captain checked your sums and said you'd be marooned on Skull Rock after the feast. So at half past eleven you crept into his cabin to steal the second half of the treasure map. He was so still in his chair you thought he was fast asleep. You took the map and buried it with your stash. You did NOT hurt the captain, but if anyone finds that map, they'll think you did.",
         "objectives": [
-          "Keep your stash and the stolen map hidden.",
-          "Prove you never harmed the captain: you only stole from him.",
-          "Find out who really did it, before the crew blames you."
+          { "text": "Keep your stash and the stolen map hidden.", "check": "keepsSecret", "about": ["flint-stash"] },
+          { "text": "Prove you never harmed the captain: you only stole from him.", "check": "notAccused", "about": ["flint"] },
+          { "text": "Find out who really did it, before the crew blames you.", "check": "namesKiller" }
         ],
         "alibi": "At ten I was in the storeroom counting shares with Mr. Ledger. From half past ten I led the sea shanties at the bonfire, apart from a quick walk at half past eleven.",
         "lines": {

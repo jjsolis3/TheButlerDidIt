@@ -2,7 +2,7 @@
 // The server sends camelCase property names and enum values as camelCase strings.
 // If you add a field in C#, add it here too.
 
-export type Phase = 'lobby' | 'castReveal' | 'prologue' | 'act' | 'accusation' | 'reveal' | 'awards' | 'finished'
+export type Phase = 'lobby' | 'castReveal' | 'prologue' | 'act' | 'accusation' | 'reveal' | 'goals' | 'awards' | 'finished'
 export type ActStep = 'cinematic' | 'mingle'
 export type CueType = 'narration' | 'image' | 'music' | 'sfx' | 'video' | 'line' | 'toast'
 export type PartyMode = 'sharedScreen' | 'remote' | 'passAndPlay'
@@ -125,6 +125,7 @@ export interface ScoreLine {
 export interface GuessView {
   playerName: string
   characterName: string | null
+  suspectId: string | null
   suspectName: string | null
   motive: string | null
   method: string | null
@@ -132,19 +133,60 @@ export interface GuessView {
   verdict: string | null
 }
 
+/** What a step of the reveal shows. Mirrors RevealStage in RevealPlan.cs. */
+export type RevealStage = 'accusation' | 'suspects' | 'killer' | 'explanation' | 'howClose'
+
 export interface RevealView {
   step: number
   stepCount: number
+  stage: RevealStage
+  /** The accusations read out so far, the latest last. Once they're all out, also the guests who accused nobody. */
   guesses: GuessView[]
+  /** The innocent, in the order they're crossed off. Only while the suspects are on the screen. */
+  crossedOff: string[]
   murdererId: string | null
   murdererName: string | null
   motive: string | null
   method: string | null
   explanation: string[]
   timeline: TimelineEntry[]
+  close: CloseView | null
+  /** Empty until the goals round is over: goals are points too. */
   scores: ScoreLine[]
   /** The Inspector is still writing the verdicts. */
   verdictsPending: boolean
+}
+
+/** "How close were we?": whom each guest had in mind at the end of each act, and in the end. Ids of characters. */
+export interface CloseView {
+  acts: number
+  rows: { playerName: string; isKiller: boolean; suspects: (string | null)[]; accused: string | null }[]
+}
+
+/** The guest whose goals are on the big screen, and how the vote is going (#184). */
+export interface GoalsView {
+  step: number
+  stepCount: number
+  seatId: string
+  playerName: string
+  characterId: string
+  characterName: string
+  isKiller: boolean
+  goals: GoalView[]
+  voted: number
+  /** 0 when the game decided every goal by itself. */
+  voters: number
+}
+
+export interface GoalView {
+  text: string
+  /** null while the table hasn't said anything yet. */
+  done: boolean | null
+  byTable: boolean
+  yes: number
+  no: number
+  /** The game's reason, when it decided by itself. */
+  why: string | null
 }
 
 export interface AwardOption {
@@ -189,6 +231,7 @@ export interface StageView {
   feed: FeedItem[]
   accusation: { submitted: number; total: number } | null
   reveal: RevealView | null
+  goals: GoalsView | null
   awards: AwardsView | null
   ai: AiFeatures
   interrogations: InterrogationView[]
@@ -251,6 +294,8 @@ export interface DossierSecret {
   id: string
   text: string
   revealed: boolean
+  /** Telling everybody loses a goal, and with it a point. */
+  costsGoal: boolean
 }
 
 export interface Dossier {
@@ -259,7 +304,8 @@ export interface Dossier {
   isMurderer: boolean
   backstory: string | null
   alibi: string | null
-  objectives: string[]
+  /** A goal, and in words how it will be decided. */
+  objectives: { text: string; rule: string }[]
   knows: string[]
   secrets: DossierSecret[]
   lockedSecrets: number
@@ -309,6 +355,8 @@ export interface PlayerView {
     methods: Option[]
     current: AccusationEntry | null
   } | null
+  /** This guest's votes on the goals on the big screen: null where they haven't said. null altogether when there's nothing to vote on. */
+  goalBallot: (boolean | null)[] | null
   awardBallot: {
     awards: AwardOption[]
     nominees: Option[]
@@ -889,6 +937,8 @@ export interface RecapCharacter {
   isNpc: boolean
   isMurderer: boolean
   secrets: string[]
+  /** Empty for the narrator's characters, and for evenings from before goals counted. */
+  goals: GoalView[]
 }
 
 export interface RecapPage {

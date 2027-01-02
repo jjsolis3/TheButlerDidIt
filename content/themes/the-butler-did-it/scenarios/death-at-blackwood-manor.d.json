@@ -56,8 +56,8 @@
       "private": {
         "backstory": "YOU ARE THE MURDERER. You want to be the first woman to fly solo to India, and tonight's new will cuts you off without a penny unless you marry Percy and give up flying. At twenty to ten, with everyone at the séance, you went to the study to beg for your engine money one last time. Father laughed and said your aeroplane goes for scrap on Monday. You snatched up the brass letter-opener shaped like a propeller blade (your own birthday present to him) and struck. The clock was knocked in the struggle and stopped at 9:47. You ran through the rain to the barn, dropped the blade into the bucket of engine oil, scrubbed your hands in the horse trough, and took the cash from his strongbox. Say you were in your room with a headache. Point everyone at the doctor.",
         "objectives": [
-          "Do not get caught. You were in your room with a headache all evening.",
-          "Steer suspicion to Dr. Finch (the decanter, the digitalis, the old scandal) and to Hargrove (his fingerprints on the candlestick).",
+          { "text": "Do not get caught. You were in your room with a headache all evening.", "check": "notCaught" },
+          { "text": "Steer suspicion to Dr. Finch (the decanter, the digitalis, the old scandal) and to Hargrove (his fingerprints on the candlestick).", "check": "accused", "about": ["finch", "hargrove"] },
           "Keep Percy quiet. He saw more than he should have."
         ],
         "knows": [
@@ -75,9 +75,9 @@
       "private": {
         "backstory": "You did NOT kill Reginald, but you have every reason to look as if you did. Fifteen years ago you arrived drunk at the bedside of Margaret, the first Lady Blackwood, and fumbled a dose. Reginald found your old letter admitting it and has been tormenting you with it. Tonight, as his physician, you served him his usual heart drops (digitalis) in his port at 9:15. Now he is dead, and every clue that mentions medicine will point at you.",
         "objectives": [
-          "Prove you never left the séance table.",
-          "Keep the truth about Margaret's death buried if you possibly can.",
-          "Find out who really killed Reginald before the police arrive and find your letter."
+          { "text": "Prove you never left the séance table.", "check": "notAccused", "about": ["finch"] },
+          { "text": "Keep the truth about Margaret's death buried if you possibly can.", "check": "keepsSecret", "about": ["finch-margaret"] },
+          { "text": "Find out who really killed Reginald before the police arrive and find your letter.", "check": "namesKiller" }
         ],
         "alibi": "I was at the séance from 9:30 until ten, holding hands with Lady Evelyn and Madame Zelda. I never let go.",
         "lines": {

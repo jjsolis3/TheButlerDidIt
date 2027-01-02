@@ -63,6 +63,7 @@ public static class ScenarioValidator
             {
                 Check(actIds.Contains(actId), $"Character '{c.Id}' has lines for unknown act '{actId}'.");
             }
+            errors.AddRange(GoalProblems(s, c));
         }
 
         foreach (var clue in s.Clues)
@@ -115,6 +116,57 @@ public static class ScenarioValidator
         }
 
         return errors;
+    }
+
+    /// <summary>A goal the game decides has to be one it can decide: about somebody who exists, and for the right person.</summary>
+    private static IEnumerable<string> GoalProblems(Scenario s, Character c)
+    {
+        // A killer who doesn't know it looks for the killer like everybody else, and must not be told otherwise by a goal.
+        var knowsTheyDidIt = s.MurdererKnows && c.Id == s.Solution.MurdererId;
+        foreach (var goal in c.Private.Objectives)
+        {
+            var which = $"A goal of '{c.Id}' (\"{goal.Text}\")";
+            if (string.IsNullOrWhiteSpace(goal.Text)) yield return $"Character '{c.Id}' has an empty goal.";
+            switch (goal.Check)
+            {
+                case GoalCheck.NamesKiller when knowsTheyDidIt:
+                    yield return $"{which} is to name the killer, but they are the killer.";
+                    break;
+                case GoalCheck.NotCaught when !knowsTheyDidIt:
+                    yield return $"{which} is not to be caught, but they aren't the killer, or don't know it.";
+                    break;
+                case GoalCheck.KeepsSecret or GoalCheck.Accused or GoalCheck.NotAccused when goal.About.Count == 0:
+                    yield return $"{which} doesn't say what it's about.";
+                    break;
+                case GoalCheck.KeepsSecret:
+                    foreach (var id in goal.About.Where(id => c.Private.Secrets.All(x => x.Id != id)))
+                        yield return $"{which} is about the secret '{id}', which isn't one of theirs.";
+                    break;
+                case GoalCheck.Accused or GoalCheck.NotAccused:
+                    foreach (var id in goal.About.Where(id => s.FindCharacter(id) is null))
+                        yield return $"{which} is about '{id}', who isn't a character.";
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// For stories an AI wrote: a goal whose check names a secret or a character that doesn't exist goes to the table's vote
+    /// instead. The goal itself is fine, and it isn't worth writing the whole mystery again for. A goal that makes no sense
+    /// for its character (an innocent who mustn't be caught) is left for <see cref="Validate"/> to send back.
+    /// </summary>
+    public static void RepairGoals(Scenario s)
+    {
+        foreach (var c in s.Characters)
+        {
+            for (var i = 0; i < c.Private.Objectives.Count; i++)
+            {
+                var goal = c.Private.Objectives[i];
+                var known = goal.Check == GoalCheck.KeepsSecret ? c.Private.Secrets.Select(x => x.Id) : s.Characters.Select(x => x.Id);
+                if (goal.Check is GoalCheck.KeepsSecret or GoalCheck.Accused or GoalCheck.NotAccused && (goal.About.Count == 0 || goal.About.Except(known).Any()))
+                    c.Private.Objectives[i] = goal.Text;
+            }
+        }
     }
 
     private static readonly string[] AlcoholWords = ["wine", "rum", "beer", "gin", "whisky", "whiskey", "vodka", "brandy", "grog", "cocktail", "drunk", "booze"];

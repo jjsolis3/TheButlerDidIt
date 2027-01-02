@@ -92,7 +92,7 @@
       "private": {
         "backstory": "YOU ARE THE MURDERER. Rex Hartley was getting you thrown off 'Desert Kings II' so he could direct it himself. You told him he'd be 'lit up like a Christmas tree' for that. Before you were a director you were a studio electrician for ten years. At twenty to nine you asked the stage electrician which circuit fed Rex's dressing room. At a quarter to nine you went in to 'check the lights', spliced a length of brown flex behind the mirror so that its metal frame was live, and switched the lights off. Rex always does his own makeup at twenty to ten. You went up to the projection booth and waited.",
         "objectives": [
-          "Don't get caught. Point everyone at the award on the floor (Dolores was the last visitor) or Gloria's champagne.",
+          { "text": "Don't get caught. Point everyone at the award on the floor (Dolores was the last visitor) or Gloria's champagne.", "check": "notCaught" },
           "Get rid of the brown flex in your tool roll.",
           "Keep your picture, and your career."
         ],
@@ -111,9 +111,9 @@
       "private": {
         "backstory": "Four years ago, before anyone knew your name, you married Rex Hartley in Tijuana, and neither of you ever got a divorce. Now you're engaged to Sol Mandel's son, and tonight Rex said the newspapers would have your marriage certificate on Monday unless you broke it off. At half past nine you went to his dressing room to beg. He was sitting in the dark, his mirror lights off: 'saving them for my makeup at twenty to ten,' he said. You told him, 'Over my dead body, Rex. Or yours,' and walked out at twenty-five to ten, crying. You did not kill him. But you said it.",
         "objectives": [
-          "Clear your name without anyone learning about Tijuana.",
+          { "text": "Clear your name without anyone learning about Tijuana.", "check": "notAccused", "about": ["dolores"] },
           "Find the marriage certificate before the police do.",
-          "Keep your engagement, and your career, alive."
+          { "text": "Keep your engagement, and your career, alive.", "check": "keepsSecret", "about": ["dolores-married"] }
         ],
         "lines": {
           "act3": [

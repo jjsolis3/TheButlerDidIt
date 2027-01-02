@@ -92,9 +92,9 @@
       "private": {
         "backstory": "YOU ARE THE MURDERER. Ten years ago Cornelius Vane ruined your father's firm, Marlow and Sons, and your father shot himself. You changed your name and became Vane's secretary. Tonight at dinner you saw him take your father's photograph out of your handbag and smile. You knew he'd use it. You develop your own photographs, and your kit includes a tin of potassium cyanide. At ten past twelve, in the dining-car pantry, you filled his brandy flask and stirred in the cyanide through a little silver funnel. At a quarter past you carried it in. He always has his nightcap at one.",
         "objectives": [
-          "Don't get caught. The door was chained from inside: let them chase the countess and her connecting door, or the doctor's needle.",
+          { "text": "Don't get caught. The door was chained from inside: let them chase the countess and her connecting door, or the doctor's needle.", "check": "notCaught" },
           "Get rid of the funnel and the tin in your valise.",
-          "Keep your real name secret."
+          { "text": "Keep your real name secret.", "check": "keepsSecret", "about": ["edith-father"] }
         ],
         "knows": [
           "Cyanide smells faintly of bitter almonds. Good brandy hides most of it.",
@@ -111,7 +111,7 @@
       "private": {
         "backstory": "The Volkov emerald belonged to your family for two hundred years, until the Bolsheviks took it and sold it for nothing to Cornelius Vane. Tonight he told you the price to buy it back was your pride, and that he'd unbolt the connecting door at one o'clock so you could come and beg. At one you swallowed your pride and knocked softly on that door, whispering his name. It was bolted on his side, and there was no answer at all: only silence, and an icy draught under the door. You went back to bed, humiliated. You did not kill him. But you had every reason to.",
         "objectives": [
-          "Clear your name. Wanting a man dead is not the same as killing him.",
+          { "text": "Clear your name. Wanting a man dead is not the same as killing him.", "check": "notAccused", "about": ["countess"] },
           "Find the Volkov emerald: it's yours by right.",
           "Don't let anyone learn you knocked on that door at one."
         ],

@@ -153,7 +153,7 @@ public static class PartyKit
                             col.Item().Background(Colors.Red.Lighten4).Padding(8).Text("YOU ARE THE MURDERER. Keep it to yourself.").Bold().FontColor(Colors.Red.Darken3);
                         Section(col, "Who you are", c.Private.Backstory);
                         Section(col, "Your alibi", c.Private.Alibi);
-                        List(col, "Your goals tonight", c.Private.Objectives);
+                        List(col, "Your goals tonight (a point for each one you pull off)", c.Private.Objectives.Select(g => $"{g.Text} ({Goals.Rule(scenario, c, g)})"));
                         List(col, "What you know", c.Private.Knows);
 
                         var byAct = c.Private.Secrets.GroupBy(x => x.UnlockAct).OrderBy(g => g.Key);

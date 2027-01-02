@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { AddSeat } from '../components/AddSeat'
 import { CuePlayer } from '../components/CuePlayer'
@@ -10,6 +10,7 @@ import { NextButton } from '../components/NextButton'
 import { CheerBar, CheerOverlay } from '../components/Cheers'
 import { Portrait } from '../components/Portrait'
 import { PeopleAsking, PeoplePanel } from '../components/PeoplePanel'
+import { GoalsView, RevealView, Scores } from '../components/Reveal'
 import { RecapShare } from '../components/RecapShare'
 import { ClueCard, Countdown, FeedToasts, QrCode } from '../components/Scene'
 import { Button, ErrorText, StatusPill } from '../components/ui'
@@ -25,6 +26,7 @@ import { UnsupportedGame } from '../components/UnsupportedGame'
 import { EscapeStage } from '../escape/EscapeStage'
 import { ParlorStage } from '../parlor/ParlorStage'
 import { seats, type WatchingAs } from '../lib/seats'
+import type { Atmosphere } from '../lib/sound'
 import { narrator } from '../lib/speech'
 import { useThemePalette, useThemes } from '../lib/theme'
 import { useBackgroundMusic } from '../lib/useBackgroundMusic'
@@ -219,6 +221,7 @@ export function StageScreen({ info, token, watcher }: { info: PartyInfo; token?:
                 selfies={selfies}
                 onSelfies={setSelfies}
                 onBegin={begin}
+                sounds={sounds}
               />
             )
             // Keyed on the phase, so a new phase measures afresh rather than starting at the last one's scale.
@@ -309,6 +312,7 @@ function PhaseView({
   selfies,
   onSelfies,
   onBegin,
+  sounds,
 }: {
   stage: StageView
   info: PartyInfo
@@ -322,6 +326,8 @@ function PhaseView({
   selfies: boolean
   onSelfies: (allowed: boolean) => void
   onBegin: () => void
+  /** For the one-off sounds of the reveal. */
+  sounds: Atmosphere
 }) {
   switch (stage.phase) {
     case 'lobby':
@@ -350,7 +356,9 @@ function PhaseView({
     case 'accusation':
       return <AccusationView stage={stage} />
     case 'reveal':
-      return <RevealView stage={stage} muted={muted} begun={begun} tv={tv} />
+      return <RevealView stage={stage} muted={muted} begun={begun} tv={tv} sounds={sounds} />
+    case 'goals':
+      return <GoalsView stage={stage} tv={tv} />
     case 'awards':
       return <AwardsView stage={stage} tv={tv} />
     case 'finished': {
@@ -769,178 +777,20 @@ function AccusationView({ stage }: { stage: StageView }) {
   )
 }
 
-function RevealView({ stage, muted, begun, tv }: { stage: StageView; muted: boolean; begun: boolean; tv: boolean }) {
-  const r = stage.reveal!
-  const final = r.step === r.stepCount - 1
-  const murderer = stage.cast.find((c) => c.characterId === r.murdererId)
-
-  // Read each new part of the reveal aloud as the host steps through it.
-  const toSpeak = useMemo(() => {
-    if (r.step === 1 && r.murdererName) return `The murderer was ${r.murdererName}.`
-    if (r.step >= 2 && !final) return r.explanation[r.explanation.length - 1]
-    return null
-  }, [r.step, r.murdererName, r.explanation, final])
-  useEffect(() => {
-    if (toSpeak && begun && !muted) void narrator.speak(toSpeak)
-    return () => narrator.stop()
-  }, [toSpeak, begun, muted])
-
-  if (final) {
-    const timeline = (
-      <section>
-        <h2 className="font-display mb-3 text-2xl">What really happened</h2>
-        <ol className={`border-l border-accent/50 pl-5 ${tv ? 'space-y-1 text-sm' : 'space-y-2'}`}>
-          {r.timeline.map((t) => (
-            <li key={t.time + t.event}>
-              <span className="font-mono text-accent">{t.time}</span> <span className="text-ink/90">{t.event}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
-    )
-    // On the TV the finale plays beside the scores and the timeline, rather than above them (#129).
-    return tv ? (
-      <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-start gap-8">
-        <CuePlayer cues={stage.cues} runKey="finale" muted={muted} enabled={begun} />
-        <div className="space-y-6">
-          <Scores stage={stage} compact />
-          {timeline}
-        </div>
-      </div>
-    ) : (
-      <div className="space-y-8">
-        <CuePlayer cues={stage.cues} runKey="finale" muted={muted} enabled={begun} />
-        <Scores stage={stage} />
-        {timeline}
-      </div>
-    )
-  }
-
-  return (
-    <div className="space-y-8">
-      {r.step === 0 ? (
-        <section>
-          <h1 className="font-display mb-6 text-center text-4xl">The accusations</h1>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {r.guesses.map((g) => (
-              <div key={g.playerName} className="rounded-xl border border-line bg-surface p-4">
-                <p className="text-sm text-muted">
-                  {g.playerName}
-                  {g.characterName ? ` as ${g.characterName}` : ''} accuses…
-                </p>
-                <p className="font-display mt-1 text-2xl">{g.suspectName ?? 'Nobody'}</p>
-                {g.suspectName && (
-                  <p className="mt-1 text-xs text-muted">
-                    {g.motive}. {g.method}.
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
-          {r.verdictsPending && <p className="candle mt-6 text-center text-muted italic">The Inspector is weighing up your theories…</p>}
-        </section>
-      ) : (
-        <Unmasked stage={stage} murderer={murderer} tv={tv} />
-      )}
-    </div>
-  )
-}
-
-/**
- * The killer unmasked, then the explanation paragraph by paragraph. On the TV (#129) they sit side by side: the killer
- * and who guessed right on the left; the Inspector's verdicts, then the explanation, on the right.
- */
-function Unmasked({ stage, murderer, tv }: { stage: StageView; murderer: StageView['cast'][number] | undefined; tv: boolean }) {
-  const r = stage.reveal!
-  const killer = (
-    <div className="flex flex-col items-center gap-4 text-center">
-      <p className="text-xs tracking-[0.3em] text-accent uppercase">The murderer was</p>
-      {murderer && <Portrait id={murderer.characterId} name={murderer.name} src={murderer.portrait} size={150} />}
-      <h1 className="font-display text-5xl text-red-200 sm:text-6xl">{r.murdererName}</h1>
-      <p className="text-muted">
-        {r.motive}. {r.method}.
-      </p>
-      <div className="flex flex-wrap justify-center gap-2">
-        {r.guesses.map((g) => (
-          <span key={g.playerName} className={`rounded-full border px-3 py-1 text-sm ${g.correct ? 'border-accent text-accent' : 'border-line text-muted line-through'}`}>
-            {g.playerName}
-          </span>
-        ))}
-      </div>
-    </div>
-  )
-  const verdicts = r.step === 1 && r.guesses.some((g) => g.verdict) && (
-    <div className={`grid gap-3 text-left sm:grid-cols-2 ${tv ? '' : 'mt-2 max-w-4xl'}`}>
-      {r.guesses
-        .filter((g) => g.verdict)
-        .map((g) => (
-          <div key={g.playerName} className="rounded-xl border border-line bg-surface p-3 text-sm">
-            <p className="text-xs tracking-widest text-accent uppercase">The Inspector on {g.playerName}</p>
-            <p className="font-display mt-1 text-lg italic">{g.verdict}</p>
-          </div>
-        ))}
-    </div>
-  )
-  const explanation = (
-    <div className={`space-y-4 text-left ${tv ? '' : 'mt-4 max-w-3xl'}`}>
-      {r.explanation.map((p, i) => (
-        <p key={i} className={`font-display text-xl leading-relaxed ${i === r.explanation.length - 1 ? 'text-ink' : 'text-ink/60'}`}>
-          {p}
-        </p>
-      ))}
-    </div>
-  )
-  if (tv)
-    return (
-      <section className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-10">
-        {killer}
-        <div className="space-y-4">
-          {verdicts}
-          {explanation}
-        </div>
-      </section>
-    )
-  return (
-    <section className="flex flex-col items-center gap-4 text-center">
-      {killer}
-      {verdicts}
-      {explanation}
-    </section>
-  )
-}
-
-function Scores({ stage, compact = false }: { stage: StageView; compact?: boolean }) {
-  const scores = stage.reveal?.scores ?? []
-  return (
-    <section>
-      <h2 className="font-display mb-3 text-2xl">The detectives' scores</h2>
-      <ol className={compact ? 'space-y-1.5' : 'space-y-2'}>
-        {scores.map((s, i) => (
-          <li key={s.seatId} className={`flex items-center justify-between gap-3 rounded-xl border border-line bg-surface ${compact ? 'px-3 py-2' : 'p-3'}`}>
-            <span>
-              <span className="font-display mr-3 text-accent">{i + 1}.</span>
-              {s.playerName}
-              {s.characterName && <span className="text-sm text-muted"> as {s.characterName}</span>}
-              <span className="block text-xs text-muted">{s.breakdown.join(' · ')}</span>
-            </span>
-            <span className="font-display text-2xl">{s.points}</span>
-          </li>
-        ))}
-      </ol>
-    </section>
-  )
-}
-
 function AwardsView({ stage, tv, after }: { stage: StageView; tv: boolean; after?: React.ReactNode }) {
   const a = stage.awards!
   if (!a.results) {
     return (
-      <div className="space-y-6 py-10 text-center">
-        <h1 className="font-display text-5xl">Awards</h1>
-        <p className="text-lg text-muted">Vote on your phone for {a.awards.map((x) => x.title).join(' and ')}.</p>
-        <p className="font-display text-3xl">
-          {a.votesCast} of {a.voters} ballots cast
-        </p>
+      <div className={tv ? 'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-10 py-2' : 'space-y-8 py-6'}>
+        <div className="space-y-6 text-center">
+          <h1 className="font-display text-5xl">Awards</h1>
+          <p className="text-lg text-muted">Vote on your phone for {a.awards.map((x) => x.title).join(' and ')}.</p>
+          <p className="font-display text-3xl">
+            {a.votesCast} of {a.voters} ballots cast
+          </p>
+        </div>
+        {/* The scores came together in the goals round: something to look at while people vote. */}
+        <Scores stage={stage} compact={tv} />
       </div>
     )
   }

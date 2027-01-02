@@ -72,6 +72,20 @@ body {
   .fade-in { animation: none; }
 }
 
+/* The reveal (#184): a name that lands after the drum roll, the killer, and the stamp on a goal. */
+@keyframes reveal-pop {
+  from { opacity: 0; transform: scale(0.7); }
+  to { opacity: 1; transform: none; }
+}
+.reveal-pop {
+  animation: reveal-pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.reveal-after-drums { animation-delay: 1.4s; }
+.reveal-killer { animation-duration: 1.1s; }
+@media (prefers-reduced-motion: reduce) {
+  .reveal-pop { animation: none; }
+}
+
 .grain {
   background-image: radial-gradient(ellipse at top, color-mix(in oklab, var(--theme-accent) 14%, transparent), transparent 60%),
     radial-gradient(ellipse at bottom, rgba(0, 0, 0, 0.6), transparent 70%);

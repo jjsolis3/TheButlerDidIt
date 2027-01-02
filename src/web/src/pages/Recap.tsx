@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
+import { CloseTable } from '../components/CloseTable'
+import { GoalCard } from '../components/Goal'
 import { Portrait } from '../components/Portrait'
 import { Shell } from '../components/ui'
 import { api } from '../lib/api'
@@ -119,6 +121,13 @@ export function RecapBody({ page }: { page: RecapPage }) {
         </div>
       </Section>
 
+      {/* Evenings from before #184 have neither this nor goals. */}
+      {reveal.close && (
+        <Section title="How close were we?">
+          <CloseTable close={reveal.close} cast={recap.cast} killerId={reveal.murdererId} />
+        </Section>
+      )}
+
       <Section title="Scores and awards">
         <div className="grid gap-3 sm:grid-cols-3">
           {recap.awards.bestDetectives.length > 0 && <Award title="Best Detective" winners={recap.awards.bestDetectives.map((d) => d.playerName)} />}
@@ -135,6 +144,27 @@ export function RecapBody({ page }: { page: RecapPage }) {
           ))}
         </ol>
       </Section>
+
+      {recap.cast.some((c) => c.goals.length > 0) && (
+        <Section title="Everyone's secret goals">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {recap.cast
+              .filter((c) => c.goals.length > 0)
+              .map((c) => (
+                <div key={c.characterId}>
+                  <p className="mb-2 text-sm font-semibold">
+                    {c.playedBy} <span className="font-normal text-muted">as {c.name}</span>
+                  </p>
+                  <ul className="space-y-2">
+                    {c.goals.map((g) => (
+                      <GoalCard key={g.text} goal={g} />
+                    ))}
+                  </ul>
+                </div>
+              ))}
+          </div>
+        </Section>
+      )}
 
       <Section title="Everyone's secrets">
         <div className="grid gap-3 sm:grid-cols-2">

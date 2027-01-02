@@ -29,6 +29,8 @@ public sealed record StageView(
     IReadOnlyList<FeedItem> Feed,
     AccusationProgress? Accusation,
     RevealView? Reveal,
+    // Set during the goals round only: the guest on the big screen now, and never the goals of those still to come.
+    GoalsView? Goals,
     AwardsView? Awards,
     AiFeatures Ai,
     IReadOnlyList<InterrogationView> Interrogations,
@@ -135,21 +137,53 @@ public sealed record SecretView(string CharacterId, string CharacterName, string
 
 public sealed record AccusationProgress(int Submitted, int Total);
 
+/// <summary>
+/// The reveal so far. Everything about the solution is null or empty until <see cref="Stage"/> gets to it, and the scores
+/// until the goals round is over, because goals are points too.
+/// </summary>
 public sealed record RevealView(
     int Step,
     int StepCount,
+    RevealStage Stage,
+    // The accusations read out so far, the latest last. Once they're all out, also the guests who accused nobody.
     IReadOnlyList<GuessView> Guesses,
+    // The innocent in the order they're crossed off. Only while the suspects are on the screen.
+    IReadOnlyList<string> CrossedOff,
     string? MurdererId,
     string? MurdererName,
     string? Motive,
     string? Method,
     IReadOnlyList<string> Explanation,
     IReadOnlyList<TimelineEntry> Timeline,
+    CloseView? Close,
     IReadOnlyList<ScoreLine> Scores,
     // The Inspector is still writing the verdicts, so the host may want to read the accusations out slowly.
     bool VerdictsPending);
 
-public sealed record GuessView(string PlayerName, string? CharacterName, string? SuspectName, string? Motive, string? Method, bool? Correct, string? Verdict);
+public sealed record GuessView(string PlayerName, string? CharacterName, string? SuspectId, string? SuspectName, string? Motive, string? Method, bool? Correct, string? Verdict);
+
+/// <summary>"How close were we?" (#184): one line for each guest, and one column for each act and for the accusation.</summary>
+public sealed record CloseView(int Acts, IReadOnlyList<CloseRow> Rows);
+
+/// <summary>Whom a guest had in mind at the end of each act, and in the end. Ids of characters, or null for nobody.</summary>
+public sealed record CloseRow(string PlayerName, bool IsKiller, IReadOnlyList<string?> Suspects, string? Accused);
+
+/// <summary>The guest whose goals are on the big screen (#184), and how the vote is going.</summary>
+public sealed record GoalsView(
+    int Step,
+    int StepCount,
+    Guid SeatId,
+    string PlayerName,
+    string CharacterId,
+    string CharacterName,
+    bool IsKiller,
+    IReadOnlyList<GoalView> Goals,
+    // How many of the others have voted on everything there is to vote on. Voters is 0 when the game decided it all.
+    int Voted,
+    int Voters);
+
+/// <summary>A goal and how it turned out. Done is null while the table hasn't said anything yet.</summary>
+public sealed record GoalView(string Text, bool? Done, bool ByTable, int Yes, int No, string? Why);
 
 public sealed record AwardsView(IReadOnlyList<AwardOption> Awards, int VotesCast, int Voters, IReadOnlyList<AwardResult>? Results, IReadOnlyList<ScoreLine> BestDetectives);
 
@@ -166,6 +200,8 @@ public sealed record PlayerView(
     Dossier? Dossier,
     IReadOnlyList<ClueView> MyClues,
     AccusationForm? AccusationForm,
+    // This guest's votes on the goals on the big screen: a yes or a no for each, null where they haven't said. Null when there's nothing for them to vote on.
+    IReadOnlyList<bool?>? GoalBallot,
     AwardBallot? AwardBallot,
     int QuestionsLeft,
     int HintsLeft,
@@ -183,13 +219,17 @@ public sealed record Dossier(
     bool IsMurderer,
     string? Backstory,
     string? Alibi,
-    IReadOnlyList<string> Objectives,
+    IReadOnlyList<DossierGoal> Objectives,
     IReadOnlyList<string> Knows,
     IReadOnlyList<DossierSecret> Secrets,
     int LockedSecrets,
     IReadOnlyList<string> LinesThisAct);
 
-public sealed record DossierSecret(string Id, string Text, bool Revealed);
+/// <summary>CostsGoal: telling everybody this secret loses a goal, and with it a point.</summary>
+public sealed record DossierSecret(string Id, string Text, bool Revealed, bool CostsGoal);
+
+/// <summary>A goal and how it will be decided, in words for the person who has to pull it off.</summary>
+public sealed record DossierGoal(string Text, string Rule);
 
 public sealed record AccusationForm(
     IReadOnlyList<Option> Suspects,
@@ -221,5 +261,7 @@ public sealed record RecapCharacter(
     string? PhotoUrl,
     bool IsNpc,
     bool IsMurderer,
-    IReadOnlyList<string> Secrets);
+    IReadOnlyList<string> Secrets,
+    // Empty for the characters the narrator played.
+    IReadOnlyList<GoalView> Goals);
 
