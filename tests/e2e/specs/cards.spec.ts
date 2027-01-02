@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { SHOTS } from './escape-play'
-import { joinAs, newEvening } from './parlor-play'
+import { joinAs, newEvening, startGame } from './parlor-play'
 
 // Blackjack and Poker (#165): for Adults parties only, with chips that are nothing but a score.
 
@@ -36,7 +36,7 @@ test('blackjack and poker: bet, play, and keep your cards to yourself', async ({
   await tv.getByLabel('Hands').selectOption('3')
   await tv.getByLabel('Decks').selectOption('8')
   await tv.screenshot({ path: `${SHOTS}/100-cards-lobby-tv.png` })
-  await tv.getByRole('button', { name: 'Start Blackjack' }).click()
+  await startGame(tv, 'Blackjack')
   const table = tv.getByTestId('blackjack-tv')
   await expect(table).toHaveAttribute('data-stage', 'betting')
   await expect(table).toContainText('Hand 1 of 3 · 8 decks')
@@ -108,7 +108,7 @@ test('blackjack and poker: bet, play, and keep your cards to yourself', async ({
   // ---- Poker
   await tv.getByRole('radiogroup', { name: 'Game' }).getByText(/Poker/).first().click()
   await expect(tv.getByLabel('Decks')).toHaveCount(0) // always one
-  await tv.getByRole('button', { name: 'Start Poker' }).click()
+  await startGame(tv, 'Poker')
   const poker = tv.getByTestId('poker-tv')
   await expect(poker).toContainText('Blinds 10 and 20')
   await Promise.all(phones.map((p) => expect(p.getByTestId('poker-phone')).toBeVisible()))

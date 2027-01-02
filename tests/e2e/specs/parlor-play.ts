@@ -46,6 +46,14 @@ export async function gathered(browser: Browser, game: string, pace: string, nam
   return { tv, phones, code }
 }
 
+/** Starts a game nobody has played tonight. It's explained first (#191), and here everybody has read that already. */
+export async function startGame(tv: Page, game: string) {
+  await tv.getByRole('button', { name: `Start ${game}` }).click()
+  await expect(tv.getByTestId('rules-tv').getByRole('heading', { name: game })).toBeVisible()
+  await tv.getByRole('button', { name: 'Start now' }).click()
+  await expect(tv.getByTestId('rules-tv')).toHaveCount(0)
+}
+
 /** Whoever's pad it is turns the page, once their phone is on this one: a tap from before that is for a page that's been turned already. */
 export async function turnPage(owner: Page, from: number) {
   await expect(owner.getByTestId('phone-reveal')).toHaveAttribute('data-page', String(from))

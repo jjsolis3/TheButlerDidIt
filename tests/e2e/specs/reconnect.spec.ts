@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { SHOTS } from './escape-play'
-import { gathered, phone } from './parlor-play'
+import { gathered, phone, startGame } from './parlor-play'
 
 // Losing your phone doesn't lose your seat (#188): in a parlor game, an escape room and a mystery. And the host sees who's
 // there, and goes on without somebody who isn't.
@@ -21,7 +21,7 @@ const people = (tv: Page) => tv.getByTestId('people')
 test('a parlor game: the round goes on without a phone that is away, and its player comes back to the same seat', async ({ browser }) => {
   test.setTimeout(150_000)
   const { tv, phones, code } = await gathered(browser, 'Ring for Service', 'No clock', ['Ada', 'Ben', 'Cleo'])
-  await tv.getByRole('button', { name: 'Start Ring for Service' }).click()
+  await startGame(tv, 'Ring for Service')
   await expect(people(tv)).toContainText('👥 3')
   await expect(people(tv)).not.toContainText('away')
 

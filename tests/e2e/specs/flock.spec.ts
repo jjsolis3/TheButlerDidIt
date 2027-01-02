@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { SHOTS } from './escape-play'
-import { joinAs, newEvening } from './parlor-play'
+import { joinAs, newEvening, startGame } from './parlor-play'
 
 // A round of Flock Together (#157). Answers are secret until the question closes, the host puts together the ones that
 // mean the same, the biggest flock gets its feathers, and the only odd one out is stuck with the Odd Duck.
@@ -21,7 +21,7 @@ test('flock together: answer in secret, sort the flocks, and mind the Odd Duck',
   await tv.getByRole('radiogroup', { name: 'Game' }).getByText(/Flock Together/).first().click()
   await expect(tv.getByText('35 seconds to answer')).toBeVisible() // this game's times, not Doodle Relay's
   await tv.screenshot({ path: `${SHOTS}/99-flock-lobby-tv.png` })
-  await tv.getByRole('button', { name: 'Start Flock Together' }).click()
+  await startGame(tv, 'Flock Together')
 
   const answer = async (texts: (string | null)[]) => {
     for (const [i, text] of texts.entries()) {
@@ -106,6 +106,6 @@ test('flock together: answer in secret, sort the flocks, and mind the Odd Duck',
 
   // The evening goes on with the other game.
   await tv.getByRole('radiogroup', { name: 'Game' }).getByText(/Doodle Relay/).first().click()
-  await tv.getByRole('button', { name: 'Start Doodle Relay' }).click()
+  await startGame(tv, 'Doodle Relay')
   for (const p of phones) await expect(p.getByTestId('task-draw')).toBeVisible()
 })

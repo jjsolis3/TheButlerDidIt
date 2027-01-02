@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { SHOTS } from './escape-play'
-import { joinAs, newEvening } from './parlor-play'
+import { joinAs, newEvening, startGame } from './parlor-play'
 
 // A round of Slip-Up (#159): one describes, their team guesses, and the others' first buzz stops the clock until it's settled.
 
@@ -19,7 +19,7 @@ test('slip-up: describe against the clock, and the buzzer stops it', async ({ br
   await tv.getByRole('radiogroup', { name: 'Game' }).getByText(/Slip-Up/).first().click()
   await expect(tv.getByText('A minute a turn', { exact: true })).toBeVisible()
   await tv.screenshot({ path: `${SHOTS}/99-slip-lobby-tv.png` })
-  await tv.getByRole('button', { name: 'Start Slip-Up' }).click()
+  await startGame(tv, 'Slip-Up')
 
   const board = tv.getByTestId('slip-tv')
   /** Who does what this turn, from their own phones. */

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { SHOTS } from './escape-play'
-import { draw, face, joinAs, newEvening, phone, turnPage } from './parlor-play'
+import { draw, face, joinAs, newEvening, phone, startGame, turnPage } from './parlor-play'
 
 // After the evening (#167): a recap the host shares, with the drawings they leave on it, and a season's standings that
 // go on at the next evening, where somebody spells their name another way.
@@ -26,7 +26,7 @@ test('an evening ends with a recap to share, and its scores go on at the next on
 
   const phones = []
   for (const name of ['Ada', 'Ben', 'Cleo']) phones.push(await joinAs(browser, code, name))
-  await tv.getByRole('button', { name: 'Start Doodle Relay' }).click()
+  await startGame(tv, 'Doodle Relay')
   for (const p of phones) {
     await draw(p, face)
     await p.getByRole('button', { name: /I'm done/ }).click()

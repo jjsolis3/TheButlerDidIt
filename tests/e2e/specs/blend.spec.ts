@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { SHOTS } from './escape-play'
-import { joinAs, newEvening } from './parlor-play'
+import { joinAs, newEvening, startGame } from './parlor-play'
 
 // A round of Blend In (#158). One player doesn't know the secret word. Nothing on the TV, on their own phone, or on
 // anybody's phone seen from the side says who, until the vote is in.
@@ -20,7 +20,7 @@ test('blend in: one clue each, a secret vote, and the impostor has one try at th
   await tv.getByRole('radiogroup', { name: 'Game' }).getByText(/Blend In/).first().click()
   await expect(tv.getByText('40 seconds a clue, 2 minutes to vote')).toBeVisible()
   await tv.screenshot({ path: `${SHOTS}/99-blend-lobby-tv.png` })
-  await tv.getByRole('button', { name: 'Start Blend In' }).click()
+  await startGame(tv, 'Blend In')
 
   // Face down until it's tapped, and it turns itself over again.
   const words = new Map<string, string>()

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { SHOTS } from './escape-play'
-import { joinAs, newEvening } from './parlor-play'
+import { joinAs, newEvening, startGame } from './parlor-play'
 
 // Mind the Butler (#166): one of each team has the floor plan, covered until they tap it, and the others open doors
 // together. Two players take turns at both.
@@ -45,7 +45,7 @@ test('mind the butler: the floor plan is for one of each team, and doors open wh
   test.setTimeout(150_000)
   const { tv, phones } = await evening(browser, ['Ada', 'Ben', 'Cleo', 'Dev', 'Eve'])
   await expect(tv.getByText('2 minutes a clue, and 2 to open doors')).toBeVisible()
-  await tv.getByRole('button', { name: 'Start Mind the Butler' }).click()
+  await startGame(tv, 'Mind the Butler')
 
   // Whoever is asked can say no, and hasn't seen anything by then.
   await expect(tv.getByRole('heading', { name: 'Who gives the clues?' })).toBeVisible()
@@ -133,7 +133,7 @@ async function foxGuessersOn(tv: Page) {
 test('mind the butler for two: each has doors of their own for the other to find', async ({ browser }) => {
   test.setTimeout(120_000)
   const { tv, phones } = await evening(browser, ['Ada', 'Ben'])
-  await tv.getByRole('button', { name: 'Start Mind the Butler' }).click()
+  await startGame(tv, 'Mind the Butler')
   const plans: Record<string, { mine: string[]; butler: string[] }> = {}
   for (const [name, page] of Object.entries(phones)) {
     await expect(page.getByTestId('floor-plan')).toHaveText(/Tap to see your doors/)

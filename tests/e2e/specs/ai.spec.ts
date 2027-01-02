@@ -1,5 +1,6 @@
 import { expect, test, type Browser } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
+import { unmask } from './mystery-play'
 
 // This file runs first (alphabetical order), so its host is the first account in
 // the fresh database and therefore the admin.
@@ -112,7 +113,7 @@ test('AI game master: generate a mystery, question an NPC, get a hint and hear t
 
   await host.getByRole('button', { name: 'Reveal the truth' }).click()
   await host.getByRole('button', { name: '2 guests are still deciding. Reveal anyway?' }).click()
-  await host.getByRole('button', { name: 'Unmask the killer' }).click()
+  await unmask(host, 1)
   await expect(host.getByRole('heading', { name: 'Colonel Mustardseed' })).toBeVisible()
   await expect(host.getByText(/Fake verdict for guest/).first()).toBeVisible({ timeout: 15_000 })
   await host.screenshot({ path: `${SHOTS}/25-stage-verdicts.png` })

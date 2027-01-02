@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { SHOTS } from './escape-play'
-import { gathered } from './parlor-play'
+import { gathered, startGame } from './parlor-play'
 
 // A round of Best Served Witty (#177): prompts only their writers see, two answers without names, and a laugh per vote.
 
@@ -18,7 +18,7 @@ const LINES: Record<string, string[]> = {
 test('best served witty: two answers, no names, and everyone else decides', async ({ browser }) => {
   test.setTimeout(150_000)
   const { tv, phones } = await gathered(browser, 'Best Served Witty', 'No clock', Object.keys(LINES))
-  await tv.getByRole('button', { name: 'Start Best Served Witty' }).click()
+  await startGame(tv, 'Best Served Witty')
   const board = tv.getByTestId('wit-tv')
   await expect(board).toContainText("What's so funny?")
 

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { SHOTS } from './escape-play'
-import { gathered } from './parlor-play'
+import { gathered, startGame } from './parlor-play'
 
 // A round of A Pinch of Truth (#179): everyone makes something up, and nothing says which one is true until it's told.
 
@@ -16,7 +16,7 @@ const FIBS = ['A borrowed tuba', 'Nine angry geese', 'The mayor’s left shoe', 
 test('a pinch of truth: made-up answers, a true one, and who fell for what', async ({ browser }) => {
   test.setTimeout(150_000)
   const { tv, phones } = await gathered(browser, 'A Pinch of Truth', 'No clock', NAMES)
-  await tv.getByRole('button', { name: 'Start A Pinch of Truth' }).click()
+  await startGame(tv, 'A Pinch of Truth')
   const board = tv.getByTestId('pinch-tv')
   const options = tv.getByTestId('pinch-options')
   const card = async () => {
