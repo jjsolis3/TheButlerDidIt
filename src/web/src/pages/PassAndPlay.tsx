@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router'
 import { PlayerScreen } from '../components/PlayerScreen'
 import { UnsupportedGame } from '../components/UnsupportedGame'
 import { EscapePhone } from '../escape/EscapePhone'
-import { Button, ErrorText, Shell } from '../components/ui'
+import { AddSeat } from '../components/AddSeat'
+import { Button, Shell } from '../components/ui'
 import { api } from '../lib/api'
 import { seats, type StoredSeat } from '../lib/seats'
 import { useThemePalette } from '../lib/theme'
@@ -20,7 +21,7 @@ export default function PassAndPlay() {
   const [local, setLocal] = useState<StoredSeat[]>(() => seats.local(code))
   const [handingTo, setHandingTo] = useState<StoredSeat | null>(null)
   const [open, setOpen] = useState<StoredSeat | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
   const [themeSlug, setThemeSlug] = useState<string>()
   const [kind, setKind] = useState<GameKind>()
   useThemePalette(themeSlug)
@@ -34,19 +35,6 @@ export default function PassAndPlay() {
       () => {},
     )
   }, [code])
-
-  const add = async () => {
-    const name = prompt('Guest name:')?.trim()
-    if (!name) return
-    setError(null)
-    try {
-      const seat = await api.addSeat(code, name, true)
-      seats.addLocal(code, { seatId: seat.seatId, token: seat.token, name })
-      setLocal(seats.local(code))
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }
 
   if (kind && kind !== 'mystery' && kind !== 'escapeRoom') return <UnsupportedGame kind={kind} />
   if (!kind) return <p className="p-8 text-center text-muted">Setting the table…</p>
@@ -111,15 +99,21 @@ export default function PassAndPlay() {
         ))}
         {local.length === 0 && <p className="text-muted">No pass-and-play guests yet.</p>}
       </div>
+      {adding && (
+        <div className="mt-6">
+          <AddSeat code={code} sharing onAdded={() => setLocal(seats.local(code))} onClose={() => setAdding(false)} />
+        </div>
+      )}
       <div className="mt-6 flex flex-wrap gap-3">
-        <Button variant="ghost" onClick={add}>
-          Add a guest on this device
-        </Button>
+        {!adding && (
+          <Button variant="ghost" onClick={() => setAdding(true)}>
+            Add a guest on this device
+          </Button>
+        )}
         <Link to={`/stage/${code}`} className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm text-muted underline">
           Back to the stage
         </Link>
       </div>
-      <ErrorText>{error}</ErrorText>
     </Shell>
   )
 }

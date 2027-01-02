@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { AddSeat } from '../components/AddSeat'
 import { CuePlayer } from '../components/CuePlayer'
 import { FitToScreen } from '../components/FitToScreen'
 import { GuideButton } from '../components/Guide'
@@ -399,26 +400,10 @@ function LobbyView({
   onSelfies: (allowed: boolean) => void
 }) {
   const joinUrl = `${window.location.origin}/join/${info.code}`
+  // Whose name is being asked for: the host's own, or that of a guest who shares this device.
+  const [adding, setAdding] = useState<'host' | 'guest' | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
   const hostSeat = seats.mine(info.code)
-
-  const addSeat = async (isLocal: boolean) => {
-    const name = prompt(isLocal ? 'Name of the guest sharing this device:' : 'Your name as a player:')
-    if (!name?.trim()) return
-    setAdding(true)
-    setError(null)
-    try {
-      const seat = await api.addSeat(info.code, name.trim(), isLocal)
-      const stored = { seatId: seat.seatId, token: seat.token, name: name.trim() }
-      if (isLocal) seats.addLocal(info.code, stored)
-      else seats.setMine(info.code, stored)
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setAdding(false)
-    }
-  }
 
   return (
     <div className={`grid gap-8 ${tv ? 'grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]' : 'lg:grid-cols-[1fr_1.2fr]'}`}>
@@ -454,7 +439,7 @@ function LobbyView({
               </Button>
             )}
             {!hostSeat && (
-              <Button variant="ghost" disabled={adding} onClick={() => addSeat(false)}>
+              <Button variant="ghost" aria-expanded={adding === 'host'} onClick={() => setAdding(adding === 'host' ? null : 'host')}>
                 I'm playing too
               </Button>
             )}
@@ -463,7 +448,7 @@ function LobbyView({
                 Open my dossier ↗
               </Link>
             )}
-            <Button variant="ghost" disabled={adding} onClick={() => addSeat(true)}>
+            <Button variant="ghost" aria-expanded={adding === 'guest'} onClick={() => setAdding(adding === 'guest' ? null : 'guest')}>
               Add a pass-and-play guest
             </Button>
             {seats.local(info.code).length > 0 && (
@@ -473,6 +458,7 @@ function LobbyView({
             )}
           </div>
         )}
+        {adding && <AddSeat key={adding} code={info.code} sharing={adding === 'guest'} onClose={() => setAdding(null)} />}
         <ErrorText>{error}</ErrorText>
         {info.isHost && <SelfiesPanel code={info.code} family={info.contentLevel === 'family'} allowed={selfies} onChange={onSelfies} />}
         {info.isHost && <MediaPanel code={info.code} />}
