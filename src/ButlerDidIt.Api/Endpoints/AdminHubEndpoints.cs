@@ -7,6 +7,7 @@ using ButlerDidIt.Api.Media;
 using ButlerDidIt.Api.Plans;
 using ButlerDidIt.Api.Scale;
 using ButlerDidIt.Game.Scenarios;
+using ButlerDidIt.Parlor;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -42,7 +43,8 @@ public sealed record PlanCount(AccessPlan Plan, int Hosts);
 public sealed record AdminPartyCounts(int LiveNow, int Mysteries, int EscapeRooms, int Parlor, int Guests);
 
 /// <summary>Games played to the end in one week, Monday to Sunday (UTC).</summary>
-public sealed record WeekCount(DateOnly Week, int Mysteries, int EscapeRooms);
+/// <param name="Parlor">Evenings of parlor games, whatever was played on them: a dozen quick rounds aren't a dozen mysteries.</param>
+public sealed record WeekCount(DateOnly Week, int Mysteries, int EscapeRooms, int Parlor);
 
 /// <param name="BudgetPerHostUsd">Each host's monthly AI allowance; 0 for none.</param>
 public sealed record AdminAiSpend(decimal SpentUsd, decimal BudgetPerHostUsd, int Calls, int Failed);
@@ -82,12 +84,13 @@ public enum ContentOrigin
 }
 
 /// <summary>
-/// One mystery or room, with how its games went: the admin's list of what to improve. A mystery's versions count on
-/// its row, as on My mysteries.
+/// One mystery, room or parlor game (#194), with how its games went: the admin's list of what to improve. A mystery's
+/// versions count on its row, as on My mysteries.
 /// </summary>
+/// <param name="Shelf">For a parlor game: Adults when it's only offered there, else Family, which everybody gets.</param>
 /// <param name="Hidden">The admin took it off the shelf.</param>
 /// <param name="RecentPlays">Games in the last 30 days.</param>
-/// <param name="SolveRate">Mysteries: the share of accusations that named the killer. Escape rooms: the share of games escaped.</param>
+/// <param name="SolveRate">Mysteries: the share of accusations that named the killer. Escape rooms: the share of games escaped. Parlor games: null, there's nothing to solve.</param>
 public sealed record AdminGameRow(
     GameKind Kind,
     string Id,
@@ -150,12 +153,13 @@ public static class AdminHubEndpoints
             // The weekly chart counts games played to the end from the play records (#130), not the parties: the
             // retention job deletes abandoned parties, and with them any sign they were played, but records stay.
             var firstWeek = Monday(now).AddDays(-7 * (WeeksShown - 1));
-            var finished = await db.PlayRecords.AsNoTracking().Where(r => r.FinishedAt >= firstWeek).Select(r => new { r.Kind, r.FinishedAt }).ToListAsync(ct);
+            var finished = await db.PlayRecords.AsNoTracking().Where(r => r.FinishedAt >= firstWeek).Select(r => new { r.Kind, r.PartyId, r.FinishedAt }).ToListAsync(ct);
             var weeks = Enumerable.Range(0, WeeksShown).Select(i =>
             {
                 var start = firstWeek.AddDays(7 * i);
                 var inWeek = finished.Where(r => r.FinishedAt >= start && r.FinishedAt < start.AddDays(7)).ToList();
-                return new WeekCount(DateOnly.FromDateTime(start.UtcDateTime), inWeek.Count(r => r.Kind == GameKind.Mystery), inWeek.Count(r => r.Kind == GameKind.EscapeRoom));
+                return new WeekCount(DateOnly.FromDateTime(start.UtcDateTime), inWeek.Count(r => r.Kind == GameKind.Mystery), inWeek.Count(r => r.Kind == GameKind.EscapeRoom),
+                    inWeek.Where(r => r.Kind == GameKind.Parlor).Select(r => r.PartyId).Distinct().Count());
             }).ToList();
 
             // AI spend this calendar month, the same month the per-host budget counts.
@@ -221,9 +225,12 @@ public static class AdminHubEndpoints
                 var count = p.Sum(x => x.Plays);
                 var rated = v.Sum(x => x.Count);
                 var accusers = p.Sum(x => x.Accusers);
-                double? solve = kind == GameKind.Mystery
-                    ? accusers == 0 ? null : Math.Round((double)p.Sum(x => x.Correct) / accusers, 2)
-                    : count == 0 ? null : Math.Round((double)p.Sum(x => x.Escaped) / count, 2);
+                double? solve = kind switch
+                {
+                    GameKind.Mystery when accusers > 0 => Math.Round((double)p.Sum(x => x.Correct) / accusers, 2),
+                    GameKind.EscapeRoom when count > 0 => Math.Round((double)p.Sum(x => x.Escaped) / count, 2),
+                    _ => null,
+                };
                 return new AdminGameRow(kind, id, title, shelf, origin, ownerId is null ? null : names.GetValueOrDefault(ownerId, "an account since deleted"),
                     hidden.Contains((kind, id)), count, p.Sum(x => x.Recent), count == 0 ? null : p.Max(x => x.Last),
                     rated == 0 ? null : Math.Round((double)v.Sum(x => x.Stars) / rated, 1), rated, solve,
@@ -243,6 +250,9 @@ public static class AdminHubEndpoints
             rows.AddRange(catalog.Rooms.Select(r => Row(GameKind.EscapeRoom, r.Id, [r.Id], r.Title, r.ContentRating, ContentOrigin.BuiltIn, null)));
             var owned = await db.EscapeRooms.AsNoTracking().Select(r => new { r.Id, r.Title, r.ContentRating, r.OwnerUserId, r.Shared }).ToListAsync(ct);
             rows.AddRange(owned.Select(r => Row(GameKind.EscapeRoom, r.Id, [r.Id], r.Title, r.ContentRating, r.Shared ? ContentOrigin.Shared : ContentOrigin.Host, r.OwnerUserId)));
+
+            // Parlor games: all ours. Each one is a row, since an evening goes through several.
+            rows.AddRange(ParlorGames.All.Select(g => Row(GameKind.Parlor, g.Id, [g.Id], g.Title, g.AdultsOnly ? ContentRating.Mature : ContentRating.Family, ContentOrigin.BuiltIn, null)));
 
             return rows.OrderByDescending(r => r.Plays).ThenBy(r => r.Kind).ThenBy(r => r.Title, StringComparer.OrdinalIgnoreCase).ToList();
         });

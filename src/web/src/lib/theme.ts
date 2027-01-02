@@ -32,7 +32,7 @@ export function useThemes() {
 /** The site's own colours, and the murder mysteries': candlelight gold on near-black. */
 export const DEFAULT_PALETTE: ThemePalette = { background: '#0f0d0b', surface: '#1c1814', accent: '#c8a45a', ink: '#f3ead8' }
 
-/** The escape rooms' colours: cold steel and exit-sign green, so the two games feel different. */
+/** The escape rooms' colours: cold steel and exit-sign green, so each kind of game feels different. */
 export const ESCAPE_PALETTE: ThemePalette = { background: '#0a0f0f', surface: '#131b1b', accent: '#5fd3a8', ink: '#e6f0ec' }
 
 /** The parlor games' colours: a dim purple room and a crayon orange, so the paper people draw on stands out. */

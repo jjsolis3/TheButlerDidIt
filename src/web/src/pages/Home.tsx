@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Button, Card, ErrorText, Eyebrow, Shell } from '../components/ui'
 import { api } from '../lib/api'
-import { DEFAULT_PALETTE, ESCAPE_PALETTE, useThemes } from '../lib/theme'
-import type { EscapeRoomSummary, PartyInfo, ThemePalette } from '../lib/types'
+import { DEFAULT_PALETTE, ESCAPE_PALETTE, PARLOR_PALETTE, useThemes } from '../lib/theme'
+import type { EscapeRoomSummary, ParlorGameSummary, PartyInfo, ThemePalette } from '../lib/types'
 import { useMe } from '../lib/useMe'
 
 const MODE_LABEL = { sharedScreen: 'Dinner party', remote: 'Video call', passAndPlay: 'Pass & play' } as const
@@ -22,12 +22,12 @@ function catalogs(ratings: string[]) {
   return family && adults ? 'Family & Adults' : family ? 'Family' : adults ? 'Adults' : ''
 }
 
-/** One of the two games on the front door, drawn in that game's own colours. */
+/** One of the three kinds of game on the front door, drawn in that game's own colours. */
 function GameDoor({ to, palette, icon, eyebrow, title, body, facts }: { to: string; palette: ThemePalette; icon: string; eyebrow: string; title: string; body: string; facts: string }) {
   return (
     <Link
       to={to}
-      className="group block rounded-2xl border p-6 transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 sm:p-8"
+      className="group block rounded-2xl border p-6 transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 lg:p-8"
       style={{ background: `linear-gradient(160deg, ${palette.surface}, ${palette.background})`, color: palette.ink, borderColor: `${palette.accent}55`, outlineColor: palette.accent }}
     >
       <span className="block text-5xl" aria-hidden="true">
@@ -36,11 +36,12 @@ function GameDoor({ to, palette, icon, eyebrow, title, body, facts }: { to: stri
       <span className="mt-4 block text-xs font-semibold tracking-[0.2em] uppercase" style={{ color: palette.accent }}>
         {eyebrow}
       </span>
-      <span className="font-display mt-1 block text-3xl sm:text-4xl">{title}</span>
+      <span className="font-display mt-1 block text-3xl lg:text-4xl">{title}</span>
       <span className="mt-2 block text-sm opacity-80">{body}</span>
       <span className="mt-5 block text-sm font-semibold group-hover:underline" style={{ color: palette.accent }}>
         {facts}
-        {facts && ' · '}Explore →
+        {facts && ' · '}
+        <span className="whitespace-nowrap">Explore →</span>
       </span>
     </Link>
   )
@@ -56,13 +57,14 @@ function removeWarning(p: PartyInfo) {
 }
 
 /**
- * The front door: the two games (murder mysteries and escape rooms), each with its own page,
+ * The front door: murder mysteries, escape rooms and parlor games, each with its own page,
  * plus a party code box for guests and the host's own parties.
  */
 export default function Home() {
   const { me } = useMe()
   const { themes } = useThemes()
   const [rooms, setRooms] = useState<EscapeRoomSummary[] | null>(null)
+  const [parlor, setParlor] = useState<ParlorGameSummary[] | null>(null)
   const [parties, setParties] = useState<PartyInfo[]>([])
   const [removeError, setRemoveError] = useState<string | null>(null)
   const navigate = useNavigate()
@@ -73,6 +75,7 @@ export default function Home() {
 
   useEffect(() => {
     api.escapeRooms().then(setRooms, () => setRooms(null))
+    api.parlorGames().then(setParlor, () => setParlor(null))
   }, [])
 
   const mysteries = themes?.flatMap((t) => t.scenarios) ?? []
@@ -98,8 +101,8 @@ export default function Home() {
           The Butler <span className="text-accent italic">Did It</span>
         </h1>
         <p className="mx-auto mt-5 max-w-xl text-lg text-muted">
-          Host a murder mystery where every guest is a suspect, or an escape room where everyone holds a piece of the puzzle. Play around the
-          table or over a video call, each on your own phone.
+          Host a murder mystery where every guest is a suspect, an escape room where everyone holds a piece of the puzzle, or an evening of quick
+          parlor games. Play around the table or over a video call, each on your own phone.
         </p>
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Button onClick={() => navigate('/join')} className="w-full px-8 text-base sm:w-auto">
@@ -117,7 +120,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="mb-12 grid gap-4 md:grid-cols-2" aria-label="Choose a game">
+      <section className="mb-12 grid gap-4 md:grid-cols-3" aria-label="Choose a game">
         <GameDoor
           to="/mystery"
           palette={DEFAULT_PALETTE}
@@ -135,6 +138,15 @@ export default function Home() {
           title="Escape Room"
           body="Split the clues, crack the codes and beat the clock. Every phone holds a different piece, so you only get out together."
           facts={handWrittenRooms.length > 0 ? `${handWrittenRooms.length} rooms · ${catalogs(handWrittenRooms.map((r) => r.contentRating))}` : ''}
+        />
+        <GameDoor
+          to="/parlor"
+          palette={PARLOR_PALETTE}
+          icon="✏️"
+          eyebrow="One more round?"
+          title="Parlor Games"
+          body="Draw, bluff, guess and laugh. Quick games for the whole room that anyone can join, with scores that add up all evening."
+          facts={parlor ? `${parlor.length} games · ${parlor.some((g) => g.adultsOnly) ? 'Family & Adults' : 'Family'}` : ''}
         />
       </section>
 
@@ -176,10 +188,14 @@ export default function Home() {
         New here? How to play a{' '}
         <Link to="/how-to-play" className="underline hover:text-ink">
           murder mystery
-        </Link>{' '}
-        or an{' '}
+        </Link>
+        , an{' '}
         <Link to="/how-to-play/escape" className="underline hover:text-ink">
           escape room
+        </Link>{' '}
+        or any of the{' '}
+        <Link to="/parlor" className="underline hover:text-ink">
+          parlor games
         </Link>
         .
       </p>

@@ -705,8 +705,8 @@ export interface InviteView {
   usedAt: string | null
   /** The account gets its games free for good, instead of the free trial */
   freeAccess: boolean
-  /** With free access: which games (#189) */
-  freeGames: GameChoice
+  /** Which games they get, free for good (#189) or on their free trial (#194) */
+  games: GameChoice
 }
 
 /** A new invite and its link: the only time the server hands the link out. */
@@ -721,6 +721,10 @@ export interface InviteInfo {
   email: string | null
   invitedBy: string
   expiresAt: string
+  /** Free for good, instead of a free trial */
+  freeAccess: boolean
+  /** What they'll be able to host (#194) */
+  games: GameChoice
 }
 
 export interface HostView {
@@ -747,7 +751,8 @@ export interface AdminOverview {
   plans: { plan: AccessPlan; hosts: number }[]
   parties: { liveNow: number; mysteries: number; escapeRooms: number; parlor: number; guests: number }
   /** Games played to the end, per week (Monday, UTC), oldest first. */
-  weeks: { week: string; mysteries: number; escapeRooms: number }[]
+  /** parlor: evenings, whatever was played on them */
+  weeks: { week: string; mysteries: number; escapeRooms: number; parlor: number }[]
   ai: { spentUsd: number; budgetPerHostUsd: number; calls: number; failed: number }
   ratings: { average: number | null; count: number; tooEasy: number; justRight: number; tooHard: number }
   signUps: SignUpsView
@@ -808,7 +813,7 @@ export interface AdminGameRow {
   lastPlayed: string | null
   rating: number | null
   ratings: number
-  /** Mysteries: the share of accusations that named the killer. Escape rooms: the share of games escaped. */
+  /** Mysteries: the share of accusations that named the killer. Escape rooms: the share of games escaped. Parlor games: null */
   solveRate: number | null
   tooEasy: number
   justRight: number
@@ -1074,6 +1079,7 @@ export interface HostPreferences {
   game: GameKind
   mystery: MysteryDefaults
   escape: EscapeDefaults
+  parlor: ParlorDefaults
 }
 
 export interface MysteryDefaults {
@@ -1098,6 +1104,25 @@ export interface EscapeDefaults {
   useAi: boolean
   /** Who answers the puzzles (#132) */
   answering: AnswerRule
+}
+
+/** How an evening of parlor games starts (#194), and what the TV's game picker starts from */
+export interface ParlorDefaults {
+  mode: PartyMode
+  /** Which prompts are dealt */
+  shelf: ContentRating
+  /** The butler hosts (#168) */
+  useAi: boolean
+  /** How long everyone gets, in every game */
+  pace: Pace
+  /** Who gets to answer in Ring for Service (#186) */
+  bells: RingStyle
+  /** The card games: phones can say what to do next (#175) */
+  hints: boolean
+  /** Hands in a game; null goes on until the host stops it */
+  blackjackHands: number | null
+  blackjackDecks: number
+  pokerHands: number | null
 }
 
 /**
@@ -1573,6 +1598,19 @@ export interface SeatFeedbackView {
   given: FeedbackRequest | null
 }
 
+/** For the phone, when an evening of parlor games is over (#194): what this guest played, and the stars they gave */
+export interface ParlorFeedbackView {
+  open: boolean
+  games: RatedGame[]
+}
+
+export interface RatedGame {
+  id: string
+  title: string
+  icon: string
+  rating: number | null
+}
+
 /** A card's summary on My mysteries or My escape rooms */
 export interface PlaySummary {
   plays: number
@@ -1593,6 +1631,14 @@ export interface InsightsView {
   comments: { rating: number; difficulty: FeedbackDifficulty; comment: string; at: string }[]
   mystery: MysteryInsights | null
   escape: EscapeInsights | null
+  parlor: ParlorInsights | null
+}
+
+export interface ParlorInsights {
+  /** Evenings it was played on */
+  evenings: number
+  /** Of them, those where people wanted another round of it */
+  again: number
 }
 
 export interface MysteryInsights {
@@ -1632,6 +1678,13 @@ export interface ParlorGame {
   adultsOnly: boolean
   /** The app can play for empty chairs (#181) */
   hasBots: boolean
+}
+
+/** A game in the list of them all (#194; C# ParlorGameSummary), with what it asks of you */
+export interface ParlorGameSummary extends ParlorGame {
+  /** What winning looks like */
+  aim: string
+  steps: string[]
 }
 
 export type ParlorPhase = 'lobby' | 'playing' | 'finished'

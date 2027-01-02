@@ -233,8 +233,8 @@ public static class AccountEndpoints
                 Account = new { user.DisplayName, user.Email, user.EmailConfirmed, user.IsAdmin, Joined = user.CreatedAt, AcceptedTerms = user.TermsAcceptedAt },
                 PartySettings = HostPreferences.For(user),
                 // How their games went (#130): the numbers only. Guests' comments are the guests' words, shown on Insights.
-                Plays = await db.PlayRecords.AsNoTracking().Where(r => r.HostUserId == user.Id).OrderBy(r => r.FinishedAt)
-                    .Select(r => new { r.Kind, r.ContentId, r.FinishedAt, r.PlayerCount, r.DurationSeconds, r.Accusers, r.Correct, r.Escaped, r.HintsUsed })
+                Plays = await db.PlayRecords.AsNoTracking().Where(r => r.HostUserId == user.Id).OrderBy(r => r.FinishedAt).ThenBy(r => r.Round)
+                    .Select(r => new { r.Kind, r.ContentId, r.Round, r.FinishedAt, r.PlayerCount, r.DurationSeconds, r.Accusers, r.Correct, r.Escaped, r.HintsUsed })
                     .ToListAsync(ct),
                 // The groups they keep standings for (#167). The names in them belong to the guests, like everywhere in here.
                 ParlorSeasons = await db.ParlorSeasons.AsNoTracking().Where(s => s.HostUserId == user.Id).OrderBy(s => s.CreatedAt)

@@ -58,11 +58,12 @@ test('a new host signs up with a one-time invite link from the admin', async ({ 
   await admin.goto('/admin/signups')
   await admin.getByLabel("Who's it for?").fill('Ivy, my cousin')
   await admin.getByLabel('Their email (optional)').fill('ivy@e2e.test')
-  await admin.getByLabel('Free access for good (instead of the free trial)').check() // family: no trial clock
+  await admin.getByRole('radio', { name: /Free for good/ }).check() // family: no trial clock
   await admin.getByRole('button', { name: 'Make an invite link' }).click()
   const link = await admin.getByLabel('New invite link').inputValue()
   expect(link).toMatch(/\/login\?invite=[\w-]{43}$/)
   await expect(admin.getByText('Ivy, my cousin · ivy@e2e.test')).toBeVisible()
+  await expect(admin.getByText('free for good: All games')).toBeVisible()
   await admin.screenshot({ path: 'screenshots/41-admin-invites.png', fullPage: true })
 
   // ---- Ivy opens it: the sign-up form, with her address filled in and fixed.
@@ -70,6 +71,7 @@ test('a new host signs up with a one-time invite link from the admin', async ({ 
   await ivy.goto(link)
   await expect(ivy.getByRole('heading', { name: 'Create a host account' })).toBeVisible()
   await expect(ivy.getByText('Admin Agatha invited you to host on The Butler Did It.')).toBeVisible()
+  await expect(ivy.getByText('🎁 Free for good: all games.')).toBeVisible()
   await expect(ivy.getByLabel('Email')).toHaveValue('ivy@e2e.test')
   await expect(ivy.getByLabel('Email')).not.toBeEditable()
   await ivy.getByLabel('Your name').fill('Invited Ivy')
@@ -141,11 +143,30 @@ test('a new host starts on a free trial, and the admin can give them free access
   await expect(host.getByText("🔒 Escape rooms aren't in your plan.")).toBeVisible()
   await host.screenshot({ path: 'screenshots/44-host-some-games.png' })
 
-  // ---- An invite can say so from the start.
+  // ---- An invite can say so from the start, for a free trial too (#194). On a phone, where the admin often is.
+  await admin.setViewportSize({ width: 390, height: 844 })
   await admin.goto('/admin/signups')
   await admin.getByLabel("Who's it for?").fill('Parlor Pat')
-  await admin.getByRole('checkbox', { name: /Free access for good/ }).check()
-  await admin.getByRole('group', { name: 'Free access to' }).getByRole('checkbox', { name: /Murder mysteries/ }).uncheck()
+  const which = admin.getByRole('group', { name: 'Which games can they host?' })
+  for (const game of [/Murder mysteries/, /Escape rooms/, /Parlor games/]) await which.getByRole('checkbox', { name: game }).uncheck()
+  await expect(admin.getByRole('button', { name: 'Make an invite link' })).toBeDisabled() // a host of nothing
+  await which.getByRole('checkbox', { name: /Murder mysteries/ }).check()
+  await which.getByRole('checkbox', { name: /Parlor games/ }).check()
+  await expect(admin.getByRole('radio', { name: /A free trial/ })).toBeChecked()
+  await admin.screenshot({ path: 'screenshots/41-admin-invite-some-games.png', fullPage: true })
   await admin.getByRole('button', { name: 'Make an invite link' }).click()
-  await expect(admin.getByText('free access: Escape rooms and Parlor games')).toBeVisible()
+  await expect(admin.getByText('free trial: Murder mysteries and Parlor games')).toBeVisible()
+
+  const pat = await (await browser.newContext()).newPage()
+  await pat.goto(await admin.getByLabel('New invite link').inputValue())
+  await expect(pat.getByText('🎟️ Free to try: murder mysteries and parlor games.')).toBeVisible()
+  await pat.getByLabel('Your name').fill('Parlor Pat')
+  await pat.getByLabel('Email').fill(`pat-${Date.now()}@e2e.test`)
+  await pat.getByLabel('Password').fill('password123')
+  await pat.getByRole('button', { name: 'Create account' }).click()
+  await pat.waitForURL('**/host/new')
+  await expect(pat.getByText('🎟️ Free trial: 14 days left, with murder mysteries and parlor games.')).toBeVisible()
+  await pat.getByRole('tab', { name: /Escape room 🔒/ }).click()
+  await expect(pat.getByText(/The site's admin gave you a free trial of murder mysteries and parlor games/)).toBeVisible()
+  await pat.screenshot({ path: 'screenshots/44-trial-of-some-games.png' })
 })

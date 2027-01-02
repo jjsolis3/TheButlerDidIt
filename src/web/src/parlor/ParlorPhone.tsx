@@ -26,6 +26,7 @@ import { PinchPhone } from './PinchPhone'
 import { ParlorClock } from './ParlorClock'
 import { FlockResult } from './FlockPages'
 import { PokerPhone } from './PokerPhone'
+import { RateGames } from './RateGames'
 import { PadStars, PageShown, RelayResult, Scoreboard } from './RelayPages'
 import { RelayVote } from './RelayVote'
 import { RingResult } from './RingPages'
@@ -113,6 +114,7 @@ export function ParlorPhone({ code, token, onLeave }: { code: string; token: str
           <h1 className="font-display text-3xl">{stage.phase === 'finished' ? 'Thanks for playing!' : 'Scores so far'}</h1>
           <Scoreboard players={stage.players} me={player.seatId} />
           {stage.phase === 'finished' && stage.season && <SeasonTable season={stage.season} me={me.name} />}
+          {stage.phase === 'finished' && <RateGames token={token} />}
           {stage.phase === 'finished' ? (
             <Link to="/" className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 text-sm hover:border-accent">
               Back to home

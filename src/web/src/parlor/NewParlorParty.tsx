@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
+import { SaveDefaults } from '../components/SaveDefaults'
 import { Button, ErrorText } from '../components/ui'
 import { api } from '../lib/api'
 import { PARLOR_MODES } from '../lib/partyOptions'
@@ -22,12 +23,17 @@ const OURS = 'ours'
 export function NewParlorParty({ locked = false }: { locked?: boolean }) {
   const navigate = useNavigate()
   const [games, setGames] = useState<ParlorGame[]>([])
-  const [rating, setRating] = useState<ContentRating>('family')
-  const [mode, setMode] = useState<PartyMode>('sharedScreen')
+  // The host's usual settings (#194) are where the page starts. What they pick here is kept apart from them, so settings
+  // that arrive late never undo a choice.
+  const [usual, setUsual] = useState<{ mode: PartyMode; shelf: ContentRating; useAi: boolean }>({ mode: 'sharedScreen', shelf: 'family', useAi: true })
+  const [picked, setPicked] = useState<Partial<typeof usual>>({})
+  const { mode, shelf: rating, useAi } = { ...usual, ...picked }
+  const choose = (choice: typeof picked) => setPicked((p) => ({ ...p, ...choice }))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     api.parlorGames().then(setGames, (e: Error) => setError(e.message))
+    api.account.preferences().then((p) => setUsual(p.parlor), () => {}) // none saved, or offline: the page's own defaults
   }, [])
 
   // The host's own decks. "Play it" on My decks comes here with ?deck=.
@@ -36,7 +42,6 @@ export function NewParlorParty({ locked = false }: { locked?: boolean }) {
   const [shelf, setShelf] = useState<ParlorShelf | null>(null)
   const [deckId, setDeckId] = useState<string>(OURS)
   const [ai, setAi] = useState<AiStatus | null>(null)
-  const [useAi, setUseAi] = useState(true)
   /** Loads the shelf and, if it has this deck, picks it, with Adults for an adult one. */
   const pick = useCallback(async (id: string | null) => {
     const now = await api.parlorDecks()
@@ -44,7 +49,7 @@ export function NewParlorParty({ locked = false }: { locked?: boolean }) {
     const deck = now.decks.find((d) => d.id === id)
     if (!deck) return
     setDeckId(deck.id)
-    if (deck.rating === 'mature') setRating('mature')
+    if (deck.rating === 'mature') setPicked((p) => ({ ...p, shelf: 'mature' }))
   }, [])
   useEffect(() => {
     // pick() only sets state after awaiting the network; the rule can't see into it.
@@ -107,7 +112,7 @@ export function NewParlorParty({ locked = false }: { locked?: boolean }) {
       </section>
       <section className="space-y-3">
         <h2 className="font-display text-xl">1. Who's playing?</h2>
-        {choice('parlor-rating', "Who's playing?", SHELVES, rating, setRating)}
+        {choice('parlor-rating', "Who's playing?", SHELVES, rating, (shelf) => choose({ shelf }))}
       </section>
       <section className="space-y-3">
         <h2 className="font-display text-xl">2. Which cards?</h2>
@@ -131,12 +136,12 @@ export function NewParlorParty({ locked = false }: { locked?: boolean }) {
       </section>
       <section className="space-y-3">
         <h2 className="font-display text-xl">3. How will you play?</h2>
-        {choice('parlor-mode', 'How will you play?', PARLOR_MODES, mode, setMode)}
+        {choice('parlor-mode', 'How will you play?', PARLOR_MODES, mode, (mode) => choose({ mode }))}
       </section>
       {ai?.actor && (
         <section>
           <label className="flex items-start gap-3 rounded-xl border border-line bg-surface p-4">
-            <input type="checkbox" className="mt-1 accent-[var(--theme-accent)]" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} />
+            <input type="checkbox" className="mt-1 accent-[var(--theme-accent)]" checked={useAi} onChange={(e) => choose({ useAi: e.target.checked })} />
             <span>
               <span className="font-semibold">🎩 Let the butler host</span>
               <span className="block text-xs text-muted">
@@ -151,6 +156,9 @@ export function NewParlorParty({ locked = false }: { locked?: boolean }) {
           {busy ? 'Opening the doors…' : 'Start the evening and get the invite code'}
         </Button>
         <ErrorText>{error}</ErrorText>
+        <div className="mt-3">
+          <SaveDefaults change={(p) => ({ ...p, game: 'parlor', parlor: { ...p.parlor, mode, shelf: rating, useAi } })} />
+        </div>
       </div>
     </div>
   )

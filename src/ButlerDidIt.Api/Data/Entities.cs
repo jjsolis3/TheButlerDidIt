@@ -86,8 +86,8 @@ public sealed class InviteEntity
     /// <summary>The account gets free access for good, instead of the free trial (#100).</summary>
     public bool FreeAccess { get; set; }
 
-    /// <summary>With free access: to which games (#189).</summary>
-    public GameAccess FreeGames { get; set; } = GameAccess.All;
+    /// <summary>Which games the account gets, free for good (#189) or on its free trial (#194). What it pays for later is its own.</summary>
+    public GameAccess Games { get; set; } = GameAccess.All;
 }
 
 /// <summary>Which games a grant covers. A host may start a game when any grant in effect covers it.</summary>
@@ -671,9 +671,12 @@ public sealed class EscapeResult
 public sealed class PlayRecord
 {
     public Guid PartyId { get; set; }
+
+    /// <summary>Which round of the evening it was (#194): parlor games have one record each. 0 for a mystery or an escape room, which is all its party plays.</summary>
+    public int Round { get; set; }
     public GameKind Kind { get; set; }
 
-    /// <summary>What was played: the mystery (a version's own id; insights add a mystery's versions together) or the room.</summary>
+    /// <summary>What was played: the mystery (a version's own id; insights add a mystery's versions together), the room or the parlor game.</summary>
     [MaxLength(120)]
     public required string ContentId { get; set; }
 
@@ -681,6 +684,8 @@ public sealed class PlayRecord
     public required string HostUserId { get; set; }
     public DateTimeOffset FinishedAt { get; set; }
     public int PlayerCount { get; set; }
+
+    /// <summary>0 when it isn't known.</summary>
     public int DurationSeconds { get; set; }
 
     /// <summary>Mysteries: how many guests accused someone, and how many of them named the killer.</summary>
@@ -702,7 +707,7 @@ public sealed class PlayFeedback
 {
     public Guid PartyId { get; set; }
 
-    /// <summary>One answer per seat; the guest can change it. The seat is random, and goes when the party is cleaned up.</summary>
+    /// <summary>One answer per seat, for each game they played; the guest can change it. The seat is random, and goes when the party is cleaned up.</summary>
     public Guid SeatId { get; set; }
     public GameKind Kind { get; set; }
 
@@ -716,7 +721,9 @@ public sealed class PlayFeedback
 
     /// <summary>1 to 5 stars.</summary>
     public int Rating { get; set; }
-    public FeedbackDifficulty Difficulty { get; set; }
+
+    /// <summary>Not asked for a parlor game (#194): whoever plays it makes it as hard as it is.</summary>
+    public FeedbackDifficulty? Difficulty { get; set; }
 
     /// <summary>Only on Adults content: Family games may be played by children, so they're asked for stars alone.</summary>
     [MaxLength(280)]

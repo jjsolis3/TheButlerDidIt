@@ -2,9 +2,11 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Button, Card, ErrorText, Eyebrow, Heading, Shell } from '../components/ui'
 import { api } from '../lib/api'
-import { ANSWER_RULES, DIFFICULTIES, ESCAPE_MODES, MODES, TONES } from '../lib/partyOptions'
-import type { ContentRating, HostPreferences } from '../lib/types'
+import { ANSWER_RULES, BELLS, DIFFICULTIES, ESCAPE_MODES, MODES, PACES, PARLOR_MODES, TONES } from '../lib/partyOptions'
+import type { ContentRating, HostPreferences, ParlorDefaults, ParlorGameSummary } from '../lib/types'
 import { useMe } from '../lib/useMe'
+import { DECKS, HANDS, noEnd } from '../parlor/cardText'
+import { listOf } from '../parlor/houseText'
 
 const SHELVES: { id: ContentRating; title: string }[] = [
   { id: 'mature', title: '🍷 Adults' },
@@ -56,6 +58,9 @@ function Toggle({ label, hint, checked, onChange }: { label: string; hint?: Reac
   )
 }
 
+/** How many hands a card game can go on for, or until it's stopped. */
+const handsOf = (game: string) => [...HANDS[game].map((n) => ({ id: n as number | null, title: `${n}` })), { id: null, title: noEnd(game) }]
+
 /**
  * Party settings (#102): how a new party starts. The host page reads them, and its "Save these as my usual settings"
  * link writes the same ones, so a host who always plays Family escape rooms on Hard sets that once.
@@ -64,6 +69,7 @@ export default function Settings() {
   const { me } = useMe()
   const navigate = useNavigate()
   const [prefs, setPrefs] = useState<HostPreferences | null>(null)
+  const [games, setGames] = useState<ParlorGameSummary[]>([])
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -72,6 +78,10 @@ export default function Settings() {
     if (me === null) navigate(`/login?next=${encodeURIComponent('/settings')}`)
     if (me) api.account.preferences().then(setPrefs, (e: Error) => setError(e.message))
   }, [me, navigate])
+  useEffect(() => {
+    // For what they're called, which only the server knows.
+    api.parlorGames().then(setGames, () => {})
+  }, [])
 
   if (!prefs)
     return (
@@ -87,6 +97,10 @@ export default function Settings() {
   }
   const mystery = prefs.mystery
   const escape = prefs.escape
+  const parlor = prefs.parlor
+  const changeParlor = (edit: Partial<ParlorDefaults>) => change((p) => ({ ...p, parlor: { ...p.parlor, ...edit } }))
+  const nameOf = (id: string) => games.find((g) => g.id === id)?.title ?? ''
+  const grownUps = games.filter((g) => g.adultsOnly).map((g) => g.title)
   // The tones on offer depend on the shelf, as on the host page: switching shelves falls back to the standard tone.
   const tones = TONES[mystery.shelf]
 
@@ -223,6 +237,44 @@ export default function Settings() {
             onChange={(puzzles) => change((p) => ({ ...p, escape: { ...p.escape, puzzles } }))}
           />
           <Toggle label="Use the AI game master" checked={escape.useAi} onChange={(useAi) => change((p) => ({ ...p, escape: { ...p.escape, useAi } }))} />
+        </Card>
+
+        <Card className="space-y-5">
+          <h2 className="font-display text-2xl">✏️ Parlor games</h2>
+          <Choice label="How you play" value={parlor.mode} options={PARLOR_MODES.map((m) => ({ id: m.id, title: m.title }))} onChange={(mode) => changeParlor({ mode })} />
+          <div>
+            <Choice label="Who's playing" value={parlor.shelf} options={SHELVES} onChange={(shelf) => changeParlor({ shelf })} />
+            {grownUps.length > 0 && <p className="mt-2 text-xs text-muted">{listOf(grownUps)} are only there when it's Adults.</p>}
+          </div>
+          <div>
+            <Choice label="How long everyone gets" value={parlor.pace} options={PACES.map((p) => ({ id: p.id, title: p.title }))} onChange={(pace) => changeParlor({ pace })} />
+            <p className="mt-2 text-xs text-muted">The TV starts from this, and from what's below. You can pick something else before every round.</p>
+          </div>
+          {games.length > 0 && (
+            <>
+              <Choice
+                label={`Who gets to answer in ${nameOf('ring-for-service')}`}
+                value={parlor.bells}
+                options={BELLS.map((b) => ({ id: b.id, title: b.title }))}
+                onChange={(bells) => changeParlor({ bells })}
+              />
+              <Choice label={`Hands of ${nameOf('blackjack')}`} value={parlor.blackjackHands} options={handsOf('blackjack')} onChange={(blackjackHands) => changeParlor({ blackjackHands })} />
+              <Choice
+                label={`Decks in ${nameOf('blackjack')}`}
+                value={parlor.blackjackDecks}
+                options={DECKS.map((n) => ({ id: n, title: `${n} decks` }))}
+                onChange={(blackjackDecks) => changeParlor({ blackjackDecks })}
+              />
+              <Choice label={`Hands of ${nameOf('poker')}`} value={parlor.pokerHands} options={handsOf('poker')} onChange={(pokerHands) => changeParlor({ pokerHands })} />
+            </>
+          )}
+          <Toggle label="Hints in the card games" hint="Phones can say what to do next, and why. For who's learning." checked={parlor.hints} onChange={(hints) => changeParlor({ hints })} />
+          <Toggle
+            label="Let the butler host"
+            hint="An AI butler opens each round and reads out the results, if this site has an AI for it."
+            checked={parlor.useAi}
+            onChange={(useAi) => changeParlor({ useAi })}
+          />
         </Card>
 
         <div className="space-y-3">

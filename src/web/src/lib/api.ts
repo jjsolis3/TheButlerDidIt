@@ -14,6 +14,7 @@ import type {
   Leaderboard,
   PuzzleChoice,
   HostPreferences,
+  ParlorFeedbackView,
   SeatFeedbackView,
   FeedbackRequest,
   InsightsView,
@@ -58,7 +59,7 @@ import type {
   Tone,
   UsageReport,
   ParlorDeckDetail,
-  ParlorGame,
+  ParlorGameSummary,
   ParlorRecapPage,
   ParlorRecapSharing,
   ParlorSeason,
@@ -209,7 +210,7 @@ export const api = {
     answering: AnswerRule = 'anyone',
     printHandouts = false,
   ) => request<PartyInfo>('POST', '/api/parties/escape', { roomId, mode, puzzles, puzzleSet, useAi, minutes, difficulty, answering, printHandouts }),
-  parlorGames: () => request<ParlorGame[]>('GET', '/api/parlor-games'),
+  parlorGames: () => request<ParlorGameSummary[]>('GET', '/api/parlor-games'),
   /** `useAi`: the butler hosts (#168), if there's an AI for it. */
   createParlorParty: (rating: ContentRating, mode: PartyMode, deckId: string | null, useAi: boolean) =>
     request<PartyInfo>('POST', '/api/parties/parlor', { rating, mode, deckId, useAi }),
@@ -310,7 +311,9 @@ export const api = {
   seatFeedback: (token: string) => request<SeatFeedbackView>('GET', '/api/seat/feedback', undefined, token),
   sendFeedback: (token: string, feedback: FeedbackRequest) => request<SeatFeedbackView>('POST', '/api/seat/feedback', feedback, token),
   /** What happened in every game of a mystery or room, for its owner or the admin (#130). */
-  insights: (kind: 'mystery' | 'escape', id: string) => request<InsightsView>('GET', `/api/insights/${kind}/${encodeURIComponent(id)}`),
+  parlorFeedback: (token: string) => request<ParlorFeedbackView>('GET', '/api/seat/parlor-feedback', undefined, token),
+  rateParlorGame: (token: string, gameId: string, rating: number) => request<ParlorFeedbackView>('POST', '/api/seat/parlor-feedback', { gameId, rating }, token),
+  insights: (kind: 'mystery' | 'escape' | 'parlor', id: string) => request<InsightsView>('GET', `/api/insights/${kind}/${encodeURIComponent(id)}`),
   party: (code: string) => request<PartyInfo>('GET', `/api/parties/${encodeURIComponent(code)}`),
   join: (code: string, name: string) => request<SeatResponse>('POST', `/api/parties/${encodeURIComponent(code)}/join`, { name }),
   /** Back into a seat that's there already (#188): whose phone is away, "that's me", and what the host said. */
@@ -353,7 +356,7 @@ export const api = {
     giveFreeAccess: (id: string, games: GameChoice) => request<AccessView>('POST', `/api/admin/hosts/${encodeURIComponent(id)}/free-access`, games),
     removeFreeAccess: (id: string) => request<AccessView>('DELETE', `/api/admin/hosts/${encodeURIComponent(id)}/free-access`),
     invites: () => request<InviteView[]>('GET', '/api/admin/invites'),
-    createInvite: (i: { email: string | null; note: string | null; days: number; send: boolean; freeAccess: boolean; freeGames: GameChoice }) =>
+    createInvite: (i: { email: string | null; note: string | null; days: number; send: boolean; freeAccess: boolean; games: GameChoice }) =>
       request<CreatedInvite>('POST', '/api/admin/invites', i),
     deleteInvite: (id: string) => request<void>('DELETE', `/api/admin/invites/${encodeURIComponent(id)}`),
     providers: () => request<ProviderView[]>('GET', '/api/admin/ai/providers'),

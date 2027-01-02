@@ -94,7 +94,7 @@ Optionally, in the app service's health check settings, use path `/healthz` on p
 
 1. Visit your domain, choose **Sign in to host → Create an account**. The first account becomes the admin.
 2. Make the site invite-only: open **Admin hub → Sign-ups** from the account menu (your name, top right) and choose **Invites only**. It takes effect at once, with no redeploy. (Or set `ALLOW_REGISTRATION=false` and redeploy; on a Dockerfile application the variable is `Auth__AllowRegistration`, see the next section. The switch in the hub wins over the variable until you press **Use the server's setting**.)
-3. To add a host, make an invite on the same **Sign-ups** tab. Send them the link by text or chat. With email set up, the site can email it for you. Each link makes one account, and you choose how long it works (a day, a week or 30 days). Add their email address and only that address can use it.
+3. To add a host, make an invite on the same **Sign-ups** tab. Pick which games they can host (any mix of murder mysteries, escape rooms and parlor games) and whether that's a free trial or free for good. Send them the link by text or chat. With email set up, the site can email it for you. Each link makes one account, and you choose how long it works (a day, a week or 30 days). Add their email address and only that address can use it.
 4. Create a party. Put the stage on a TV and have guests scan the QR code.
 
 ## Deploying the Dockerfile as an application (without Docker Compose)
@@ -110,7 +110,7 @@ You can also deploy the app as a single Coolify **Application** (Build Pack: **D
 | `Auth__AllowRegistration` | `true` at first, then `false` | `false` makes the site invite-only. The admin hub's **Sign-ups** switch overrides it without a redeploy. |
 | `App__PublicUrl` | `https://your.domain` | The address used in emailed and invite links. |
 | `DataProtection__Store` | `Database` | Keeps the sign-in keys in PostgreSQL, so redeploys don't sign everyone out or make AI keys saved under **Admin hub → AI** unreadable. Keys already in `/data/keys` are copied in on the next start. |
-| `Plans__TrialDays` | `14` | Optional: how long a new host's free trial of every game lasts. Hosts who had an account before plans keep every game free. |
+| `Plans__TrialDays` | `14` | Optional: how long a new host's free trial lasts. It's of every game, unless their invite says which ones. Hosts who had an account before plans keep every game free. |
 | `Plans__AiBudgetUsd__Trial`, `…__Pass`, `…__Subscription` | e.g. `2`, `5`, `20` | Optional: each plan's own AI allowance per host a month, in dollars. A plan left out uses `Ai__MonthlyBudgetUsd`; `0` means no limit. A host with several plans at once gets the most generous, and one whose plan has ended keeps its allowance for a party still going; free access from the admin, and the admin, use `Ai__MonthlyBudgetUsd`. |
 | `Email__Host`, `Email__Port`, `Email__Username`, `Email__Password`, `Email__From` | as in *Optional: email* above | Optional. Add `Auth__RequireConfirmedEmail=true` once email works. |
 | `Media__MaxVideoMb` | `100` | Optional: the largest video a host can upload for an escape room or a mystery, in MB. |

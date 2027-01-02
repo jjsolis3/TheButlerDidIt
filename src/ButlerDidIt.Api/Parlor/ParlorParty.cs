@@ -84,13 +84,15 @@ public sealed class ParlorSession(ParlorState state, ParlorDecks decks, SeasonSo
     public override string? PhotoUrl(Guid seatId) => State.FindPlayer(seatId)?.PhotoUrl;
 
     /// <summary>
-    /// Adds the evening's scores to its season when it ends (#167), and remembers which of our cards this change dealt
-    /// (#164), so the host's next evening starts with others. Only ours: a host's own deck is theirs to play as often as
-    /// they like. Both in the same save as the change itself, so they can't disagree with it.
+    /// Records a round that has just been played (#194), adds the evening's scores to its season when it ends (#167), and
+    /// remembers which of our cards this change dealt (#164), so the host's next evening starts with others. Only ours: a
+    /// host's own deck is theirs to play as often as they like. All in the same save as the change itself, so they can't
+    /// disagree with it.
     /// </summary>
     public override void OnSaving(AppDbContext db, Party party, GameSession previous)
     {
         var before = ((ParlorSession)previous).State;
+        db.PlayRecords.AddRange(State.Notes.Skip(before.Notes.Count).Select(round => ButlerDidIt.Api.Insights.PlayRecords.ForParlor(round, party)));
         // The evening is over, or it was and the host has just said which season it's for. An evening where nothing was
         // played doesn't count as one.
         if (State is { Phase: ParlorPhase.Finished, SeasonId: { } seasonId, Round: > 0 } && season is not null && (before.Phase != ParlorPhase.Finished || before.SeasonId != seasonId))
@@ -137,11 +139,19 @@ public sealed class ParlorService(PartyRuntime runtime, AppDbContext db)
     private static GameRuleException NotParlor() => new("That isn't part of this party's game.");
 }
 
-/// <summary>A game on the create page.</summary>
-public sealed record ParlorGameSummary(string Id, string Title, string Icon, string Summary, int MinPlayers, int MaxPlayers, bool AdultsOnly, bool HasBots);
+/// <summary>A game on the create page, the parlor games' own page (#194) and the settings. Everything in it is for everybody.</summary>
+/// <param name="Aim">What winning looks like, and <paramref name="Steps"/>: what you do (<see cref="HowItGoes"/>).</param>
+public sealed record ParlorGameSummary(string Id, string Title, string Icon, string Summary, int MinPlayers, int MaxPlayers, bool AdultsOnly, bool HasBots, string Aim, IReadOnlyList<string> Steps)
+{
+    public static ParlorGameSummary Of(ParlorGame g)
+    {
+        var how = HowItGoes.ForThePage(g);
+        return new(g.Id, g.Title, g.Icon, g.Summary, g.MinPlayers, g.MaxPlayers, g.AdultsOnly, g.HasBots, how.Aim, how.Steps);
+    }
+}
 
 public static class ParlorEndpoints
 {
     public static void MapParlorEndpoints(this IEndpointRouteBuilder app) =>
-        app.MapGet("/api/parlor-games", () => ParlorGames.All.Select(g => new ParlorGameSummary(g.Id, g.Title, g.Icon, g.Summary, g.MinPlayers, g.MaxPlayers, g.AdultsOnly, g.HasBots)));
+        app.MapGet("/api/parlor-games", () => ParlorGames.All.Select(ParlorGameSummary.Of));
 }

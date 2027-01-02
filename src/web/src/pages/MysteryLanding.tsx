@@ -28,7 +28,7 @@ export default function MysteryLanding() {
           <Link to="/join" className={buttonClass('primary', 'w-full px-8 text-base sm:w-auto')}>
             I have a party code
           </Link>
-          <Link to={signedOut ? '/login' : '/host/new'} className={buttonClass('ghost', 'w-full px-8 text-base sm:w-auto')}>
+          <Link to={signedOut ? `/login?next=${encodeURIComponent('/host/new?game=mystery')}` : '/host/new?game=mystery'} className={buttonClass('ghost', 'w-full px-8 text-base sm:w-auto')}>
             {signedOut ? 'Sign in to host' : 'Host a mystery'}
           </Link>
         </div>
@@ -86,6 +86,11 @@ export default function MysteryLanding() {
         <Link to="/escape" className="text-accent underline">
           Escape rooms
         </Link>
+        . Or something shorter?{' '}
+        <Link to="/parlor" className="text-accent underline">
+          Parlor games
+        </Link>
+        .
       </p>
     </Shell>
   )

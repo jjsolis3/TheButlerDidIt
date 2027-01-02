@@ -8,6 +8,7 @@ using ButlerDidIt.Escape.Rooms;
 using ButlerDidIt.Game;
 using ButlerDidIt.Game.Engine;
 using ButlerDidIt.Game.Scenarios;
+using ButlerDidIt.Parlor.Engine;
 
 namespace ButlerDidIt.Api.Tests;
 
@@ -19,6 +20,12 @@ public class HostPreferencesTests(ApiFactory app) : IClassFixture<ApiFactory>
         Game = GameKind.EscapeRoom,
         Mystery = new() { Mode = PartyMode.PassAndPlay, Shelf = ContentRating.Family, Tone = Tone.Playful, UseAi = false, Tailor = false },
         Escape = new() { Mode = PartyMode.Remote, Shelf = ContentRating.Family, Minutes = 30, Difficulty = EscapeDifficulty.Hard, Puzzles = PuzzleChoice.Daily },
+        // Poker until somebody has it all: "no number" is a choice of its own here, and mustn't come back as the usual one.
+        Parlor = new()
+        {
+            Mode = PartyMode.Remote, Shelf = ContentRating.Mature, UseAi = false, Pace = Pace.Relaxed, Bells = RingStyle.FirstToRing,
+            Hints = false, BlackjackHands = 10, BlackjackDecks = 8, PokerHands = null,
+        },
     };
 
     private static async Task<HostPreferences> Read(HttpResponseMessage res)
@@ -45,6 +52,18 @@ public class HostPreferencesTests(ApiFactory app) : IClassFixture<ApiFactory>
         var export = JsonNode.Parse(await host.GetStringAsync("/api/account/export"))!;
         Assert.Equal("passAndPlay", export["partySettings"]!["mystery"]!["mode"]!.GetValue<string>());
         Assert.Equal(30, export["partySettings"]!["escape"]!["minutes"]!.GetValue<int>());
+        Assert.Equal("relaxed", export["partySettings"]!["parlor"]!["pace"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Settings_saved_before_the_parlor_games_had_any_still_read()
+    {
+        // As an account from before #194 has them: the parlor games simply start the usual way.
+        var old = new AppUser { Preferences = """{"game":"parlor","mystery":{"mode":"remote"},"escape":{"difficulty":"hard"}}""" };
+        var read = HostPreferences.For(old);
+        Assert.Equal((GameKind.Parlor, PartyMode.Remote, EscapeDifficulty.Hard), (read.Game, read.Mystery.Mode, read.Escape.Difficulty));
+        Assert.Equal(new ParlorDefaults(), read.Parlor);
+        Assert.Equal((6, 6, 10), (read.Parlor.BlackjackHands, read.Parlor.BlackjackDecks, read.Parlor.PokerHands));
     }
 
     [Fact]
@@ -62,6 +81,9 @@ public class HostPreferencesTests(ApiFactory app) : IClassFixture<ApiFactory>
         await Refused(new() { Escape = new() { Minutes = 50 } }, "30, 45 or 60");
         await Refused(new() { Escape = new() { Puzzles = PuzzleChoice.Replay } }, "today's challenge");
         await Refused(new() { Escape = new() { Mode = PartyMode.PassAndPlay } }, "together or on a video call");
+        await Refused(new() { Parlor = new() { Mode = PartyMode.PassAndPlay } }, "together or on a video call");
+        await Refused(new() { Parlor = new() { BlackjackDecks = 5 } }, "4, 6 or 8 decks");
+        await Refused(new() { Parlor = new() { PokerHands = 51 } }, "1 to 50 hands");
         // A made-up value never reaches the account.
         var junk = await host.PutAsync("/api/account/preferences",
             new StringContent("""{"game":"bingo"}""", System.Text.Encoding.UTF8, "application/json"));

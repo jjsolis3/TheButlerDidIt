@@ -8,6 +8,8 @@ using ButlerDidIt.Escape.Rooms;
 using ButlerDidIt.Game;
 using ButlerDidIt.Game.Engine;
 using ButlerDidIt.Game.Scenarios;
+using ButlerDidIt.Parlor;
+using ButlerDidIt.Parlor.Engine;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,6 +19,11 @@ public sealed record FeedbackRequest(int Rating, FeedbackDifficulty Difficulty, 
 
 /// <summary>For the phone: whether it can ask yet, whether it may offer a comment box, and what this guest said.</summary>
 public sealed record SeatFeedbackView(bool Open, bool CommentsAllowed, FeedbackRequest? Given);
+
+/// <summary>For the phone, at the end of an evening of parlor games (#194): what this guest played, and the stars they gave.</summary>
+public sealed record ParlorFeedbackView(bool Open, IReadOnlyList<RatedGame> Games);
+public sealed record RatedGame(string Id, string Title, string Icon, int? Rating);
+public sealed record RateGameRequest(string GameId, int Rating);
 
 public sealed record InsightsView(
     GameKind Kind,
@@ -30,7 +37,8 @@ public sealed record InsightsView(
     DifficultyVotes Difficulty,
     IReadOnlyList<FeedbackComment> Comments,
     MysteryInsights? Mystery,
-    EscapeInsights? Escape);
+    EscapeInsights? Escape,
+    ParlorInsights? Parlor = null);
 
 /// <param name="Stars">How many gave 1, 2, 3, 4 and 5 stars.</param>
 public sealed record RatingSummary(double? Average, int Count, IReadOnlyList<int> Stars);
@@ -55,6 +63,10 @@ public sealed record EscapeInsights(int Escaped, IReadOnlyList<PuzzleInsights> P
 /// </summary>
 public sealed record PuzzleInsights(string PuzzleId, string Title, string StageTitle, int Plays, int Solved, int? AverageSeconds, double HintRate, int Stuck);
 
+/// <param name="Evenings">Evenings it was played on.</param>
+/// <param name="Again">Of them, those where people wanted another round of it: the best sign there is that they liked it.</param>
+public sealed record ParlorInsights(int Evenings, int Again);
+
 /// <summary>A card's summary on My mysteries or My escape rooms.</summary>
 public sealed record PlaySummary(int Plays, double? Rating, int Ratings);
 
@@ -63,7 +75,7 @@ public sealed record PlaySummary(int Plays, double? Rating, int Ratings);
 ///
 /// Guests answer from their seat once the game is over. The insights are for whoever can edit the content: its owner,
 /// or the admin (who alone looks after the built-in ones), the same rule as the editors. Anyone else gets a 404, so
-/// nobody can find out what exists.
+/// nobody can find out what exists. The parlor games (#194) are all ours, so those are the admin's.
 /// </summary>
 public static class InsightsEndpoints
 {
@@ -80,7 +92,7 @@ public static class InsightsEndpoints
             if (party is null) return Results.NotFound();
             var given = await db.PlayFeedback.AsNoTracking().FirstOrDefaultAsync(f => f.PartyId == partyId && f.SeatId == seatId, ct);
             return Results.Ok(new SeatFeedbackView(GameOver(party), CommentsAllowed(party),
-                given is null ? null : new FeedbackRequest(given.Rating, given.Difficulty, given.Comment)));
+                given is null ? null : new FeedbackRequest(given.Rating, given.Difficulty ?? default, given.Comment)));
         }).RequireAuthorization(AuthPolicies.Seat);
 
         app.MapPost("/api/seat/feedback", async (FeedbackRequest req, ClaimsPrincipal user, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
@@ -106,7 +118,36 @@ public static class InsightsEndpoints
             row.Comment = comment;
             row.CreatedAt = clock.GetUtcNow();
             await db.SaveChangesAsync(ct);
-            return Results.Ok(new SeatFeedbackView(true, CommentsAllowed(party), new FeedbackRequest(row.Rating, row.Difficulty, row.Comment)));
+            return Results.Ok(new SeatFeedbackView(true, CommentsAllowed(party), new FeedbackRequest(req.Rating, req.Difficulty, row.Comment)));
+        }).RequireAuthorization(AuthPolicies.Seat);
+
+        // An evening is several games, so its guests give stars to each: nothing about how hard it was, which is up to the
+        // others at the table, and no words, which would be about the evening rather than one of its games.
+        app.MapGet("/api/seat/parlor-feedback", async (ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
+        {
+            if (user.SeatId() is not { } seatId || user.PartyId() is not { } partyId) return Results.Unauthorized();
+            var party = await db.Parties.AsNoTracking().FirstOrDefaultAsync(p => p.Id == partyId, ct);
+            return party is null ? Results.NotFound() : Results.Ok(await ParlorFeedbackAsync(db, party, seatId, ct));
+        }).RequireAuthorization(AuthPolicies.Seat);
+
+        app.MapPost("/api/seat/parlor-feedback", async (RateGameRequest req, ClaimsPrincipal user, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
+        {
+            if (user.SeatId() is not { } seatId || user.PartyId() is not { } partyId) return Results.Unauthorized();
+            var party = await db.Parties.AsNoTracking().FirstOrDefaultAsync(p => p.Id == partyId, ct);
+            if (party is null) return Results.NotFound();
+            var played = PlayedBy(party, seatId);
+            if (played is null) return Results.Problem("You can rate the games once the evening is over.", statusCode: 409);
+            if (req.Rating is < 1 or > 5) return Results.Problem("Give it one to five stars.", statusCode: 400);
+            if (played.All(g => g.Id != req.GameId)) return Results.Problem("Rate a game you played tonight.", statusCode: 400);
+
+            // In one step, because a tap is sent at once: of two quick ones, looking first and saving after would have both
+            // find nothing and both add a row, and the second would fail.
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO "PlayFeedback" ("PartyId", "SeatId", "ContentId", "Kind", "HostUserId", "Rating", "CreatedAt")
+                VALUES ({partyId}, {seatId}, {req.GameId}, {nameof(GameKind.Parlor)}, {party.HostUserId}, {req.Rating}, {clock.GetUtcNow()})
+                ON CONFLICT ("PartyId", "SeatId", "ContentId") DO UPDATE SET "Rating" = excluded."Rating", "CreatedAt" = excluded."CreatedAt"
+                """, ct);
+            return Results.Ok(await ParlorFeedbackAsync(db, party, seatId, ct));
         }).RequireAuthorization(AuthPolicies.Seat);
 
         // ---- Owners and the admin: what happened in every game of one mystery or room.
@@ -136,6 +177,29 @@ public static class InsightsEndpoints
             var feedback = await db.PlayFeedback.AsNoTracking().Where(f => f.Kind == GameKind.EscapeRoom && f.ContentId == id).ToListAsync(ct);
             return Results.Ok(Build(GameKind.EscapeRoom, id, room.Title, records, feedback, null, Escape(room, records)));
         });
+        group.MapGet("/parlor/{id}", async (string id, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db, CancellationToken ct) =>
+        {
+            if (await users.GetUserAsync(principal) is not { IsAdmin: true } || ParlorGames.Find(id) is not { } game) return Results.NotFound();
+            var records = await db.PlayRecords.AsNoTracking().Where(r => r.Kind == GameKind.Parlor && r.ContentId == id).ToListAsync(ct);
+            var feedback = await db.PlayFeedback.AsNoTracking().Where(f => f.Kind == GameKind.Parlor && f.ContentId == id).ToListAsync(ct);
+            var evenings = records.GroupBy(r => r.PartyId).ToList();
+            return Results.Ok(Build(GameKind.Parlor, id, game.Title, records, feedback, null, null, new(evenings.Count, evenings.Count(e => e.Count() > 1))));
+        });
+    }
+
+    /// <summary>What this guest played tonight, in the order it was first played, or null while the evening isn't over (or isn't one).</summary>
+    private static List<ParlorGame>? PlayedBy(Party party, Guid seatId)
+    {
+        if (party.Kind != GameKind.Parlor || GameJson.Deserialize<ParlorState>(party.State) is not { Phase: ParlorPhase.Finished } evening) return null;
+        // Rounds from before it was written down who played (an evening that was going on then) count for everybody.
+        return evening.Notes.Where(n => n.Played.Count == 0 || n.Played.Contains(seatId)).Select(n => n.GameId).Distinct().Select(ParlorGames.Find).OfType<ParlorGame>().ToList();
+    }
+
+    private static async Task<ParlorFeedbackView> ParlorFeedbackAsync(AppDbContext db, Party party, Guid seatId, CancellationToken ct)
+    {
+        if (PlayedBy(party, seatId) is not { } played) return new(false, []);
+        var given = await db.PlayFeedback.AsNoTracking().Where(f => f.PartyId == party.Id && f.SeatId == seatId).ToDictionaryAsync(f => f.ContentId, f => f.Rating, ct);
+        return new(true, played.Select(g => new RatedGame(g.Id, g.Title, g.Icon, given.TryGetValue(g.Id, out var stars) ? stars : null)).ToList());
     }
 
     /// <summary>Mysteries: from the reveal on (the accusations are in). Escape rooms: once the clock has stopped.</summary>
@@ -150,19 +214,20 @@ public static class InsightsEndpoints
     private static bool CommentsAllowed(Party party) => party.ContentLevel != ContentRating.Family;
 
     private static InsightsView Build(GameKind kind, string id, string title, List<PlayRecord> records, List<PlayFeedback> feedback,
-        MysteryInsights? mystery, EscapeInsights? escape) => new(
+        MysteryInsights? mystery, EscapeInsights? escape, ParlorInsights? parlor = null) => new(
         kind, id, title,
         records.Count,
         records.Count == 0 ? null : records.Max(r => r.FinishedAt),
-        records.Count == 0 ? 0 : (int)Math.Round(records.Average(r => r.DurationSeconds) / 60),
+        // A game whose length isn't known (0) doesn't make the others shorter.
+        (int)Math.Round(records.Where(r => r.DurationSeconds > 0).Select(r => r.DurationSeconds).DefaultIfEmpty().Average() / 60),
         records.Count == 0 ? 0 : Math.Round(records.Average(r => r.PlayerCount), 1),
         new RatingSummary(feedback.Count == 0 ? null : Math.Round(feedback.Average(f => f.Rating), 1), feedback.Count,
             Enumerable.Range(1, 5).Select(star => feedback.Count(f => f.Rating == star)).ToList()),
         new DifficultyVotes(feedback.Count(f => f.Difficulty == FeedbackDifficulty.TooEasy), feedback.Count(f => f.Difficulty == FeedbackDifficulty.JustRight),
             feedback.Count(f => f.Difficulty == FeedbackDifficulty.TooHard)),
         feedback.Where(f => f.Comment is not null).OrderByDescending(f => f.CreatedAt).Take(CommentsShown)
-            .Select(f => new FeedbackComment(f.Rating, f.Difficulty, f.Comment!, f.CreatedAt)).ToList(),
-        mystery, escape);
+            .Select(f => new FeedbackComment(f.Rating, f.Difficulty ?? default, f.Comment!, f.CreatedAt)).ToList(),
+        mystery, escape, parlor);
 
     private static MysteryInsights Mystery(string originalId, Dictionary<string, Scenario> versions, List<PlayRecord> records)
     {

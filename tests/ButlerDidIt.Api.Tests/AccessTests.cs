@@ -235,21 +235,53 @@ public class AccessTests(PlansFactory app) : IClassFixture<PlansFactory>
     {
         var admin = await app.AdminAsync();
         async Task<string> InviteAsync(bool free, GameChoice? games = null) => HttpUtility.ParseQueryString(new Uri((await Read<CreatedInvite>(await admin.PostAsJsonAsync(
-            "/api/admin/invites", new CreateInviteRequest(null, null, FreeAccess: free, FreeGames: games), GameJson.Options))).Link).Query)["invite"]!;
+            "/api/admin/invites", new CreateInviteRequest(null, null, FreeAccess: free, Games: games), GameJson.Options))).Link).Query)["invite"]!;
 
         var (family, _) = await HostAsync(await InviteAsync(free: true));
         var access = (await MeAsync(family)).Access;
         Assert.Equal((AccessPlan.Free, (DateTimeOffset?)null), (access.Plan, access.EndsAt));
 
         var (stranger, _) = await HostAsync(await InviteAsync(free: false));
-        Assert.Equal(AccessPlan.Trial, (await MeAsync(stranger)).Access.Plan);
+        access = (await MeAsync(stranger)).Access;
+        Assert.Equal((AccessPlan.Trial, true, true, true), (access.Plan, access.Mysteries, access.EscapeRooms, access.Parlor));
 
         // Or to some of the games only (#189).
         var (player, _) = await HostAsync(await InviteAsync(free: true, new(Mysteries: false, EscapeRooms: false)));
         access = (await MeAsync(player)).Access;
         Assert.Equal((AccessPlan.Free, false, false, true), (access.Plan, access.Mysteries, access.EscapeRooms, access.Parlor));
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/admin/invites",
-            new CreateInviteRequest(null, null, FreeAccess: true, FreeGames: new(false, false, false)), GameJson.Options)).StatusCode);
+            new CreateInviteRequest(null, null, FreeAccess: true, Games: new(false, false, false)), GameJson.Options)).StatusCode);
+    }
+
+    [Fact]
+    public async Task An_invite_to_some_of_the_games_limits_the_free_trial_too()
+    {
+        var admin = await app.AdminAsync();
+        Task<HttpResponseMessage> Invite(GameChoice games) => admin.PostAsJsonAsync("/api/admin/invites", new CreateInviteRequest(null, null, Games: games), GameJson.Options);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Invite(new(false, false, false))).StatusCode); // a trial of nothing
+
+        var made = await Read<CreatedInvite>(await Invite(new(Mysteries: false)));
+        Assert.Equal((false, new GameChoice(Mysteries: false)), (made.Invite.FreeAccess, made.Invite.Games));
+        var token = HttpUtility.ParseQueryString(new Uri(made.Link).Query)["invite"]!;
+        // The sign-up page says what it's for, before they fill anything in.
+        var shown = await Read<InviteInfo>(await app.CreateClient().PostAsJsonAsync("/api/auth/invite", new InviteCheckRequest(token)));
+        Assert.Equal((false, new GameChoice(Mysteries: false)), (shown.FreeAccess, shown.Games));
+
+        var (host, id) = await HostAsync(token);
+        var access = (await MeAsync(host)).Access;
+        Assert.Equal((AccessPlan.Trial, false, true, true), (access.Plan, access.Mysteries, access.EscapeRooms, access.Parlor));
+        Assert.NotNull(access.EndsAt); // as long as any other trial
+        Assert.Equal(HttpStatusCode.OK, (await StartEscapeAsync(host)).StatusCode);
+        var mystery = await StartMysteryAsync(host);
+        Assert.Equal(HttpStatusCode.Forbidden, mystery.StatusCode);
+        Assert.Contains("Your free trial doesn't include murder mysteries", (await mystery.Content.ReadAsStringAsync()).Replace("\\u0027", "'"));
+
+        // The limit is the trial's. What they pay for, or are given later, comes on top of it.
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.AccessGrants.Add(new AccessGrantEntity { Id = Guid.NewGuid(), UserId = id, Games = GameAccess.Mysteries, Kind = GrantKind.Pass, StartsAt = DateTimeOffset.UtcNow.AddHours(-1), EndsAt = DateTimeOffset.UtcNow.AddHours(5), CreatedAt = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync();
+        Assert.Equal(HttpStatusCode.OK, (await StartMysteryAsync(host)).StatusCode);
     }
 
     [Fact]

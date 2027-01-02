@@ -1,4 +1,4 @@
-import type { BlackjackHandView, BlackjackMove, BlackjackResultName, BlackjackView, CardCode, CheatView, EightsView, PokerSeatView, PokerView, SuitCode } from '../lib/types'
+import type { BlackjackHandView, BlackjackMove, BlackjackResultName, BlackjackView, CardCode, CheatView, EightsView, ParlorDefaults, PokerSeatView, PokerView, SuitCode } from '../lib/types'
 
 const RANKS: Record<string, string> = { '2': 'two', '3': 'three', '4': 'four', '5': 'five', '6': 'six', '7': 'seven', '8': 'eight', '9': 'nine', T: 'ten', J: 'jack', Q: 'queen', K: 'king', A: 'ace' }
 
@@ -58,6 +58,9 @@ const FEW = [1, 2, 3, 5, 10]
 export const HANDS: Record<string, number[]> = { blackjack: MANY, poker: MANY, 'crazy-eights': FEW, cheat: FEW }
 export const DECKS = [4, 6, 8]
 
+/** What "no end in sight" is called in this game. Poker ends by itself, when one of them has won all the chips. */
+export const noEnd = (game: string) => (game === 'poker' ? 'Until one of you has it all' : 'Keep playing until I stop it')
+
 /** The card games, and how each is played when nobody picks anything else. */
 export const USUAL_TABLES: Record<string, CardTable> = {
   blackjack: { hands: 6, decks: 6, hints: true, bots: 0 },
@@ -65,6 +68,22 @@ export const USUAL_TABLES: Record<string, CardTable> = {
   'crazy-eights': { hands: 3, decks: 6, hints: true, bots: 0 },
   cheat: { hands: 1, decks: 6, hints: true, bots: 0 },
 }
+
+/** How a host usually plays them (#194): their party settings, or the above without. */
+export const usualTables = (mine: ParlorDefaults | null): Record<string, CardTable> =>
+  mine
+    ? Object.fromEntries(
+        Object.entries(USUAL_TABLES).map(([game, table]) => [
+          game,
+          {
+            ...table,
+            hints: mine.hints,
+            ...(game === 'blackjack' && { hands: mine.blackjackHands, decks: mine.blackjackDecks }),
+            ...(game === 'poker' && { hands: mine.pokerHands }),
+          },
+        ]),
+      )
+    : USUAL_TABLES
 
 // ---- Blackjack
 

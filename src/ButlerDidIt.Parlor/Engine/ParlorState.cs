@@ -54,6 +54,9 @@ public sealed class ParlorState
     /// <summary>Rounds started this evening, whichever game.</summary>
     public int Round { get; set; }
 
+    /// <summary>When the round was dealt.</summary>
+    public DateTimeOffset? BeganAt { get; set; }
+
     /// <summary>The game being played, or the last one. Null before the first round.</summary>
     public string? GameId { get; set; }
     public Pace Pace { get; set; }

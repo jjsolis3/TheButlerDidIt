@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
+import { Stars } from './Stars'
 import type { FeedbackDifficulty, SeatFeedbackView } from '../lib/types'
 
 const FEELS: { id: FeedbackDifficulty; label: string }[] = [
@@ -74,21 +75,7 @@ export function FeedbackCard({ token, gameOver }: { token: string; gameOver: boo
         </h2>
         <p className="text-xs text-muted">Anonymous. It helps whoever wrote it make it better.</p>
       </div>
-      <div className="flex gap-1" role="radiogroup" aria-label="Your rating">
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button
-            key={n}
-            type="button"
-            role="radio"
-            aria-checked={rating === n}
-            aria-label={`${n} star${n === 1 ? '' : 's'}`}
-            onClick={() => setRating(n)}
-            className={`min-h-11 min-w-11 text-3xl leading-none ${n <= rating ? 'text-accent' : 'text-line'}`}
-          >
-            ★
-          </button>
-        ))}
-      </div>
+      <Stars label="Your rating" value={rating} onChange={setRating} />
       <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="How hard was it?">
         {FEELS.map((f) => (
           <button

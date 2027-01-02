@@ -46,7 +46,8 @@ test('blend in: one clue each, a secret vote, and the impostor has one try at th
   for (const page of Object.values(phones)) await expect(page.getByTestId('role-card')).toHaveText(/Tap to see your card/, { timeout: 10_000 })
 
   // Three players go round twice.
-  const clues = ['round', 'summery', 'heavy', 'loud', 'sticky', 'ancient']
+  // Any board can be dealt, and a clue that's on it is refused: these are on none of them.
+  const clues = ['curvy', 'summery', 'bulky', 'loud', 'sticky', 'ancient']
   for (const [i, clue] of clues.entries()) {
     await expect(tv.getByTestId('blend-tv')).toContainText(`· ${6 - i} clue`) // the TV has caught up with the last one
     const speaker = (await tv.getByTestId('blend-tv').getByRole('heading').innerText()).split(',')[0]

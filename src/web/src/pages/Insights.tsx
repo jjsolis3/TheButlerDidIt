@@ -5,7 +5,7 @@ import { Card, ErrorText, Eyebrow, Heading, Shell } from '../components/ui'
 import { api } from '../lib/api'
 import { FEEL } from '../lib/feel'
 import { percent } from '../lib/numbers'
-import { DEFAULT_PALETTE, ESCAPE_PALETTE, usePalette } from '../lib/theme'
+import { DEFAULT_PALETTE, ESCAPE_PALETTE, PARLOR_PALETTE, usePalette } from '../lib/theme'
 import type { EscapeInsights, InsightsView, MysteryInsights } from '../lib/types'
 
 const minutes = (seconds: number | null) =>
@@ -103,22 +103,24 @@ function EscapeSections({ e }: { e: EscapeInsights }) {
 
 /**
  * A mystery's or a room's insights (#130), for whoever looks after it: how many games, what guests thought, where
- * groups get stuck. Read-only; the editor link is where to act on it.
+ * groups get stuck. Read-only; the editor link is where to act on it. Or a parlor game's (#194), for the admin: those are
+ * rated with stars alone, so there's less to show.
  */
 export default function Insights() {
   const { kind = 'mystery', id = '' } = useParams()
   const escape = kind === 'escape'
-  usePalette(escape ? ESCAPE_PALETTE : DEFAULT_PALETTE)
+  const parlor = kind === 'parlor'
+  usePalette(escape ? ESCAPE_PALETTE : parlor ? PARLOR_PALETTE : DEFAULT_PALETTE)
   const [view, setView] = useState<InsightsView | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    api.insights(escape ? 'escape' : 'mystery', id).then(setView, (e: Error) => setError(e.message))
-  }, [escape, id])
+    api.insights(escape ? 'escape' : parlor ? 'parlor' : 'mystery', id).then(setView, (e: Error) => setError(e.message))
+  }, [escape, parlor, id])
 
   // Back to wherever they came from: the admin hub's games list passes itself along, else the host's own library.
   const from = (useLocation().state as { from?: { to: string; label: string } } | null)?.from
-  const back = from ?? (escape ? { to: '/escape/rooms', label: 'My escape rooms' } : { to: '/mysteries', label: 'My mysteries' })
+  const back = from ?? (escape ? { to: '/escape/rooms', label: 'My escape rooms' } : parlor ? { to: '/admin/games', label: 'Admin · Games' } : { to: '/mysteries', label: 'My mysteries' })
   if (!view)
     return (
       <Shell>
@@ -130,7 +132,14 @@ export default function Insights() {
     )
 
   const r = view.rating
-  const solved = view.mystery ? percent(view.mystery.correct, view.mystery.accusers) : view.escape ? percent(view.escape.escaped, view.plays) : 0
+  // The one number that's different for each kind of game.
+  const own = view.mystery
+    ? { label: 'Named the killer', share: percent(view.mystery.correct, view.mystery.accusers), detail: `${view.mystery.correct} of ${view.mystery.accusers} guests` }
+    : view.escape
+      ? { label: 'Escaped', share: percent(view.escape.escaped, view.plays), detail: `${view.escape.escaped} of ${view.plays} games` }
+      : view.parlor
+        ? { label: 'Wanted another', share: percent(view.parlor.again, view.parlor.evenings), detail: `played again on ${view.parlor.again} of ${view.parlor.evenings} evening${view.parlor.evenings === 1 ? '' : 's'}` }
+        : null
   return (
     <Shell wide>
       <Link to={back.to} className="text-sm text-muted underline hover:text-ink">
@@ -140,8 +149,8 @@ export default function Insights() {
         <Eyebrow>Insights</Eyebrow>
         <Heading className="mt-1">{view.title}</Heading>
         <p className="mt-1 text-sm text-muted">
-          From every game played{view.lastPlayed ? `, the latest on ${new Date(view.lastPlayed).toLocaleDateString()}` : ''}. Guests rate it anonymously from their
-          phones when the game ends.
+          From every {parlor ? 'round' : 'game'} played{view.lastPlayed ? `, the latest on ${new Date(view.lastPlayed).toLocaleDateString()}` : ''}. Guests rate it anonymously from their
+          phones when the {parlor ? 'evening' : 'game'} ends.
         </p>
       </div>
 
@@ -152,13 +161,9 @@ export default function Insights() {
       ) : (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="insights-stats">
-            <Stat label="Games" value={view.plays} detail={view.plays ? `${view.averagePlayers} players on average` : undefined} />
+            <Stat label={parlor ? 'Rounds' : 'Games'} value={view.plays} detail={view.plays ? `${view.averagePlayers} players on average` : undefined} />
             <Stat label="Rating" value={r.average === null ? '—' : `★ ${r.average}`} detail={`${r.count} rating${r.count === 1 ? '' : 's'}`} />
-            <Stat
-              label={escape ? 'Escaped' : 'Named the killer'}
-              value={`${solved}%`}
-              detail={escape ? `${view.escape?.escaped ?? 0} of ${view.plays} games` : `${view.mystery?.correct ?? 0} of ${view.mystery?.accusers ?? 0} guests`}
-            />
+            {own && <Stat label={own.label} value={`${own.share}%`} detail={own.detail} />}
             <Stat label="Length" value={!view.plays ? '—' : view.averageMinutes ? `${view.averageMinutes} min` : 'under 1 min'} detail="on average" />
           </div>
 
@@ -170,30 +175,34 @@ export default function Insights() {
                 ))}
               </ul>
             </Section>
-            <Section title="How hard did it feel?">
-              <Feel votes={view.difficulty} />
-            </Section>
+            {!parlor && (
+              <Section title="How hard did it feel?">
+                <Feel votes={view.difficulty} />
+              </Section>
+            )}
           </div>
 
           {view.mystery && <MysterySections m={view.mystery} />}
           {view.escape && <EscapeSections e={view.escape} />}
 
-          <Section title="What guests said" hint={escape || view.comments.length ? undefined : 'Family games ask for stars only, never words.'}>
-            {view.comments.length === 0 ? (
-              <p className="text-sm text-muted">No comments yet.</p>
-            ) : (
-              <ul className="space-y-3" data-testid="insights-comments">
-                {view.comments.map((c, i) => (
-                  <li key={i} className="rounded-lg border border-line bg-bg p-3 text-sm">
-                    <p className="text-ink/90">“{c.comment}”</p>
-                    <p className="mt-1 text-xs text-muted">
-                      {'★'.repeat(c.rating)} · {FEEL[c.difficulty].label} · {new Date(c.at).toLocaleDateString()}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
+          {!parlor && (
+            <Section title="What guests said" hint={escape || view.comments.length ? undefined : 'Family games ask for stars only, never words.'}>
+              {view.comments.length === 0 ? (
+                <p className="text-sm text-muted">No comments yet.</p>
+              ) : (
+                <ul className="space-y-3" data-testid="insights-comments">
+                  {view.comments.map((c, i) => (
+                    <li key={i} className="rounded-lg border border-line bg-bg p-3 text-sm">
+                      <p className="text-ink/90">“{c.comment}”</p>
+                      <p className="mt-1 text-xs text-muted">
+                        {'★'.repeat(c.rating)} · {FEEL[c.difficulty].label} · {new Date(c.at).toLocaleDateString()}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Section>
+          )}
         </div>
       )}
     </Shell>

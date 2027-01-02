@@ -659,7 +659,7 @@ namespace ButlerDidIt.Api.Data.Migrations
                     b.Property<bool>("FreeAccess")
                         .HasColumnType("boolean");
 
-                    b.Property<int>("FreeGames")
+                    b.Property<int>("Games")
                         .HasColumnType("integer");
 
                     b.Property<string>("Note")
@@ -973,20 +973,18 @@ namespace ButlerDidIt.Api.Data.Migrations
                     b.Property<Guid>("SeatId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ContentId")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<string>("Comment")
                         .HasMaxLength(280)
                         .HasColumnType("character varying(280)");
-
-                    b.Property<string>("ContentId")
-                        .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Difficulty")
-                        .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
@@ -1003,7 +1001,7 @@ namespace ButlerDidIt.Api.Data.Migrations
                     b.Property<int>("Rating")
                         .HasColumnType("integer");
 
-                    b.HasKey("PartyId", "SeatId");
+                    b.HasKey("PartyId", "SeatId", "ContentId");
 
                     b.HasIndex("HostUserId");
 
@@ -1015,8 +1013,10 @@ namespace ButlerDidIt.Api.Data.Migrations
             modelBuilder.Entity("ButlerDidIt.Api.Data.PlayRecord", b =>
                 {
                     b.Property<Guid>("PartyId")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<int>("Round")
+                        .HasColumnType("integer");
 
                     b.Property<int?>("Accusers")
                         .HasColumnType("integer");
@@ -1065,7 +1065,7 @@ namespace ButlerDidIt.Api.Data.Migrations
                     b.Property<int>("PlayerCount")
                         .HasColumnType("integer");
 
-                    b.HasKey("PartyId");
+                    b.HasKey("PartyId", "Round");
 
                     b.HasIndex("HostUserId");
 

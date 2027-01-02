@@ -4,6 +4,7 @@ using ButlerDidIt.Escape.Rooms;
 using ButlerDidIt.Game;
 using ButlerDidIt.Game.Engine;
 using ButlerDidIt.Game.Scenarios;
+using ButlerDidIt.Parlor.Engine;
 
 namespace ButlerDidIt.Api.Endpoints;
 
@@ -19,6 +20,7 @@ public sealed record HostPreferences
     public GameKind Game { get; init; } = GameKind.Mystery;
     public MysteryDefaults Mystery { get; init; } = new();
     public EscapeDefaults Escape { get; init; } = new();
+    public ParlorDefaults Parlor { get; init; } = new();
 
     /// <summary>The host's settings, or the defaults when they've saved none (or what's stored no longer reads).</summary>
     public static HostPreferences For(AppUser user)
@@ -48,6 +50,13 @@ public sealed record HostPreferences
         if (!Enum.IsDefined(Escape.Answering)) return "Choose who answers the puzzles.";
         if (Escape.Puzzles is not (PuzzleChoice.Fresh or PuzzleChoice.Daily)) return "Choose fresh puzzles or today's challenge.";
         if (Escape.Minutes is { } m && m is not (30 or 45 or 60)) return "Choose 30, 45 or 60 minutes, or each room's own length.";
+        if (!Enum.IsDefined(Parlor.Mode) || Parlor.Mode == PartyMode.PassAndPlay) return "Parlor games are played together or on a video call.";
+        if (!Enum.IsDefined(Parlor.Shelf)) return "Choose Adults or Family.";
+        if (!Enum.IsDefined(Parlor.Pace)) return "Choose how long everyone gets.";
+        if (!Enum.IsDefined(Parlor.Bells)) return "Choose who gets to answer.";
+        // As the engine has it: a number of hands, or none for "until the host stops it".
+        if (Parlor.BlackjackHands is < 1 or > CardTable.MaxHands || Parlor.PokerHands is < 1 or > CardTable.MaxHands) return $"Play 1 to {CardTable.MaxHands} hands, or as many as you like.";
+        if (!Blackjack.DecksToChoose.Contains(Parlor.BlackjackDecks)) return "Choose 4, 6 or 8 decks.";
         return null;
     }
 }
@@ -83,4 +92,33 @@ public sealed record EscapeDefaults
 
     /// <summary>Who answers the puzzles (#132). Taking turns is the default: it shares the room out at a family table.</summary>
     public ButlerDidIt.Escape.Engine.AnswerRule Answering { get; init; } = ButlerDidIt.Escape.Engine.AnswerRule.TakeIt;
+}
+
+/// <summary>
+/// How a new evening of parlor games starts (#194), and what the TV's game picker starts from: the host can still choose
+/// something else for every round.
+/// </summary>
+public sealed record ParlorDefaults
+{
+    public PartyMode Mode { get; init; } = PartyMode.SharedScreen;
+
+    /// <summary>Which prompts are dealt. Family, as on the host page: they're good for a mixed table too.</summary>
+    public ContentRating Shelf { get; init; } = ContentRating.Family;
+
+    /// <summary>The butler hosts (#168), when the site has an AI for it.</summary>
+    public bool UseAi { get; init; } = true;
+
+    /// <summary>How long everyone gets, in every game.</summary>
+    public Pace Pace { get; init; } = Pace.Normal;
+
+    /// <summary>Who gets to answer in Ring for Service (#186).</summary>
+    public RingStyle Bells { get; init; } = RingStyle.Everyone;
+
+    /// <summary>The card games: phones can say what to do next (#175).</summary>
+    public bool Hints { get; init; } = true;
+
+    /// <summary>Hands in a game; null goes on until the host stops it. The usual numbers are the TV's (USUAL_TABLES in cardText.ts).</summary>
+    public int? BlackjackHands { get; init; } = 6;
+    public int BlackjackDecks { get; init; } = Blackjack.UsualDecks;
+    public int? PokerHands { get; init; } = 10;
 }

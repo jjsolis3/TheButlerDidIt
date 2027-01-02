@@ -60,6 +60,29 @@ public class RecapTests
     }
 
     [Fact]
+    public void A_round_notes_who_played_it_and_from_when_until_when()
+    {
+        var s = ParlorEngine.NewEvening(42, ContentRating.Mature);
+        foreach (var name in Names.Take(2)) s = Do(s, new AddParlorPlayer(T0, Guid.NewGuid(), name, IsHost: false, IsLocal: false));
+        var people = s.Players.Select(p => p.SeatId).ToList();
+        // Dealt at five past, for two people and a bot.
+        s = Do(s, new StartRound(T0.AddMinutes(5), ParlorGames.Blackjack.Id, Pace.NoClock, new CardTable(1, 6, false, 1)));
+        s = Do(s, new AddParlorPlayer(T0.AddMinutes(6), Guid.NewGuid(), "Cleo", IsHost: false, IsLocal: false)); // too late for this one
+        foreach (var seat in people) s = Do(s, new PlaceBet(T0.AddMinutes(7), seat, 1, 1, Blackjack.MinBet));
+        for (var at = T0.AddMinutes(7); s.Blackjack!.Stage != BlackjackStage.Settled; at = at.AddSeconds(2)) // the bot takes its time
+        {
+            Assert.True(at < T0.AddMinutes(15), "The hand never ended.");
+            s = Do(s, new ParlorTick(at));
+            foreach (var seat in people)
+                if (ParlorProjector.Player(s, seat, at).Turn is { Moves.Count: > 0 } turn) s = Do(s, new PlayHand(at, seat, 1, 1, turn.Step, BlackjackMove.Stand));
+        }
+        s = Do(s, new NextHand(T0.AddMinutes(20), null, 1, 1));
+        var note = Note(s);
+        Assert.Equal(people, note.Played);
+        Assert.Equal((T0.AddMinutes(5), T0.AddMinutes(20)), (note.BeganAt, note.EndedAt));
+    }
+
+    [Fact]
     public void Each_favorite_page_is_kept_with_what_it_was_about()
     {
         var s = RelayPlayed();

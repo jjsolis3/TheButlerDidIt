@@ -29,6 +29,7 @@ import MysteryLanding from './pages/MysteryLanding'
 import MySeasons from './pages/MySeasons'
 import Play from './pages/Play'
 import ScenarioEditor from './pages/ScenarioEditor'
+import ParlorLanding from './pages/ParlorLanding'
 import ParlorRecap from './pages/ParlorRecap'
 import Recap from './pages/Recap'
 import Remote from './pages/Remote'
@@ -44,6 +45,7 @@ export default function App() {
       {/* Each game's own front door. (/mysteries is the host's own library, "My mysteries".) */}
       <Route path="/mystery" element={<MysteryLanding />} />
       <Route path="/escape" element={<EscapeLanding />} />
+      <Route path="/parlor" element={<ParlorLanding />} />
       <Route path="/login" element={<Login />} />
       <Route path="/host/new" element={<NewParty />} />
       {/* The admin hub (#102): one frame with a tab bar, each tab its own address. */}
