@@ -72,7 +72,7 @@ public static class EveningHost
         Note(s, HostCueKind.Opening, now,
         [
             $"Round {s.Round} of the evening is beginning. The game is {game.Title}.",
-            s.Notes.Any(n => n.GameId == game.Id) ? "They've played it before tonight." : $"It's the first time tonight. How it goes: {game.Summary}",
+            s.Notes.Any(n => n.GameId == game.Id) ? "They've played it before tonight." : $"It's the first time tonight. How it goes: {(s.Ring is { } ring ? RingForService.HowItGoes(ring.Style) : game.Summary)}",
             // In the order they joined. The round's own order can be a secret: in Doodle Relay it says whose drawing you're guessing.
             $"Playing: {Names(s.Players.Where(p => s.Current!.Seats.Any(x => x.SeatId == p.SeatId)).Select(p => p.Name))}.",
             .. s.Current!.Seats.Where(x => x.IsBot).Select(x => x.Name).ToList() is { Count: > 0 } bots ? [$"The app plays for the empty chairs: {Names(bots)}."] : Array.Empty<string>(),
@@ -146,7 +146,7 @@ public static class EveningHost
     {
         HostCueKind.Opening => s.Phase == ParlorPhase.Playing && s.Current is { IsOver: false } && s.Slip is null or { Turn: 0, Stage: SlipStage.Ready }
             && s.Ring is null or { Stage: RingStage.Ready } && s.Wit is null or { Stage: WitStage.Writing }
-            && s.House is null or { Stage: HouseStage.Night, Night: 1 } && s.Pinch is null or { Stage: PinchStage.Writing, Index: 0 }
+            && s.House is null or { Stage: HouseStage.Briefing } or { Stage: HouseStage.Night, Night: 1 } && s.Pinch is null or { Stage: PinchStage.Writing, Index: 0 }
             && s.Between is null or { Stage: BetweenStage.Writing },
         HostCueKind.Result => s.BetweenRounds,
         _ => s.Phase == ParlorPhase.Finished,

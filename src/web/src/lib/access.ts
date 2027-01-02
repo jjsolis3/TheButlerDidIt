@@ -1,10 +1,17 @@
-import type { AccessView, GameKind, PlanOfferView } from './types'
+import type { AccessView, GameChoice, GameKind } from './types'
 
 /** May this host start this game? (The server checks it again; this is so the page can say so first.) */
-export const allows = (access: AccessView, game: GameKind) => 
+export const allows = (access: GameChoice, game: GameKind) =>
   game === 'escapeRoom' ? access.escapeRooms : game === 'parlor' ? access.parlor : access.mysteries
 
 export const gameName = (game: GameKind) => (game === 'escapeRoom' ? 'Escape rooms' : game === 'parlor' ? 'Parlor games' : 'Murder mysteries')
+
+export const EVERY_GAME: GameChoice = { mysteries: true, escapeRooms: true, parlor: true }
+export const everyGame = (g: GameChoice) => g.mysteries && g.escapeRooms && g.parlor
+
+/** Which games, in a few words: "All games", or "Escape rooms and Parlor games". */
+export const gamesIn = (g: GameChoice) =>
+  everyGame(g) ? 'All games' : [g.mysteries && 'Murder mysteries', g.escapeRooms && 'Escape rooms', g.parlor && 'Parlor games'].filter(Boolean).join(' and ')
 
 const DAY = 86_400_000
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
@@ -21,7 +28,7 @@ export function describeAccess(access: AccessView): { title: string; detail: str
     case 'admin':
       return { title: 'Admin', detail: 'You run this site, so every game is included.' }
     case 'free':
-      return { title: 'Free access', detail: "Given by the site's admin. There's nothing to pay." }
+      return { title: 'Free access', detail: `Given by the site's admin${everyGame(access) ? '' : `, for ${gamesIn(access).toLowerCase()}`}. There's nothing to pay.` }
     case 'subscription':
       // Its state at Stripe (#101): renewing, in its free days, cancelled, or waiting on a card.
       switch (access.status) {
@@ -53,11 +60,6 @@ export function describeAccess(access: AccessView): { title: string; detail: str
   }
 }
 
-/** What a plan gives, in a few words. */
-export const planGames = (p: Pick<PlanOfferView, 'mysteries' | 'escapeRooms' | 'parlor'>) => {
-  const games = [p.mysteries && 'Murder mysteries', p.escapeRooms && 'Escape rooms', p.parlor && 'Parlor games'].filter(Boolean)
-  return games.length === 3 ? 'All games' : games.join(' and ')
-}
 
 /**
  * A price as Stripe gives it, in the currency's smallest unit, written the viewer's way: "$12.00", "12,00 €", "¥1,200".

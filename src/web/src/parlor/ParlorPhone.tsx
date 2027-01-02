@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { LostSeat } from '../components/LostSeat'
 import { Button, ErrorText, StatusPill, inputClass } from '../components/ui'
 import { useParty } from '../lib/hub'
 import { PARLOR_PALETTE, usePalette } from '../lib/theme'
+import { useWakeLock } from '../lib/useWakeLock'
 import type { ParlorPlayerScreen, ParlorStageView, RelayGuessView, RelayPadView, RelayTaskView, Stroke } from '../lib/types'
 import { savedDraft, saveDraft } from './drafts'
 import { BlackjackPhone } from './BlackjackPhone'
@@ -47,18 +49,12 @@ type Invoke = <T = void>(method: string, ...args: unknown[]) => Promise<T>
  */
 export function ParlorPhone({ code, token, onLeave }: { code: string; token: string; onLeave: () => void }) {
   usePalette(PARLOR_PALETTE)
-  const [removed, setRemoved] = useState(false)
-  const { player, status, fatal, invoke } = useParty<ParlorStageView, ParlorPlayerScreen>({ code, token, joinSeat: true, onRemoved: () => setRemoved(true) })
+  const { player, status, fatal, gone, invoke } = useParty<ParlorStageView, ParlorPlayerScreen>({ code, token, joinSeat: true })
+  // A phone that falls asleep in the middle of a round keeps everybody waiting.
+  useWakeLock(player !== null && !gone && player.stage.phase !== 'finished')
   const me = player?.stage.players.find((p) => p.seatId === player.seatId)
 
-  if (removed || fatal)
-    return (
-      <div className="mx-auto max-w-md space-y-4 p-6 text-center">
-        <p className="font-display text-2xl">{removed ? 'The host removed your seat.' : 'We lost your seat.'}</p>
-        {fatal && <p className="text-muted">{fatal}</p>}
-        <Button onClick={onLeave}>Join again</Button>
-      </div>
-    )
+  if (gone || fatal) return <LostSeat gone={gone} fatal={fatal} onLeave={onLeave} />
   if (!player || !me) return <p className="p-8 text-center text-muted">Finding your seat…</p>
   const { stage, task } = player
   const relay = stage.relay

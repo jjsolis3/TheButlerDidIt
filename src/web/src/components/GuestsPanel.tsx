@@ -1,8 +1,6 @@
 import { useState } from 'react'
+import { canComeAndGo } from '../lib/guide'
 import type { StageView } from '../lib/types'
-
-/** Whether people can still come and go: until the truth is out, when everyone's part is over. */
-const open = (stage: StageView) => stage.phase !== 'lobby' && stage.phase !== 'reveal' && stage.phase !== 'awards' && stage.phase !== 'finished'
 
 /**
  * For the host, once the evening has begun: who's playing whom, a guest who has to go home early (the narrator takes
@@ -11,7 +9,7 @@ const open = (stage: StageView) => stage.phase !== 'lobby' && stage.phase !== 'r
 export function GuestsPanel({ stage, code, busy, call }: { stage: StageView; code: string; busy: boolean; call: (method: string, ...args: unknown[]) => Promise<void> }) {
   // Who the host is being asked about. Asked here rather than with a pop-up, which some TV browsers don't show.
   const [leaving, setLeaving] = useState<string | null>(null)
-  if (!open(stage)) return null
+  if (stage.phase === 'lobby' || !canComeAndGo(stage)) return null
   return (
     <section data-testid="guests-panel">
       <h2 className="text-xs font-semibold tracking-widest text-accent uppercase">👥 Guests</h2>

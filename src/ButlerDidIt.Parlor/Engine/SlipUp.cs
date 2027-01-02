@@ -38,7 +38,7 @@ public static class SlipUp
 
     internal static SlipRound Deal(ParlorState s, ParlorDecks decks, SeededRandom rng)
     {
-        var seats = rng.Pick(s.Players, s.Players.Count).Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
+        var seats = rng.Pick(s.ToDeal.ToList(), s.ToDeal.Count()).Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
         var ids = seats.Select(x => x.SeatId).ToList();
         var r = new SlipRound { Seats = seats };
         if (ids.Count == 3)
@@ -160,7 +160,7 @@ public static class SlipUp
         foreach (var side in r.Sides.Where(x => x.Points > 0))
             foreach (var seat in side.Seats)
             {
-                if (s.FindPlayer(seat) is not { } player) continue;
+                if (s.FindPlaying(seat) is not { } player) continue;
                 r.Points[seat] = side.Points == most ? 3 : 1;
                 player.Score += r.Points[seat];
             }

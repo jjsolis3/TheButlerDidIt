@@ -66,7 +66,7 @@ test('late guests, early leavers, two hosts at once and a TV with the wrong time
 
   // ---- One press begins the evening, and the two screens pressed together move it on one step, not two.
   await tv.getByRole('button', { name: 'Begin the evening' }).click()
-  await expect(tv.getByRole('heading', { name: 'The suspects' })).toBeVisible()
+  await expect(tv.getByRole('heading', { name: 'The suspects', exact: true })).toBeVisible()
   const play = (p: Page) => p.getByRole('button', { name: 'Play the prologue' })
   // Pressed as two people would, whatever the button says by then: Playwright's own click waits for it to be ready.
   await expect(play(remote)).toBeEnabled()

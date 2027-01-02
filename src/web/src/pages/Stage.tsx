@@ -8,6 +8,7 @@ import { nextSpeaker, spotlightTime, useHostCall, type Invoke } from '../compone
 import { NextButton } from '../components/NextButton'
 import { CheerBar, CheerOverlay } from '../components/Cheers'
 import { Portrait } from '../components/Portrait'
+import { PeopleAsking, PeoplePanel } from '../components/PeoplePanel'
 import { RecapShare } from '../components/RecapShare'
 import { ClueCard, Countdown, FeedToasts, QrCode } from '../components/Scene'
 import { Button, ErrorText, StatusPill } from '../components/ui'
@@ -15,7 +16,7 @@ import { SelfiesPanel } from '../components/SelfiesPanel'
 import { WatchersPanel } from '../components/WatchersPanel'
 import { api } from '../lib/api'
 import { formatSeconds, useCountdown } from '../lib/clock'
-import { stageGuide } from '../lib/guide'
+import { stageGuide, whenSomebodyLeaves } from '../lib/guide'
 import { useCheers } from '../lib/cheers'
 import { NpcTypingContext, useJobUpdates, useParty } from '../lib/hub'
 import { NpcAnswer } from '../components/NpcAnswer'
@@ -27,7 +28,9 @@ import { narrator } from '../lib/speech'
 import { useThemePalette, useThemes } from '../lib/theme'
 import { useBackgroundMusic } from '../lib/useBackgroundMusic'
 import { TV_LAYOUT, useMediaQuery } from '../lib/useMediaQuery'
+import { usePeople } from '../lib/usePeople'
 import { useSoundscape } from '../lib/useSoundscape'
+import { useWakeLock } from '../lib/useWakeLock'
 import type { InterrogationView, MediaJob, PartyInfo, SpotlightView, StageView, TimerView } from '../lib/types'
 
 /**
@@ -83,6 +86,7 @@ export function StageScreen({ info, token, watcher }: { info: PartyInfo; token?:
   const [audience, setAudience] = useState(0)
   // Costume selfies on or off (#150), as the host last switched them, here or on another device.
   const [selfies, setSelfies] = useState(info.selfiesAllowed)
+  const { people, refresh } = usePeople(info.code, info.isHost)
   const { stage, status, fatal, invoke, typing } = useParty({
     code: info.code,
     token,
@@ -91,7 +95,9 @@ export function StageScreen({ info, token, watcher }: { info: PartyInfo; token?:
     onCheer: cheers.add,
     onAudience: info.isHost ? () => setAudience((n) => n + 1) : undefined,
     onSelfies: setSelfies,
+    onPeople: refresh,
   })
+  const host = useHostCall(info.code, invoke)
   const [begun, setBegun] = useState(false)
   const [muted, setMuted] = useState(false)
   // A TV-sized screen gets a frame that fills it and never scrolls (#129); phones and small windows scroll as a page.
@@ -120,18 +126,7 @@ export function StageScreen({ info, token, watcher }: { info: PartyInfo; token?:
   }
 
   // Keep the TV or laptop from going to sleep mid-mystery.
-  useEffect(() => {
-    if (!begun || !('wakeLock' in navigator)) return
-    let lock: WakeLockSentinel | undefined
-    const request = () => navigator.wakeLock.request('screen').then((l) => (lock = l), () => {})
-    void request()
-    const onVisible = () => document.visibilityState === 'visible' && void request()
-    document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible)
-      void lock?.release()
-    }
-  }, [begun])
+  useWakeLock(begun)
 
   if (fatal)
     return (
@@ -180,8 +175,21 @@ export function StageScreen({ info, token, watcher }: { info: PartyInfo; token?:
           info={info}
           muted={muted}
           onMute={() => setMuted((m) => !m)}
-          watchers={tv && info.isHost ? <WatchersPanel code={info.code} refresh={audience} variant="chip" /> : null}
+          watchers={
+            info.isHost && (
+              <>
+                <PeoplePanel people={people} call={host.call} leaves={whenSomebodyLeaves(stage)} />
+                {tv && <WatchersPanel code={info.code} refresh={audience} variant="chip" />}
+              </>
+            )
+          }
         />
+        {info.isHost && (
+          <div className="px-4 sm:px-8">
+            <PeopleAsking people={people} call={host.call} />
+            <ErrorText>{host.error}</ErrorText>
+          </div>
+        )}
         {/* On the TV the phase gets exactly the space between the bars, and fits itself into it. */}
         <main
           className={

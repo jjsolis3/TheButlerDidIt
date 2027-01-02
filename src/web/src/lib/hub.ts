@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr'
+import { stayConnected } from './stayConnected'
 import type { CheerEvent, NpcTypingEvent, PlayerView, StageView } from './types'
 
 /** NPC answers still being written, from `useParty().typing`. Screens provide it once at the top. */
@@ -12,7 +13,10 @@ export function useNpcAnswer(i: { id: string; answer: string | null }): { text: 
   return { text: partial ?? null, typing: partial !== undefined }
 }
 
-export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'offline'
+export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting'
+
+/** This phone doesn't have its seat any more: the host removed it, or it's being played on another phone (#188). */
+export type SeatGone = 'removed' | 'moved'
 
 interface Options {
   code: string
@@ -30,6 +34,8 @@ interface Options {
   onAudience?: () => void
   /** The host switched costume selfies on or off (#150). */
   onSelfies?: (allowed: boolean) => void
+  /** Somebody came, dropped out, or wants their seat back: the host's page fetches the list again (#188). */
+  onPeople?: () => void
 }
 
 /**
@@ -66,7 +72,7 @@ export function hubErrorMessage(err: unknown): string {
  * Opens a SignalR connection to the party and keeps `stage` / `player` up to date.
  *
  * Two details matter for flaky party Wi-Fi:
- *  - Automatic reconnect retries forever with growing delays (1s, 2s, 4s… 30s).
+ *  - It keeps trying for ever, and at once when somebody picks up their phone again: see {@link stayConnected}.
  *  - After a reconnect the server sees a brand-new connection that is in no
  *    groups, so we must subscribe again (WatchParty / JoinSeat). Those calls
  *    also return a fresh snapshot, so anything missed while offline is caught up.
@@ -74,28 +80,29 @@ export function hubErrorMessage(err: unknown): string {
 export function useParty<
   TStage extends { version: number } = StageView,
   TPlayer extends { version: number; stage: { version: number } } = PlayerView,
->({ code, token, watchStage = false, joinSeat = false, onRemoved, onCheer, onAudience, onSelfies }: Options) {
+>({ code, token, watchStage = false, joinSeat = false, onRemoved, onCheer, onAudience, onSelfies, onPeople }: Options) {
   // The view types default to the murder mystery's. Another kind of game passes its own,
   // since every game's views carry a version number (and a player view includes the stage).
   const [stage, setStage] = useState<TStage | null>(null)
   const [player, setPlayer] = useState<TPlayer | null>(null)
   const [status, setStatus] = useState<ConnectionStatus>('connecting')
   const [fatal, setFatal] = useState<string | null>(null)
+  const [gone, setGone] = useState<SeatGone | null>(null)
   // NPC answers the AI is still writing, by interrogation id. Screens show `answer ?? typing[id]`,
   // so a finished answer always wins and a piece arriving after it is simply ignored.
   const [typing, setTyping] = useState<Record<string, string>>({})
   const connRef = useRef<HubConnection | null>(null)
   // The latest callbacks, read when a message arrives, so a new function from the page doesn't reconnect.
-  const handlers = useRef({ onRemoved, onCheer, onAudience, onSelfies })
+  const handlers = useRef({ onRemoved, onCheer, onAudience, onSelfies, onPeople })
   useEffect(() => {
-    handlers.current = { onRemoved, onCheer, onAudience, onSelfies }
-  }, [onRemoved, onCheer, onAudience, onSelfies])
+    handlers.current = { onRemoved, onCheer, onAudience, onSelfies, onPeople }
+  }, [onRemoved, onCheer, onAudience, onSelfies, onPeople])
 
   useEffect(() => {
-    let disposed = false
     const conn = new HubConnectionBuilder()
       .withUrl('/hubs/party', token ? { accessTokenFactory: () => token } : {})
-      .withAutomaticReconnect({ nextRetryDelayInMilliseconds: (ctx) => Math.min(30_000, 1000 * 2 ** ctx.previousRetryCount) })
+      // The server says something every ten seconds (Program.cs). Without a word for this long, the line is dead.
+      .withServerTimeout(25_000)
       .configureLogging(LogLevel.Warning)
       .build()
     connRef.current = conn
@@ -108,57 +115,36 @@ export function useParty<
     }
     conn.on('stage', acceptStage)
     conn.on('player', acceptPlayer)
-    conn.on('removed', () => handlers.current.onRemoved?.())
+    // The token is worth nothing from here on, so there's no use in trying again.
+    const over = (why: SeatGone) => {
+      setGone(why)
+      line.stop()
+    }
+    conn.on('removed', () => {
+      over('removed')
+      handlers.current.onRemoved?.()
+    })
+    conn.on('moved', () => over('moved'))
     conn.on('cheer', (c: CheerEvent) => handlers.current.onCheer?.(c))
     conn.on('audience', () => handlers.current.onAudience?.())
     conn.on('selfies', (allowed: boolean) => handlers.current.onSelfies?.(allowed))
+    conn.on('people', () => handlers.current.onPeople?.())
     // Pieces can arrive out of order; the text only ever grows, so keep the longer one.
     conn.on('npcTyping', (e: NpcTypingEvent) =>
       setTyping((prev) => ((prev[e.interrogationId]?.length ?? 0) >= e.text.length ? prev : { ...prev, [e.interrogationId]: e.text })),
     )
 
-    const subscribe = async () => {
-      try {
+    const line = stayConnected(conn, {
+      subscribe: async () => {
         if (watchStage) acceptStage(await conn.invoke<TStage>('WatchParty', code))
         if (joinSeat) acceptPlayer(await conn.invoke<TPlayer>('JoinSeat'))
         setFatal(null)
-      } catch (err) {
-        setFatal(hubErrorMessage(err))
-      }
-    }
-
-    conn.onreconnecting(() => setStatus('reconnecting'))
-    conn.onreconnected(() => {
-      setStatus('connected')
-      void subscribe()
+        handlers.current.onPeople?.() // whoever came or went meanwhile
+      },
+      onStatus: setStatus,
+      onRefused: (err) => setFatal(err === 'signedOut' ? 'Your seat is no longer valid.' : hubErrorMessage(err)),
     })
-    conn.onclose(() => setStatus('offline'))
-
-    // The very first start isn't covered by automatic reconnect, so retry it ourselves.
-    const start = async (attempt = 0): Promise<void> => {
-      if (disposed) return
-      try {
-        await conn.start()
-        if (disposed) return
-        setStatus('connected')
-        await subscribe()
-      } catch (err) {
-        if (disposed) return
-        const message = hubErrorMessage(err)
-        if (message.includes('401')) {
-          setFatal('Your seat is no longer valid.')
-          return
-        }
-        setStatus('reconnecting')
-        setTimeout(() => void start(attempt + 1), Math.min(30_000, 1000 * 2 ** attempt))
-      }
-    }
-    void start()
-
-    return () => {
-      disposed = true
-      void conn.stop()
-    }
+    return () => line.stop()
   }, [code, token, watchStage, joinSeat])
 
   /** Calls a hub method. Throws an Error whose message is safe to display. */
@@ -172,5 +158,5 @@ export function useParty<
     }
   }, [])
 
-  return { stage, player, status, fatal, invoke, typing }
+  return { stage, player, status, fatal, gone, invoke, typing }
 }

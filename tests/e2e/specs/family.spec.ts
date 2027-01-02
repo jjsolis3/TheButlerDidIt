@@ -83,7 +83,7 @@ test('Family and Adult catalogs: a family pirate party from start to the first c
   await expect(jo.getByLabel('Costume selfie')).toHaveCount(0)
 
   await host.getByRole('button', { name: 'Begin the evening' }).click()
-  await expect(host.getByRole('heading', { name: 'The suspects' })).toBeVisible()
+  await expect(host.getByRole('heading', { name: 'The suspects', exact: true })).toBeVisible()
   await expect(jo.getByText('You are the murderer.', { exact: true })).toBeVisible() // the quartermaster did it
   await host.screenshot({ path: `${SHOTS}/72-family-cast.png` })
 
@@ -152,8 +152,8 @@ test('Surprise me: when no version fits the cast, the AI makes one of the guests
   ]
   await host.getByRole('button', { name: 'Begin the evening' }).click()
   // The AI's version takes a moment (seconds with the fake AI): the lobby says so meanwhile.
-  await expect(host.getByText(/Tailoring tonight's mystery/).or(host.getByRole('heading', { name: 'The suspects' }))).toBeVisible()
-  await expect(host.getByRole('heading', { name: 'The suspects' })).toBeVisible({ timeout: 30_000 })
+  await expect(host.getByText(/Tailoring tonight's mystery/).or(host.getByRole('heading', { name: 'The suspects', exact: true }))).toBeVisible()
+  await expect(host.getByRole('heading', { name: 'The suspects', exact: true })).toBeVisible({ timeout: 30_000 })
   await host.screenshot({ path: `${SHOTS}/76-remixed-cast.png` })
 
   // Exactly one guest is the killer now, and it isn't Pip.
@@ -188,7 +188,7 @@ test('the Family circus: a second story on the Family shelf, and the stable kid 
   const tilly = await joinAs(browser, code, 'Tia', /Tilly Tumble/)
 
   await host.getByRole('button', { name: 'Begin the evening' }).click()
-  await expect(host.getByRole('heading', { name: 'The suspects' })).toBeVisible()
+  await expect(host.getByRole('heading', { name: 'The suspects', exact: true })).toBeVisible()
   await expect(marvello.getByText('You are the murderer.', { exact: true })).toBeVisible()
   await expect(tilly.getByText('You are the murderer.', { exact: true })).toHaveCount(0)
   await host.screenshot({ path: `${SHOTS}/78-circus-cast.png` })
@@ -228,7 +228,7 @@ test("the '80s reunion: Surprise me deals the version whose killer is at the par
   const penny = await joinAs(browser, code, 'Pia', /Penny Plunkett/)
 
   await host.getByRole('button', { name: 'Begin the evening' }).click()
-  await expect(host.getByRole('heading', { name: 'The suspects' })).toBeVisible()
+  await expect(host.getByRole('heading', { name: 'The suspects', exact: true })).toBeVisible()
   const isKiller = (p: typeof crystal) => p.getByText('You are the murderer.', { exact: true }).count()
   await expect.poll(async () => (await isKiller(crystal)) + (await isKiller(rocky))).toBe(1)
   expect(await isKiller(penny)).toBe(0)
@@ -272,7 +272,7 @@ test('Halloween: the Hollow Hill House party deals a version whose culprit is at
   const milo = await joinAs(browser, code, 'Max', /Milo Bramble/)
 
   await host.getByRole('button', { name: 'Begin the evening' }).click()
-  await expect(host.getByRole('heading', { name: 'The suspects' })).toBeVisible()
+  await expect(host.getByRole('heading', { name: 'The suspects', exact: true })).toBeVisible()
   const isCulprit = (p: typeof hodge) => p.getByText('You are the murderer.', { exact: true }).count()
   await expect.poll(async () => (await isCulprit(hodge)) + (await isCulprit(zandini))).toBe(1)
   expect(await isCulprit(milo)).toBe(0)

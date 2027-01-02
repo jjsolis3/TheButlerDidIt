@@ -17,9 +17,11 @@ test('nobody leaves this house: taps in the dark, a vote by day, and the cellar 
   await tv.screenshot({ path: `${SHOTS}/99-house-lobby-tv.png` })
   await tv.getByRole('button', { name: 'Start Nobody Leaves This House' }).click()
   const board = tv.getByTestId('house-tv')
-  await expect(board).toContainText('Night 1 of 3')
-  await expect(board).toContainText('0 of 5 have tapped')
-  await tv.screenshot({ path: `${SHOTS}/99-house-night-tv.png` })
+  // First of all, how it goes (#187), and time to read a card.
+  await expect(board).toContainText('Before the first night')
+  await expect(board).toContainText('The culprit wins if they’re still free after night 3')
+  await expect(board).toContainText('0 of 5 are ready')
+  await tv.screenshot({ path: `${SHOTS}/99-house-briefing-tv.png` })
 
   const seat = (name: string) => phones[NAMES.indexOf(name)]
   const parts = new Map<string, string>()
@@ -40,9 +42,23 @@ test('nobody leaves this house: taps in the dark, a vote by day, and the cellar 
   expect([the('culprit').length, the('inspector').length, the('housekeeper').length, the('A guest').length]).toEqual([1, 1, 1, 2])
 
   // With the cards face down, all the phones look the same but for the names on them.
-  const screens = await Promise.all(phones.map((p) => p.getByTestId('house-phone').evaluate((e) => e.innerHTML)))
-  const plain = screens.map((html) => NAMES.reduce((h, n) => h.replaceAll(n, '?'), html).replace(/value="[^"]*"/g, ''))
-  expect(new Set(plain).size).toBe(1)
+  const allAlike = async () => {
+    const screens = await Promise.all(phones.map((p) => p.getByTestId('house-phone').evaluate((e) => e.innerHTML)))
+    const plain = screens.map((html) => NAMES.reduce((h, n) => h.replaceAll(n, '?'), html).replace(/value="[^"]*"/g, ''))
+    expect(new Set(plain).size).toBe(1)
+  }
+  await allAlike()
+  await phones[0].screenshot({ path: `${SHOTS}/99-house-briefing-phone.png`, fullPage: true })
+  for (const p of phones.slice(0, 4)) await p.getByRole('button', { name: /I'm ready/ }).click()
+  await expect(board).toContainText('4 of 5 are ready')
+  await expect(phones[0].getByText('1 still reading…')).toBeVisible()
+  await phones[4].getByRole('button', { name: /I'm ready/ }).click()
+  await expect(board).toContainText('Night 1 of 3')
+  await expect(board).toContainText('0 of 5 have tapped')
+  await tv.screenshot({ path: `${SHOTS}/99-house-night-tv.png` })
+  for (const p of phones) await expect(p.getByTestId('what-now')).toContainText('it says what your tap does tonight')
+  await allAlike()
+  await phones[0].screenshot({ path: `${SHOTS}/99-house-night-phone.png`, fullPage: true })
 
   const tap = async (name: string, target: string) => {
     await seat(name).getByRole('radiogroup', { name: "Who's on your mind tonight?" }).getByText(target, { exact: true }).click()
@@ -59,6 +75,8 @@ test('nobody leaves this house: taps in the dark, a vote by day, and the cellar 
   for (const name of NAMES) await tap(name, name === guest || name === other ? culprit : anyone(name))
   await expect(board).toContainText('Day 1 of 3')
   await expect(board).toContainText(`the guests suspected ${culprit} most`)
+  await expect(board.getByTestId('what-now')).toContainText('Talk it over, out loud')
+  await allAlike()
   await expect(tv.getByRole('region', { name: 'Upstairs' }).getByRole('listitem')).toHaveCount(5)
   await expect(tv.getByRole('region', { name: 'In the cellar' })).toHaveCount(0)
   await tv.screenshot({ path: `${SHOTS}/99-house-day-tv.png` })

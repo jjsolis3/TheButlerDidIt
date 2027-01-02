@@ -3,6 +3,7 @@ import { Atmosphere } from '../lib/sound'
 import { narrator } from '../lib/speech'
 import type { ParlorStageView, PinchView } from '../lib/types'
 import { houseAloud } from './houseText'
+import { useOpen } from './useOpen'
 
 /**
  * The games' sounds on the TV: Slip-Up's buzzer and gong (#159), Ring for Service's bell, chime and questions read out loud
@@ -37,6 +38,12 @@ export function useGameSounds(stage: ParlorStageView | null, quiet: boolean) {
   useEffect(() => {
     if (rang) sound.sting('bell')
   }, [sound, rang])
+  // When everyone answers, the bell says that they can (#186).
+  const opensAt = ring?.opensAt ?? null
+  const { open } = useOpen(opensAt, stage?.serverNow ?? '')
+  useEffect(() => {
+    if (opensAt && open) sound.sting('bell')
+  }, [sound, opensAt, open])
   useEffect(() => {
     if (wrong > 0) sound.sting('wrong')
   }, [sound, wrong])

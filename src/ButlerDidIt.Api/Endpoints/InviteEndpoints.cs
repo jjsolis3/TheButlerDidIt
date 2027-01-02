@@ -2,6 +2,7 @@ using System.Net.Mail;
 using System.Security.Claims;
 using ButlerDidIt.Api.Auth;
 using ButlerDidIt.Api.Data;
+using ButlerDidIt.Api.Plans;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -18,14 +19,17 @@ public enum InviteStatus
 /// <summary>An invite on the admin's list. It never includes the link: only a hash of it is stored.</summary>
 public sealed record InviteView(Guid Id, string? Email, string? Note, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt,
     InviteStatus Status, string? UsedBy, DateTimeOffset? UsedAt,
-    /// <summary>The account gets every game free for good, instead of the free trial.</summary>
-    bool FreeAccess);
+    /// <summary>The account gets its games free for good, instead of the free trial.</summary>
+    bool FreeAccess,
+    /// <summary>With free access: which games (#189).</summary>
+    GameChoice FreeGames);
 
 /// <param name="Email">Optional: only this address can use the invite.</param>
 /// <param name="Days">How long the link works, 1 to <see cref="InviteEndpoints.MaxDays"/> days.</param>
 /// <param name="Send">Email the link to <paramref name="Email"/>. Needs email set up on the server.</param>
-/// <param name="FreeAccess">Every game free for good (family, friends), instead of the free trial.</param>
-public sealed record CreateInviteRequest(string? Email, string? Note, int Days = 7, bool Send = false, bool FreeAccess = false);
+/// <param name="FreeAccess">Free for good (family, friends), instead of the free trial.</param>
+/// <param name="FreeGames">With free access: which games (#189). Left out: every game.</param>
+public sealed record CreateInviteRequest(string? Email, string? Note, int Days = 7, bool Send = false, bool FreeAccess = false, GameChoice? FreeGames = null);
 
 /// <summary>A new invite and its link. This is the only time the server ever hands the link out.</summary>
 public sealed record CreatedInvite(InviteView Invite, string Link, bool Emailed);
@@ -75,6 +79,9 @@ public static class InviteEndpoints
                 return Results.Problem("Add their email address to send the invite.", statusCode: StatusCodes.Status400BadRequest);
             if (req.Send && !email.IsConfigured)
                 return Results.Problem("This server can't send email. Copy the link and send it yourself.", statusCode: StatusCodes.Status400BadRequest);
+            var games = (req.FreeGames ?? new GameChoice()).ToAccess();
+            if (req.FreeAccess && games == GameAccess.None)
+                return Results.Problem("Choose at least one game.", statusCode: StatusCodes.Status400BadRequest);
             if (address is not null && await users.FindByEmailAsync(address) is not null)
                 return Results.Problem($"{address} already has a host account.", statusCode: StatusCodes.Status409Conflict);
 
@@ -84,7 +91,7 @@ public static class InviteEndpoints
             var invite = new InviteEntity
             {
                 Id = Guid.NewGuid(), TokenHash = SeatTokens.Hash(token), Email = address, Note = note,
-                CreatedByUserId = admin!.Id, CreatedAt = now, ExpiresAt = now.AddDays(req.Days), FreeAccess = req.FreeAccess,
+                CreatedByUserId = admin!.Id, CreatedAt = now, ExpiresAt = now.AddDays(req.Days), FreeAccess = req.FreeAccess, FreeGames = games,
             };
             db.Invites.Add(invite);
             await db.SaveChangesAsync(ct);
@@ -147,5 +154,5 @@ public static class InviteEndpoints
     private static InviteView ToView(InviteEntity i, DateTimeOffset now, IReadOnlyDictionary<string, string> names) =>
         new(i.Id, i.Email, i.Note, i.CreatedAt, i.ExpiresAt,
             i.UsedAt is not null ? InviteStatus.Used : i.ExpiresAt <= now ? InviteStatus.Expired : InviteStatus.Pending,
-            i.UsedByUserId is null ? null : names.GetValueOrDefault(i.UsedByUserId), i.UsedAt, i.FreeAccess);
+            i.UsedByUserId is null ? null : names.GetValueOrDefault(i.UsedByUserId), i.UsedAt, i.FreeAccess, GameChoice.From(i.FreeGames));
 }

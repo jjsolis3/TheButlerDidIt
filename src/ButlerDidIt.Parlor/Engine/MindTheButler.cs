@@ -47,7 +47,7 @@ public static class MindTheButler
 
     internal static ButlerRound Deal(ParlorState s, ParlorDecks decks, SeededRandom rng, DateTimeOffset now)
     {
-        var seats = rng.Pick(s.Players, s.Players.Count).Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
+        var seats = rng.Pick(s.ToDeal.ToList(), s.ToDeal.Count()).Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
         var r = new ButlerRound { Seats = seats, Together = seats.Count <= LargestTogether };
         var behind = new List<(DoorKind Kind, int? Side)>();
         if (r.Together)
@@ -239,7 +239,7 @@ public static class MindTheButler
             if (points == 0) continue;
             foreach (var seat in r.Sides[side].Seats)
             {
-                if (s.FindPlayer(seat) is not { } player) continue;
+                if (s.FindPlaying(seat) is not { } player) continue;
                 r.Points[seat] = points;
                 player.Score += points;
             }

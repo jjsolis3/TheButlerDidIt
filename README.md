@@ -40,15 +40,17 @@ Mysteries come in two catalogs: **Adults** (mature, not explicit) and **Family**
 | 🕵️ **Blend In** | 3–12 | Everyone knows the secret word but one. Give a one-word clue each, then vote for who's bluffing. A caught impostor can still win by naming the word. |
 | 🚨 **Slip-Up** | 3–12 | Describe phrases for your team against the clock, without an “um” and without breaking the rule on the TV, while everyone else holds a buzzer. |
 | 🛎️ **Mind the Butler** | 2–12 | Two teams look for their own doors among twenty, each with a word on it. One of each team sees the floor plan and gives one clue that fits several doors at once, and whoever opens the butler’s door loses on the spot. Two or three players play it together. |
-| 🔔 **Ring for Service** | 2–12 | Trivia with a bell. The question goes up word by word, the butler reads it out, and every phone is a bell. The first to ring picks from four answers; get it wrong and the others can ring. |
+| 🔔 **Ring for Service** | 2–12 | Trivia for everybody at once. Read the question, and when the bell rings, tap one of four answers. The fastest right one earns the most, and every right one earns something. Or play it as a race: the first to ring answers. |
 | 🍽️ **Best Served Witty** | 3–12 | Two of you get the same silly prompt, and both write an answer. They meet on the TV without names, and everyone else votes for the funnier one. Every vote is a laugh. |
-| 🕯️ **Nobody Leaves This House** | 4–12 | A storm, a locked house, and one of you keeps taking the silver and locking people in the cellar. Everyone taps a name in the dark, by day you talk and vote, and whoever is in the cellar keeps knocking for who they suspect. |
+| 🕯️ **Nobody Leaves This House** | 4–12 | A storm, a locked house, and one of you keeps taking the silver and locking people in the cellar. Everyone taps a name in the dark, by day you talk and vote, and whoever is in the cellar keeps knocking for who they suspect. The TV and your phone say what to do at every moment. |
 | 🧂 **A Pinch of Truth** | 3–12 | A question with a true answer that nobody would believe. Everyone makes up another one, they're all on the TV together, and you pick the one you think is true. Two for finding it, and one for everybody who falls for yours. |
 | 🎚️ **Somewhere Between** | 2–12 | A hidden point between two opposites, and one clue for it. Is a cup of tea nearer to cold or to hot? Everyone else puts a marker on the line, and the closer the better. Two people play it together. |
 | 🎱 **Crazy Eights** | 2–12 | Get rid of your cards: match the suit or the number, or draw. An eight goes on anything, and whoever lays it says which suit is next. Your cards are on your phone, and the TV has the pile. |
 | 🤥 **Cheat** | 3–12 | Put cards face down and say what they are. True? Maybe. Anybody can call “Cheat!”, and whoever was wrong takes the whole pile. |
 | 🃏 **Blackjack** 🍷 | 2–12 | Everyone against the house at once, with cards from 4, 6 or 8 decks like in a casino. |
 | ♦️ **Poker** 🍷 | 2–12 | No-limit Texas hold'em with a single deck. Your two cards are on your phone, face down until you tap them, and the TV has the table, the pot and the showdown. |
+
+**Lost your phone, or its connection?** In every kind of game it finds its own way back. On another phone, join with the same name and you have your seat back, with your points, clues or character. The host sees who's away, can let somebody back in or take them out at any time, and in a parlor game can go on without them.
 
 Each has a Family deck and a cheekier Adults one, and you can write your own or have the AI write one about your evening. The last four play with ordinary cards.
 

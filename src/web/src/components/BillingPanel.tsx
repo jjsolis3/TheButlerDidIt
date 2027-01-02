@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { formatPrice, planGames } from '../lib/access'
+import { formatPrice, gamesIn } from '../lib/access'
 import { api } from '../lib/api'
 import type { AccessView, BillingView, PlanInterval, PlanOfferView } from '../lib/types'
 import { announceMeChanged } from '../lib/useMe'
@@ -105,9 +105,9 @@ export function BillingPanel({ access }: { access: AccessView }) {
                     <span aria-hidden className="text-2xl">
                       {ICON(p)}
                     </span>
-                    <span className="mt-1 font-semibold">{planGames(p)}</span>
+                    <span className="mt-1 font-semibold">{gamesIn(p)}</span>
                     <span className="text-sm text-muted">{priceLine(p)}</span>
-                    <Button className="mt-3" disabled={going !== null} onClick={() => go(p.id, () => api.billing.checkout(p.id))} aria-label={`Choose ${planGames(p)}, ${priceLine(p)}`}>
+                    <Button className="mt-3" disabled={going !== null} onClick={() => go(p.id, () => api.billing.checkout(p.id))} aria-label={`Choose ${gamesIn(p)}, ${priceLine(p)}`}>
                       {going === p.id ? 'Opening checkout…' : 'Choose'}
                     </Button>
                   </li>
@@ -132,7 +132,7 @@ export function BillingPanel({ access }: { access: AccessView }) {
             <div className="flex flex-wrap gap-2">
               {passes.map((p) => (
                 <Button key={p.id} variant="ghost" disabled={going !== null} onClick={() => go(p.id, () => api.billing.checkout(p.id))}>
-                  {going === p.id ? 'Opening checkout…' : `${ICON(p)} ${planGames(p)} · ${priceLine(p)}`}
+                  {going === p.id ? 'Opening checkout…' : `${ICON(p)} ${gamesIn(p)} · ${priceLine(p)}`}
                 </Button>
               ))}
             </div>

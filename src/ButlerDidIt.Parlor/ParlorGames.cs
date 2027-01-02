@@ -57,7 +57,7 @@ public static class ParlorGames
         MinPlayers: 3, MaxPlayers: MaxPlayers, HasBots: true);
 
     public static readonly ParlorGame RingForService = new("ring-for-service", "Ring for Service", "🔔",
-        "Trivia with a bell. The question goes up word by word, and the first to ring answers it. Right earns two tips, wrong costs one, and early means guessing what it was going to ask.",
+        "Trivia for everyone at once. The question goes up, the bell rings, and everybody picks an answer on their own phone. The fastest right answers collect the most tips, and a wrong one costs nothing.",
         MinPlayers: 2, MaxPlayers: MaxPlayers);
 
     public static readonly ParlorGame BestServedWitty = new("best-served-witty", "Best Served Witty", "🍽️",

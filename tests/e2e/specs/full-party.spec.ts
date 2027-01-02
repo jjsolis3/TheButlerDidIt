@@ -76,7 +76,7 @@ test('a full dinner party: join, play three acts, accuse, reveal and vote', asyn
   await alice.screenshot({ path: `${SHOTS}/02-phone-invitation.png` })
 
   await hostNext(stage, 'Begin the evening')
-  await expect(stage.getByRole('heading', { name: 'The suspects' })).toBeVisible()
+  await expect(stage.getByRole('heading', { name: 'The suspects', exact: true })).toBeVisible()
   // No music uploaded: the theme's made-up background sound plays (#127), a country house in a storm.
   await expect(stage.locator('[data-soundscape]')).toHaveAttribute('data-soundscape', 'storm')
 
@@ -227,7 +227,7 @@ test('pass and play: one device, private hand-offs', async ({ browser }) => {
     await expect(stage.getByText(`${i + 1} of up to 8 guests`)).toBeVisible()
   }
   await hostNext(stage, 'Begin the evening')
-  await expect(stage.getByRole('heading', { name: 'The suspects' })).toBeVisible()
+  await expect(stage.getByRole('heading', { name: 'The suspects', exact: true })).toBeVisible()
 
   await stage.getByRole('link', { name: 'Pass-and-play dossiers' }).click()
   await stage.getByRole('button', { name: 'Uncle Ted' }).click()

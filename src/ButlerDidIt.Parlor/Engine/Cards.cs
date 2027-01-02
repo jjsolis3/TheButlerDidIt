@@ -68,7 +68,7 @@ internal static class CardPlaces
         foreach (var (place, worth) in places.Take(Math.Max(1, places.Count - 1)).Zip(PointsByPlace))
             foreach (var (seat, _) in place)
             {
-                var player = s.FindPlayer(seat);
+                var player = s.FindPlaying(seat);
                 if (player is null && !Bots.IsBot(s.Current!, seat)) continue; // they've left
                 points[seat] = worth;
                 if (player is not null) player.Score += worth;

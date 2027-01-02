@@ -659,6 +659,9 @@ namespace ButlerDidIt.Api.Data.Migrations
                     b.Property<bool>("FreeAccess")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("FreeGames")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Note")
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
@@ -1222,6 +1225,16 @@ namespace ButlerDidIt.Api.Data.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("AskedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("AskedTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("AwaySince")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");

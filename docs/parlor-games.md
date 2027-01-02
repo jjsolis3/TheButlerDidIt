@@ -97,7 +97,8 @@ The app checks every deck when it starts, and won't start with a broken one:
 **Writing good questions for Ring for Service:**
 - **Check every fact,** the note's too. One wrong answer on the TV and nobody trusts the rest.
 - **Nothing that changes.** "The tallest building" is wrong in two years; "what makes popcorn pop" never is.
-- **The point comes late.** "Which bird's eye is bigger than its brain?" makes people ring at "bird" and be sorry.
+- **Short.** When everybody answers, the answers open after there's been time to read it, and a long one is a long wait.
+- **The point comes late.** With first to ring, "Which bird's eye is bigger than its brain?" makes people ring at "bird" and be sorry.
 - **Wrong answers somebody would believe,** and that are clearly wrong. If an expert could argue for one, pick another.
 - **About half the room knows it.** When nobody does, it's a lecture.
 
@@ -158,14 +159,14 @@ The mechanics of a game can be reused, but names, card text and artwork belong t
 ## Adding a game
 
 1. **The name:** add it to `ParlorGames`, with how many can play, and `AdultsOnly` if it has no place at a Family party.
-2. **The rules:** a round class that is an `IParlorRound`, a property for it on `ParlorState` (and in `Current`), the commands, and a static class with the rules, like `FlockTogether`. Add it to `ClearRound` too. Wire it into `ParlorEngine`: starting it, its commands, what happens when its time is up or someone leaves, and which late taps to ignore. The clock, calling time and the scores between rounds work from `IParlorRound`.
+2. **The rules:** a round class that is an `IParlorRound`, a property for it on `ParlorState` (and in `Current`), the commands, and a static class with the rules, like `FlockTogether`. Add it to `ClearRound` too. Wire it into `ParlorEngine`: starting it, its commands, what happens when its time is up or someone leaves, and which late taps to ignore. Somebody leaves when the host goes on without a phone that's away, too: add the game to `SitOutTests`, which does that at every moment. The clock, calling time and the scores between rounds work from `IParlorRound`.
 3. **The deck,** if it has one: a file in `content/parlor/` and a property on `ParlorDecks`, added to its `All` so it's checked at startup. Plain prompts can use `PromptDeck`; anything else gets a record of its own that is an `IParlorDeck`, like `TopicDeck`.
 4. **Hosts' own decks:** a list for it on `PersonalDeck` (and in its `Problems`, `Tidied` and `Trimmed`), a target in `ParlorDeckWriter`, its count in `ParlorDeckShelf`, and a field in `DeckEditor.tsx`. Pass it to `Prompts` before ours.
 5. **The views:** records in `ParlorViews.cs`, copied field by field in `ParlorProjector`, and mirrored in `src/web/src/lib/types.ts`. Anything secret needs a test that looks for it on every screen. If the secret is on show anyway (a word on a board), compare the screens with what they'd be had the secret been another, as `BlendInTests` does.
 6. **The live actions** in `PartyHub.Parlor.cs`: a player's take no party code (the seat token says who), and the host's take it first, so the isolation tests find them.
 7. **The recap:** what's worth telling afterwards, in `Diary.Write`. Moments are for names, scores and our own cards, and they're also what the AI host is told about the round (#168). Anything a guest wrote or drew is a `Keepsake`, and never one the host has hidden.
-8. **The screens:** a part for the TV (like `FlockTv`, shown by `ParlorStage`) and one for the phones (`FlockPhone`, shown by `ParlorPhone`) in `src/web/src/parlor/`, and its times in `PACES`.
+8. **The screens:** a part for the TV (like `FlockTv`, shown by `ParlorStage`) and one for the phones (`FlockPhone`, shown by `ParlorPhone`) in `src/web/src/parlor/`, and its times in `PACES`. Say what to do now, on the TV and on the phones, at every moment: people play these without having read the rules.
 
-Joining, latecomers, the picker, rounds, scores, seasons, watching and cheers come with the evening.
+Joining, coming back on another phone, latecomers, the picker, rounds, scores, seasons, watching and cheers come with the evening.
 
 **A card game** has no deck, so steps 3 and 4 fall away, and a few things come with it instead. Its round is an `ICardGame`, which gives it a number of hands, "last hand" and the host's choice of table. `CardPlaces.Award` turns how it ended into points. For hints and bots, write a class that says what's sensible from what one player sees (like `EightsSeen`, never the round itself), call it from `CardHints`, and set `HasBots`. The seats come from `Bots.Table`. `BotTests` and the privacy tests then need a case for it: swap the cards a bot can't see, and it has to do the same.

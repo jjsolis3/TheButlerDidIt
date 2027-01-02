@@ -67,6 +67,10 @@ public sealed record PartyInfo(
 public static class PartyEndpoints
 {
     public const string JoinRateLimit = "join";
+    public const string LookRateLimit = "look";
+
+    /// <summary>What a page looks for in a refused join: that name is at the party already, so it asks "is that you?" (#188).</summary>
+    public const string NameTaken = "nameTaken";
 
     public static void MapPartyEndpoints(this IEndpointRouteBuilder app)
     {
@@ -262,23 +266,35 @@ public static class PartyEndpoints
         });
 
         // ---- Guest: take a seat. Rate-limited so nobody can guess codes by brute force.
-        group.MapPost("/{code}/join", async (string code, JoinRequest req, PartyService parties, PartyRuntime runtime, AppDbContext db, CancellationToken ct) =>
+        group.MapPost("/{code}/join", async (string code, JoinRequest req, PartyService parties, PartyRuntime runtime, People people, AppDbContext db, CancellationToken ct) =>
         {
             var party = await parties.FindByCodeAsync(code, ct);
             if (party is null) return Results.Problem("No party with that code.", statusCode: 404);
+            // Before anything else: most people who give a name that's taken are that person, on a phone that lost its seat.
+            // That's fine after the game has begun as well, when nobody new could join.
+            if (await people.FindAsync(db, party.Id, req.Name, ct) is { } taken)
+                return Results.Problem($"{taken.DisplayName} is already at this party. If that isn't you, add an initial, so everyone knows who's who.", statusCode: 409,
+                    extensions: new Dictionary<string, object?> { ["reason"] = NameTaken, ["name"] = taken.DisplayName });
             if (party.Status != PartyStatus.Lobby && !(await runtime.LoadAsync(party.Id, ct)).Session.OpenToLatecomers)
                 return Results.Problem("This party has already started, and there's no seat left to take.", statusCode: 409);
-            return Results.Ok(await AddSeatAsync(party, req.Name, isHost: false, isLocal: false, runtime, db, ct));
+            return Results.Ok(await AddSeatAsync(party, req.Name, isHost: false, isLocal: false, runtime, people, db, ct));
         }).RequireRateLimiting(JoinRateLimit);
 
         // ---- Host: add themselves as a player, or a pass-and-play seat that lives on this device
-        group.MapPost("/{code}/seats", async (string code, AddSeatRequest req, ClaimsPrincipal user, PartyService parties, PartyRuntime runtime, AppDbContext db, CancellationToken ct) =>
+        group.MapPost("/{code}/seats", async (string code, AddSeatRequest req, ClaimsPrincipal user, PartyService parties, PartyRuntime runtime, People people, AppDbContext db, CancellationToken ct) =>
         {
             var party = await parties.FindByCodeAsync(code, ct);
             if (party is null) return Results.NotFound();
             if (party.HostUserId != user.FindFirstValue(ClaimTypes.NameIdentifier)) return Results.Forbid();
             var isHostSeat = !req.IsLocal;
-            return Results.Ok(await AddSeatAsync(party, req.Name, isHostSeat, req.IsLocal, runtime, db, ct));
+            // The host, who was playing already, on another of their own devices: the same seat (#188).
+            if (isHostSeat && await people.FindAsync(db, party.Id, req.Name, ct) is { IsHost: true } mine)
+            {
+                var token = SeatTokens.NewToken();
+                await people.TakeBackAsync(db, party, mine, SeatTokens.Hash(token), isHost: true, ct);
+                return Results.Ok(new SeatResponse(mine.Id, token, party.Code));
+            }
+            return Results.Ok(await AddSeatAsync(party, req.Name, isHostSeat, req.IsLocal, runtime, people, db, ct));
         }).RequireAuthorization(AuthPolicies.Host);
     }
 
@@ -310,7 +326,7 @@ public static class PartyEndpoints
         };
     }
 
-    private static async Task<SeatResponse> AddSeatAsync(Party party, string name, bool isHost, bool isLocal, PartyRuntime runtime, AppDbContext db, CancellationToken ct)
+    private static async Task<SeatResponse> AddSeatAsync(Party party, string name, bool isHost, bool isLocal, PartyRuntime runtime, People people, AppDbContext db, CancellationToken ct)
     {
         var token = SeatTokens.NewToken();
         var seatId = Guid.NewGuid();
@@ -329,8 +345,11 @@ public static class PartyEndpoints
                 IsLocal = isLocal,
                 CreatedAt = runtime.Now,
                 LastSeenAt = runtime.Now,
+                // Until their phone is on the line. If this answer gets lost on the way to it, they can have the seat again.
+                AwaySince = isLocal ? null : runtime.Now,
             }),
             ct: ct);
+        await people.ChangedAsync(party.Id);
 
         return new SeatResponse(seatId, token, party.Code);
     }

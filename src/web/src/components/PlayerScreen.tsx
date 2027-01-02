@@ -8,6 +8,7 @@ import { NpcAnswer } from './NpcAnswer'
 import type { CastMember, PlayerView, StageView } from '../lib/types'
 import { Portrait } from './Portrait'
 import { ClueCard, Countdown, FeedToasts } from './Scene'
+import { LostSeat } from './LostSeat'
 import { Button, ErrorText, StatusPill } from './ui'
 
 type Tab = 'dossier' | 'secrets' | 'clues' | 'question' | 'notes' | 'accuse' | 'vote' | 'results'
@@ -28,10 +29,9 @@ const PHASE_LABEL: Record<StageView['phase'], string> = {
  * the host's device shows it for one local seat at a time.
  */
 export function PlayerScreen({ code, token, onLeave }: { code: string; token: string; onLeave: () => void }) {
-  const [removed, setRemoved] = useState(false)
   // Whether the host has costume selfies on (#150): read with the party, then kept up to date by the host's switch.
   const [selfies, setSelfies] = useState(false)
-  const { player, status, fatal, invoke, typing } = useParty({ code, token, joinSeat: true, onRemoved: () => setRemoved(true), onSelfies: setSelfies })
+  const { player, status, fatal, gone, invoke, typing } = useParty({ code, token, joinSeat: true, onSelfies: setSelfies })
   // Read again after every reconnect, in case the switch moved while this phone was asleep.
   useEffect(() => {
     if (status !== 'connected') return
@@ -45,15 +45,7 @@ export function PlayerScreen({ code, token, onLeave }: { code: string; token: st
     }
   }, [code, status])
 
-  if (removed || fatal) {
-    return (
-      <div className="mx-auto max-w-md space-y-4 p-6 text-center">
-        <p className="font-display text-2xl">{removed ? 'The host removed your seat.' : 'We lost your seat.'}</p>
-        {fatal && <p className="text-muted">{fatal}</p>}
-        <Button onClick={onLeave}>Join again</Button>
-      </div>
-    )
-  }
+  if (gone || fatal) return <LostSeat gone={gone} fatal={fatal} onLeave={onLeave} />
   if (!player) return <p className="p-8 text-center text-muted">Finding your seat…</p>
 
   return (

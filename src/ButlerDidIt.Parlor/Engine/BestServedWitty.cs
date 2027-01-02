@@ -39,7 +39,7 @@ public static class BestServedWitty
 
     internal static WitRound Deal(ParlorState s, ParlorDecks decks, SeededRandom rng, DateTimeOffset now)
     {
-        var seats = s.Players.Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
+        var seats = s.ToDeal.Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
         // Round a table that's been shuffled: each prompt goes to somebody and their neighbor, so everyone gets two of them,
         // and never both with the same person (from three players on).
         var table = rng.Pick(seats, seats.Count);

@@ -1,39 +1,54 @@
+import type { ReactNode } from 'react'
 import { Button } from '../components/ui'
 import type { HouseView, ParlorStageView } from '../lib/types'
-import { WhoIsWhere } from './HousePages'
-import { aPart, listOf, PARTS } from './houseText'
+import { Points, WhoIsWhere } from './HousePages'
+import { aPart, howItGoes, listOf, PARTS, STEPS, talkAbout, whoWins } from './houseText'
 import { ParlorClock } from './ParlorClock'
 import type { Act } from './RemovePlayer'
 import { useStepSeconds } from './useStepSeconds'
 
 /**
- * Nobody Leaves This House on the TV (#178): the night, the morning's news and the vote. Everything on it is something the
- * whole room may know. At night that's how many have tapped a name, and never who.
+ * Nobody Leaves This House on the TV (#178): how it goes (#187), then the night, the morning's news and the vote.
+ * Everything on it is something the whole room may know. At night that's how many have tapped a name, and never who.
  */
 export function HouseTv({ stage, house, act }: { stage: ParlorStageView; house: HouseView; act: Act }) {
   const seconds = useStepSeconds(stage)
   const late = stage.players.filter((p) => !p.inRound)
+  const briefing = house.stage === 'briefing'
   const night = house.stage === 'night'
   const voted = house.seats.filter((s) => s.voted).length
   const last = house.night >= house.nights
+  const control = {
+    briefing: 'Start the first night',
+    night: 'Wake everybody up',
+    day: 'Count the votes',
+    verdict: 'Go on',
+    scores: '',
+  }[house.stage]
+  const goesOn = briefing || house.stage === 'verdict'
   return (
     <section data-testid="house-tv" data-stage={house.stage}>
-      <div className="flex min-h-20 items-start justify-between gap-6">
-        <p className="text-lg text-muted">
-          {house.house} · {night ? 'Night' : 'Day'} {house.night} of {house.nights}
-          {last && !night && ', and the storm is nearly over'}
-        </p>
+      <div className="mb-4 flex min-h-20 items-start justify-between gap-6">
+        <div>
+          <p className="text-lg text-muted">
+            {house.house} · {briefing ? 'Before the first night' : `${night ? 'Night' : 'Day'} ${house.night} of ${house.nights}`}
+            {last && !night && !briefing && ', and the storm is nearly over'}
+          </p>
+          {!briefing && <Steps now={house.stage} />}
+        </div>
         <ParlorClock seconds={seconds} large />
       </div>
 
+      {briefing && <Briefing house={house} />}
+
       {night && (
         <>
-          <h1 className="font-display text-5xl xl:text-7xl">🕯️ {house.night === 1 ? 'Nobody leaves tonight' : 'Lights out'}</h1>
-          {house.night === 1 && <p className="mt-4 max-w-5xl text-2xl text-muted">{house.why}</p>}
-          <p className="mt-4 max-w-5xl text-2xl">
-            {house.night === 1 ? 'Look at your card, and then tap a name on your phone.' : 'Everyone upstairs: tap a name on your phone.'} All of you do, whoever you are, so nobody's tapping gives them away.
-          </p>
-          {house.night === 1 && <Parts culprits={house.culprits} />}
+          <h1 className="font-display text-5xl xl:text-7xl">🕯️ Lights out</h1>
+          <WhatNow>
+            <li>Look at your card: it says what your tap does tonight.</li>
+            <li>Pick a name on your phone. Everybody upstairs does, whoever they are, so nobody's tapping gives them away.</li>
+          </WhatNow>
+          {house.night === 1 && <p className="mt-4 text-2xl text-muted">Tonight only the silver goes. Nobody is locked up yet.</p>}
           <p className="mt-6 text-2xl text-muted" role="status">
             {house.tapped} of {house.upstairs} have tapped.
           </p>
@@ -56,9 +71,17 @@ export function HouseTv({ stage, house, act }: { stage: ParlorStageView; house: 
               </p>
             )}
           </div>
-          <p className="mt-6 text-2xl" role="status">
-            Who did it? Talk it over, then vote on your phone. <span className="text-muted">{voted} of {house.upstairs} have voted.</span>
-          </p>
+          <WhatNow>
+            <li>
+              Talk it over, out loud: who did it? <span className="text-muted">{talkAbout(house.night)}</span>
+            </li>
+            <li>
+              Vote on your phone. Most votes goes to the cellar. With a tie, nobody does.{' '}
+              <span className="text-muted" role="status">
+                {voted} of {house.upstairs} have voted.
+              </span>
+            </li>
+          </WhatNow>
         </>
       )}
 
@@ -77,7 +100,7 @@ export function HouseTv({ stage, house, act }: { stage: ParlorStageView; house: 
         </div>
       )}
 
-      <div className="mt-10">
+      <div className={briefing ? 'mt-6' : 'mt-10'}>
         <WhoIsWhere house={house} act={act} />
       </div>
       {late.length > 0 && <p className="mt-5 text-sm text-muted">In from the next round: {late.map((p) => p.name).join(', ')}</p>}
@@ -85,34 +108,72 @@ export function HouseTv({ stage, house, act }: { stage: ParlorStageView; house: 
         <Button
           className="mt-8 px-6 py-3 text-lg"
           variant={house.stage === 'verdict' ? 'primary' : 'ghost'}
-          disabled={house.stage !== 'verdict' && seconds === 0}
-          onClick={() => (house.stage === 'verdict' ? act('ParlorHostNext', stage.round, house.night) : act('ParlorCallTime'))}
+          disabled={!goesOn && seconds === 0}
+          // The same number the server has: before the first night there's been none.
+          onClick={() => (goesOn ? act('ParlorHostNext', stage.round, briefing ? 0 : house.night) : act('ParlorCallTime'))}
         >
-          {house.stage === 'verdict' ? 'Go on' : night ? 'Wake everybody up' : 'Count the votes'}
+          {control}
         </Button>
       )}
     </section>
   )
 }
 
-/** Who's in the house. Only on the first night, while everyone reads their own card. */
-function Parts({ culprits }: { culprits: number }) {
-  const parts = [
-    culprits === 1 ? { ...PARTS.culprit, who: 'The culprit', does: 'takes the silver, and locks people in the cellar' } : { ...PARTS.culprit, who: 'Two culprits', does: 'take the silver, and lock people in the cellar' },
-    { ...PARTS.inspector, who: 'The inspector', does: 'finds out about one of you every night' },
-    { ...PARTS.housekeeper, who: 'The housekeeper', does: 'keeps one of you safe every night' },
-    { ...PARTS.guest, who: 'Everyone else', does: 'is a guest with a suspicion' },
-  ]
+/** Where in the night and the day they are, and what comes next. */
+function Steps({ now }: { now: HouseView['stage'] }) {
   return (
-    <ul className="mt-6 grid max-w-6xl gap-3 text-xl sm:grid-cols-2 xl:grid-cols-4">
-      {parts.map((p) => (
-        <li key={p.who} className="rounded-2xl border border-line bg-surface p-4">
-          <span className="block text-3xl" aria-hidden>
-            {p.icon}
-          </span>
-          <span className="font-semibold">{p.who}</span> <span className="text-muted">{p.does}</span>
+    <ol className="mt-2 flex flex-wrap gap-2 text-base" aria-label="What comes when">
+      {STEPS.map((s) => (
+        <li key={s.stage} aria-current={s.stage === now ? 'step' : undefined} className={`rounded-full border px-4 py-1 ${s.stage === now ? 'border-accent bg-accent/15 text-ink' : 'border-line text-muted'}`}>
+          {s.title}
         </li>
       ))}
-    </ul>
+    </ol>
+  )
+}
+
+function WhatNow({ children }: { children: ReactNode }) {
+  return (
+    <div className="mt-6 max-w-5xl rounded-2xl border border-accent/50 bg-accent/5 px-6 py-4 text-2xl" data-testid="what-now">
+      <h2 className="text-sm font-semibold tracking-widest text-accent uppercase">What to do now</h2>
+      <ol className="mt-2 list-decimal space-y-2 pl-7">{children}</ol>
+    </div>
+  )
+}
+
+/** Before the first night: why they're all here, how it goes, who wins, and who's in the house. */
+function Briefing({ house }: { house: HouseView }) {
+  const one = house.culprits === 1
+  const parts = [
+    { ...PARTS.culprit, title: one ? 'One culprit' : 'Two culprits', text: one ? 'steals the silver and locks people up' : 'steal the silver and lock people up' },
+    { ...PARTS.inspector, title: 'The inspector', text: 'finds out about one of you every night' },
+    { ...PARTS.housekeeper, title: 'The housekeeper', text: 'keeps one of you safe every night' },
+    { ...PARTS.guest, title: 'Everyone else', text: 'is a guest with a suspicion' },
+  ]
+  const ready = house.seats.filter((s) => s.ready).length
+  return (
+    <>
+      <h1 className="font-display text-5xl xl:text-6xl">🕯️ Nobody leaves tonight</h1>
+      <p className="mt-3 max-w-6xl text-xl text-muted">{house.why}</p>
+      <div className="mt-6 grid gap-x-12 gap-y-6 text-xl lg:grid-cols-[3fr_2fr]">
+        <div>
+          <h2 className="mb-3 text-sm font-semibold tracking-widest text-accent uppercase">How it goes</h2>
+          <Points items={howItGoes(house.nights)} />
+          <h2 className="mt-6 mb-3 text-sm font-semibold tracking-widest text-accent uppercase">Who wins</h2>
+          <Points items={whoWins(house.culprits, house.nights)} />
+        </div>
+        <div>
+          <h2 className="mb-3 text-sm font-semibold tracking-widest text-accent uppercase">Who's in the house</h2>
+          <Points items={parts} />
+          <div className="mt-6 rounded-2xl border border-accent/50 bg-accent/5 px-5 py-4" data-testid="what-now">
+            <h2 className="text-sm font-semibold tracking-widest text-accent uppercase">What to do now</h2>
+            <p className="mt-2">Look at the card on your phone, and keep it to yourself. Then tap “I'm ready”.</p>
+            <p className="mt-2 text-muted" role="status">
+              {ready} of {house.seats.length} are ready.
+            </p>
+          </div>
+        </div>
+      </div>
+    </>
   )
 }

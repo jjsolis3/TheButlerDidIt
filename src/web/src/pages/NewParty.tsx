@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Button, Card, ErrorText, Eyebrow, Field, FilterChip, Heading, inputClass, Shell } from '../components/ui'
 import { api } from '../lib/api'
@@ -16,6 +16,12 @@ import { SaveDefaults } from '../components/SaveDefaults'
 
 /** Seasons come from the theme, so every story in a Halloween theme (AI-written ones too) is found by the filter. */
 const isHalloween = (theme: ThemeCard['theme']) => (theme.seasons ?? []).includes('halloween')
+
+const KINDS: [GameKind, string][] = [
+  ['mystery', '🔎 Murder mystery'],
+  ['escapeRoom', '🔐 Escape room'],
+  ['parlor', '✏️ Parlor games'],
+]
 
 export default function NewParty() {
   const { me } = useMe()
@@ -45,9 +51,12 @@ export default function NewParty() {
   // Which kind of game night. Mysteries first: the original game.
   // ?game=escape opens the escape rooms, e.g. from "Host another game" on an escape room's ending.
   const [params] = useSearchParams()
-  const [game, setGame] = useState<GameKind>(params.get('game') === 'escape' ? 'escapeRoom' : params.get('game') === 'parlor' ? 'parlor' : 'mystery')
-  // Set once the host picks a tab, so their usual settings, arriving a moment later, don't switch it back.
-  const pickedGame = useRef(false)
+  // The tab the host (or the link they came by) picked. Until then it's the game they usually start, if their plan has
+  // it, or else the first one it does have: a host with parlor games only never begins at a locked door (#189).
+  const [picked, setPicked] = useState<GameKind | null>(params.get('game') === 'escape' ? 'escapeRoom' : params.get('game') === 'parlor' ? 'parlor' : params.get('game') ? 'mystery' : null)
+  const [usual, setUsual] = useState<GameKind>('mystery')
+  const may = (kind: GameKind) => !me || allows(me.access, kind)
+  const game = picked ?? (may(usual) ? usual : (KINDS.find(([kind]) => may(kind))?.[0] ?? usual))
 
   // Signing in comes back here, to the same game and room (e.g. "Host this room" on /escape).
   const location = useLocation()
@@ -61,11 +70,10 @@ export default function NewParty() {
 
   // The host's usual settings (#102) are where the page starts. A link that names the game (?game=escape) still wins.
   const signedIn = !!me
-  const askedGame = params.get('game')
   useEffect(() => {
     if (!signedIn) return
     api.account.preferences().then((p) => {
-      if (!askedGame && !pickedGame.current) setGame(p.game)
+      setUsual(p.game)
       setMode(p.mystery.mode)
       setShelf(p.mystery.shelf)
       setTone(p.mystery.tone)
@@ -73,7 +81,7 @@ export default function NewParty() {
       setUseAi(p.mystery.useAi)
       setTailor(p.mystery.tailor)
     }, () => {}) // none saved, or offline: the page's own defaults
-  }, [signedIn, askedGame])
+  }, [signedIn])
 
   const playable = useMemo(() => themes?.flatMap((t) => t.scenarios.map((s) => ({ theme: t.theme, scenario: s }))) ?? [], [themes])
   const byRating = playable.filter((p) => p.scenario.contentRating === shelf)
@@ -119,24 +127,16 @@ export default function NewParty() {
       <Heading className="mt-2 mb-6">Set the scene</Heading>
       <ConfirmEmailBanner required={!!authOptions?.requireConfirmedEmail && me?.emailConfirmed === false} />
       <div className="mb-8 grid grid-cols-3 gap-2 rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Kind of game">
-        {(
-          [
-            ['mystery', '🔎 Murder mystery'],
-            ['escapeRoom', '🔐 Escape room'],
-            ['parlor', '✏️ Parlor games'],
-          ] as const
-        ).map(([kind, label]) => (
+        {KINDS.map(([kind, label]) => (
           <button
             key={kind}
             role="tab"
             aria-selected={game === kind}
-            onClick={() => {
-              pickedGame.current = true
-              setGame(kind)
-            }}
+            onClick={() => setPicked(kind)}
             className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${game === kind ? 'bg-accent text-bg' : 'text-muted hover:text-ink'}`}
           >
             {label}
+            {!may(kind) && ' 🔒'}
           </button>
         ))}
       </div>

@@ -8,6 +8,8 @@ namespace ButlerDidIt.Parlor.Engine;
 /// Nobody Leaves This House (#178): a storm, a house full of guests, and one of them (two, from seven on) keeps taking the
 /// silver and locking people in the cellar.
 ///
+/// - Before the first night there's a briefing (#187): the TV says how it goes, and everyone has their card to read. It
+///   ends when they all say they're ready.
 /// - At night everyone taps a name, whatever their part, so nobody's tapping gives them away. The culprits' name is locked
 ///   in the cellar, unless it's also the housekeeper's. The inspector learns whether theirs is a culprit. The guests'
 ///   names are only their suspicions, and the TV says in the morning who was suspected most.
@@ -24,10 +26,13 @@ public static class NobodyLeaves
 {
     private const int TwoCulpritsFrom = 7;
 
-    /// <summary>How long each part lasts, or null without a clock. The first night is twice as long: there's a part to read.</summary>
+    /// <summary>How long each part lasts, or null without a clock. The first night is twice as long: for most people it's the first time they see the list.</summary>
     public static TimeSpan? TimeFor(Pace pace, HouseStage stage) => (pace, stage) switch
     {
         (Pace.NoClock, _) => null,
+        (Pace.Quick, HouseStage.Briefing) => TimeSpan.FromSeconds(45),
+        (Pace.Relaxed, HouseStage.Briefing) => TimeSpan.FromMinutes(3),
+        (_, HouseStage.Briefing) => TimeSpan.FromSeconds(90),
         (Pace.Quick, HouseStage.Night) => TimeSpan.FromSeconds(20),
         (Pace.Quick, HouseStage.Day) => TimeSpan.FromSeconds(90),
         (Pace.Quick, _) => TimeSpan.FromSeconds(8),
@@ -66,7 +71,7 @@ public static class NobodyLeaves
     internal static HouseRound Deal(ParlorState s, ParlorDecks decks, SeededRandom rng, DateTimeOffset now)
     {
         var deck = decks.NobodyLeaves;
-        var seats = s.Players.Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
+        var seats = s.ToDeal.Select(p => new RoundSeat(p.SeatId, p.Name)).ToList();
         var shuffled = rng.Pick(seats, seats.Count);
         var (culprits, nights) = (CulpritsFor(seats.Count), NightsFor(seats.Count));
         var house = ParlorEngine.Prompts(s, [], deck.Houses.Select(h => h.Name).ToList(), rng, 1)[0];
@@ -78,9 +83,27 @@ public static class NobodyLeaves
             House = house, Why = deck.Houses.First(h => h.Name == house).Why,
             Loot = ParlorEngine.Prompts(s, s.Deck?.NobodyLeaves ?? [], deck.For(s.Rating), rng, nights),
             Nights = nights,
-            Deadline = now + TimeFor(s.Pace, HouseStage.Night) * 2,
+            Deadline = now + TimeFor(s.Pace, HouseStage.Briefing),
         };
     }
+
+    // ------------------------------------------------------------------ before the first night
+
+    public static bool StillReading(HouseRound r, Guid seat) => r.Stage == HouseStage.Briefing && r.Upstairs.Contains(seat) && !r.HaveRead.Contains(seat);
+
+    internal static void Ready(HouseRound r, ParlorState s, HaveReadCard c)
+    {
+        r.HaveRead.Add(c.SeatId);
+        BeginIfAllReady(r, s, c.Now);
+    }
+
+    private static void BeginIfAllReady(HouseRound r, ParlorState s, DateTimeOffset now)
+    {
+        if (r.Upstairs.All(r.HaveRead.Contains)) Begin(r, s, now);
+    }
+
+    private static void Begin(HouseRound r, ParlorState s, DateTimeOffset now) =>
+        (r.Stage, r.Deadline) = (HouseStage.Night, now + TimeFor(s.Pace, HouseStage.Night) * 2);
 
     // ------------------------------------------------------------------ the night
 
@@ -185,10 +208,11 @@ public static class NobodyLeaves
         (r.Stage, r.Deadline) = (HouseStage.Verdict, now + TimeFor(s.Pace, HouseStage.Verdict));
     }
 
-    /// <summary>After the verdict: the next night, or the end.</summary>
+    /// <summary>After the briefing, the first night. After the verdict, the next one, or the end.</summary>
     internal static void Next(HouseRound r, ParlorState s, DateTimeOffset now)
     {
-        if (Ending(r) is { } end) Finish(r, s, end);
+        if (r.Stage == HouseStage.Briefing) Begin(r, s, now);
+        else if (Ending(r) is { } end) Finish(r, s, end);
         else if (r.Night >= r.Nights) Finish(r, s, HouseOutcome.GotAway); // the storm is over
         else
         {
@@ -217,7 +241,7 @@ public static class NobodyLeaves
             var culprit = r.Parts[seat] == HousePart.Culprit;
             var right = r.Votes.GetValueOrDefault(seat) is { } vote && vote == r.Sent || r.Knocks.TryGetValue(seat, out var knock) && knock == r.Sent;
             var points = outcome == HouseOutcome.GotAway ? culprit ? 3 : 0 : culprit ? 0 : right ? 3 : 2;
-            if (points == 0 || s.FindPlayer(seat) is not { } player) continue;
+            if (points == 0 || s.FindPlaying(seat) is not { } player) continue;
             r.Points[seat] = points;
             player.Score += points;
         }
@@ -248,6 +272,7 @@ public static class NobodyLeaves
         foreach (var (who, _) in r.Knocks.Where(k => k.Value == seat).ToList()) r.Knocks.Remove(who);
         if (decided is { } end) Finish(r, s, end);
         else if (Ending(r) is not null) Finish(r, s, HouseOutcome.CalledOff);
+        else if (r.Stage == HouseStage.Briefing) BeginIfAllReady(r, s, now);
         else if (r.Stage == HouseStage.Night) EndNightIfAllIn(r, s, decks, now);
         else if (r.Stage == HouseStage.Day) EndDayIfAllIn(r, s, now);
     }

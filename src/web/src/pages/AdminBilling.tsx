@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button, Card, ErrorText, Heading } from '../components/ui'
-import { formatPrice, planGames } from '../lib/access'
+import { formatPrice, gamesIn } from '../lib/access'
 import { api } from '../lib/api'
 import { ago } from '../lib/numbers'
 import type { AdminBillingView, AdminPaidRow, BillingPlan } from '../lib/types'
@@ -176,7 +176,7 @@ export default function AdminBilling() {
                         {row.email && <p className="text-xs text-muted">{row.email}</p>}
                       </td>
                       <td className="px-3 py-3">
-                        {row.kind === 'subscription' ? 'Subscription' : 'Party pass'}: {planGames(row)}
+                        {row.kind === 'subscription' ? 'Subscription' : 'Party pass'}: {gamesIn(row)}
                       </td>
                       <td className="px-3 py-3">{row.status ? STATUS[row.status] : '—'}</td>
                       <td className="px-3 py-3 whitespace-nowrap">

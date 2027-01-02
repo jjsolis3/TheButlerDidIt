@@ -20,13 +20,20 @@ public sealed partial class PartyHub
     }
 
     /// <summary>
-    /// The host starts a card game (#173): how many hands, or null to keep playing, how many decks, whether phones give
-    /// hints, and how many empty chairs the app plays for (#181).
+    /// The host starts a round with everything there is to choose: the card games' table (#173, #181), who gets to answer in
+    /// Ring for Service (#186), and who sits it out because their phone is away (#188).
     /// </summary>
-    public async Task ParlorStartCards(string code, string gameId, Pace pace, int? hands, int decks, bool hints, int bots)
+    public async Task ParlorStartWith(string code, string gameId, Pace pace, RoundChoices choices)
     {
         var party = await RequireHostParty(code);
-        await parlor.ExecuteAsync(party.Id, now => new StartRound(now, gameId, pace, new CardTable(hands, decks, hints, bots)));
+        await parlor.ExecuteAsync(party.Id, now => new StartRound(now, gameId, pace, choices.Table, choices.Bells, choices.Without));
+    }
+
+    /// <summary>The host goes on without somebody whose phone is away, until this round is over (#188).</summary>
+    public async Task ParlorSitOut(string code, Guid seatId)
+    {
+        var party = await RequireHostParty(code);
+        await parlor.ExecuteAsync(party.Id, now => new SitOut(now, seatId));
     }
 
     /// <summary>Between rounds, the host deals from another of their own decks (#164), or from ours alone (null).</summary>
@@ -338,11 +345,11 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(partyId, now => new RingBell(now, seatId, round, question, tries));
     }
 
-    /// <summary>Whoever rang picks an answer.</summary>
-    public async Task RingAnswer(int round, int question, int choice)
+    /// <summary>Somebody picks an answer: everyone does, or whoever rang. <paramref name="ms"/> is how long it took them, by their own phone.</summary>
+    public async Task RingAnswer(int round, int question, int choice, int? ms)
     {
         var (seatId, partyId) = RequireSeat();
-        await parlor.ExecuteAsync(partyId, now => new AnswerRing(now, seatId, round, question, choice));
+        await parlor.ExecuteAsync(partyId, now => new AnswerRing(now, seatId, round, question, choice, ms));
     }
 
     public async Task RingPass(int round, int question)
@@ -420,6 +427,13 @@ public sealed partial class PartyHub
     }
 
     // ------------------------------------------------------------------ Nobody Leaves This House (#178)
+
+    /// <summary>A player has read their card, and how it goes.</summary>
+    public async Task HouseReady(int round)
+    {
+        var (seatId, partyId) = RequireSeat();
+        await parlor.ExecuteAsync(partyId, now => new HaveReadCard(now, seatId, round));
+    }
 
     /// <summary>A player taps a name in the night. The same action for everyone: what it does is the engine's secret.</summary>
     public async Task HouseTap(int round, int night, Guid target)
@@ -501,3 +515,6 @@ public sealed partial class PartyHub
         await parlor.ExecuteAsync(party.Id, now => new SettleBuzz(now, null, round, turn, card, slip));
     }
 }
+
+/// <summary>What a host can choose when a round starts. Everything has a usual answer, so a page sends only what its game asks about.</summary>
+public sealed record RoundChoices(CardTable? Table = null, RingStyle Bells = RingStyle.Everyone, IReadOnlyList<Guid>? Without = null);

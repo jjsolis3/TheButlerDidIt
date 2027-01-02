@@ -4,6 +4,9 @@ namespace ButlerDidIt.Parlor.Engine;
 
 public enum HouseStage
 {
+    /// <summary>Before the first night: the TV says how it goes, and everyone reads who they are.</summary>
+    Briefing,
+
     /// <summary>Everyone taps a name on their phone. What it does depends on who they are.</summary>
     Night,
 
@@ -46,6 +49,9 @@ public enum HouseOutcome
 public sealed class HouseRound : IParlorRound
 {
     public HouseStage Stage { get; set; }
+
+    /// <summary>Who has read their card, and is ready for the first night.</summary>
+    public List<Guid> HaveRead { get; set; } = [];
 
     /// <summary>Everyone who plays, those in the cellar too, in the order they joined: it can't say who's who.</summary>
     public List<RoundSeat> Seats { get; set; } = [];
@@ -107,9 +113,9 @@ public sealed class HouseRound : IParlorRound
     [JsonIgnore]
     public bool IsOver => Stage == HouseStage.Scores;
 
-    /// <summary>Phones send the name that's picked when the time runs out. A verdict waits for nothing.</summary>
+    /// <summary>Phones send the name that's picked when the time runs out. Reading, and a verdict, wait for nothing.</summary>
     [JsonIgnore]
-    public TimeSpan Grace => Stage == HouseStage.Verdict ? TimeSpan.Zero : ParlorEngine.Grace;
+    public TimeSpan Grace => Stage is HouseStage.Briefing or HouseStage.Verdict ? TimeSpan.Zero : ParlorEngine.Grace;
 
     [JsonIgnore]
     public IEnumerable<Guid> Upstairs => Seats.Select(x => x.SeatId).Where(x => !Cellar.Contains(x));

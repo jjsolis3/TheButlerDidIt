@@ -7,7 +7,7 @@ public static partial class ParlorProjector
         string NameOf(Guid seat) => r.Seats.First(x => x.SeatId == seat).Name;
         var verdict = r.Stage == HouseStage.Verdict;
         // Only as far as it has got: what goes missing tomorrow isn't missed yet.
-        var loot = r.Loot.Take(r.Stage == HouseStage.Night ? r.Night - 1 : r.Night).ToList();
+        var loot = r.Loot.Take(r.Stage is HouseStage.Briefing or HouseStage.Night ? r.Night - 1 : r.Night).ToList();
         return new(r.Stage, r.House, r.Why, r.Night, r.Nights, r.Deadline, loot,
             r.Seats.Count(x => r.Parts[x.SeatId] == HousePart.Culprit),
             // How many have tapped, and never who: somebody who thinks longer than the others has more to think about.
@@ -18,6 +18,7 @@ public static partial class ParlorProjector
             {
                 var down = r.Cellar.Contains(x.SeatId);
                 return new HouseSeatView(x.SeatId, x.Name, down || r.IsOver ? r.Parts[x.SeatId] : null, down,
+                    Ready: r.Stage == HouseStage.Briefing && r.HaveRead.Contains(x.SeatId),
                     Voted: r.Stage == HouseStage.Day && r.Votes.ContainsKey(x.SeatId),
                     Vote: verdict && r.Votes.TryGetValue(x.SeatId, out var vote) ? vote is { } v ? NameOf(v) : "nobody" : null,
                     Knock: r.Stage is HouseStage.Day or HouseStage.Verdict && r.Knocks.TryGetValue(x.SeatId, out var knock) ? NameOf(knock) : null,
@@ -35,7 +36,7 @@ public static partial class ParlorProjector
             part == HousePart.Culprit ? r.Culprits.Where(x => x != seatId).Select(NameOf).ToList() : [],
             part == HousePart.Inspector ? r.Findings.Select(f => new HouseFindingView(f.Night, NameOf(f.SeatId), f.Culprit)).ToList() : [],
             part == HousePart.Housekeeper ? r.Saved.Select(NameOf).ToList() : [],
-            NobodyLeaves.CanTap(r, seatId), r.Stage == HouseStage.Night && r.Taps.TryGetValue(seatId, out var tap) ? tap : null, NobodyLeaves.NotTonight(r, seatId),
+            NobodyLeaves.StillReading(r, seatId), NobodyLeaves.CanTap(r, seatId), r.Stage == HouseStage.Night && r.Taps.TryGetValue(seatId, out var tap) ? tap : null, NobodyLeaves.NotTonight(r, seatId),
             NobodyLeaves.CanVote(r, seatId), NobodyLeaves.CanKnock(r, seatId), r.Knocks.TryGetValue(seatId, out var knock) ? knock : null,
             ParlorEngine.CanGoOn(s));
     }

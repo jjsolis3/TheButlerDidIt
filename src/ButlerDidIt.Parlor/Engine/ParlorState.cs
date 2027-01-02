@@ -144,6 +144,16 @@ public sealed class ParlorState
 
     public ParlorPlayer? FindPlayer(Guid seatId) => Players.FirstOrDefault(p => p.SeatId == seatId);
 
+    /// <summary>Everyone to deal this round to: all the players, but for anyone the host is going on without.</summary>
+    [JsonIgnore]
+    public IEnumerable<ParlorPlayer> ToDeal => Players.Where(p => p.SatOut != Round);
+
+    /// <summary>
+    /// Somebody the round can still count on: they haven't left the party, and the host isn't going on without them.
+    /// Otherwise null, and then nothing waits for them, and the round gives them nothing.
+    /// </summary>
+    public ParlorPlayer? FindPlaying(Guid seatId) => FindPlayer(seatId) is { } p && p.SatOut != Round ? p : null;
+
     /// <summary>A new round can start: in the lobby, or once the last one is scored.</summary>
     [JsonIgnore]
     public bool BetweenRounds => Phase != ParlorPhase.Finished && Current is null or { IsOver: true };
@@ -161,6 +171,12 @@ public sealed class ParlorPlayer
 
     /// <summary>What they had when this round began, so the round's winners can be told.</summary>
     public int ScoreBefore { get; set; }
+
+    /// <summary>
+    /// The last round that was played without them, because their phone was away. They keep their seat and their points,
+    /// and they're in again from the next one.
+    /// </summary>
+    public int SatOut { get; set; }
 }
 
 /// <summary>Someone playing a round. The name is kept, so what they did still has it if they leave.</summary>

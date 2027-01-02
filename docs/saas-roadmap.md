@@ -102,7 +102,7 @@ This is the heart of "pay for murder, escape, or both".
   - This replaced the one-row-per-host `SubscriptionEntity` first sketched here, because a trial, a pass and a subscription can overlap.
   - Stripe (#101, step 6) writes `Subscription` and `Pass` grants.
 - **The check:** a `RequireGame(GameKind)` endpoint filter on the four create endpoints. The admin always passes.
-- **The admin gives or removes free access** on the Hosts page, and an invite can carry it instead of the trial.
+- **The admin gives or removes free access** on the Hosts page, and an invite can carry it instead of the trial. It can be to some of the games only (#189).
 - **`/api/auth/me` carries the host's access.** The host page says what's locked, and the account page shows the plan. As everywhere else in this app, the page only displays the answer; the server enforces it.
 - **The AI budget per plan** is still one budget for every host; a budget per plan is a follow-up to step 6 (#147).
 

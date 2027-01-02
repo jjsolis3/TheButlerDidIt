@@ -357,29 +357,41 @@ public sealed record CheatHandView(int Round, int Hand, int Turn, IReadOnlyList<
 
 /// <summary>A round of Ring for Service on the TV.</summary>
 /// <param name="Number">Which question it is, from 0 (-1 before the first): sent back with every tap.</param>
+/// <param name="Style">Whether everybody answers, or the first to ring.</param>
 /// <param name="Question">All of it while it's going up, since every screen shows the words in step by itself. Once somebody rings early, only as far as it got.</param>
 /// <param name="Cut">There's more to come: somebody rang before the end.</param>
 /// <param name="AskedAt">When its first word went up; null when it's all there, or has stopped.</param>
 /// <param name="MsPerWord">How fast the words go up.</param>
+/// <param name="OpensAt">When everyone answers: the moment the answers go up. Screens wait for it by themselves, so they're all in time.</param>
+/// <param name="Answers">When everyone answers: what there is to pick from, the same on every screen.</param>
 /// <param name="RangBy">Who's answering. The answers are on their phone only.</param>
 /// <param name="Tries">What it isn't, and who thought so.</param>
 /// <param name="Answer">The right one, once it's told, with a line about it.</param>
 /// <param name="GotBy">Who got it, once it's told.</param>
-public sealed record RingView(RingStage Stage, int Number, int Count, string? Question, bool Cut, DateTimeOffset? AskedAt, int MsPerWord, DateTimeOffset? Deadline,
+public sealed record RingView(RingStage Stage, RingStyle Style, int Number, int Count, string? Question, bool Cut, DateTimeOffset? AskedAt, int MsPerWord,
+    DateTimeOffset? OpensAt, IReadOnlyList<RingAnswerView> Answers, DateTimeOffset? Deadline,
     Guid? RangBy, string? RangByName, IReadOnlyList<RingTryView> Tries, string? Answer, string? Note, Guid? GotBy, string? GotByName,
     IReadOnlyList<RingSeatView> Seats, bool CutShort);
+
+/// <param name="Right">Only once it's told, like who picked it.</param>
+/// <param name="Picks">The fastest first.</param>
+public sealed record RingAnswerView(int Number, string Text, bool? Right, IReadOnlyList<RingPickView> Picks);
+
+/// <param name="Ms">How long they took.</param>
+public sealed record RingPickView(Guid SeatId, string Name, int Ms, int Tips);
 
 /// <param name="Answer">Null when they ran out of time.</param>
 public sealed record RingTryView(string Name, string? Answer);
 
-/// <param name="Out">Has had their try at this question, or doesn't know it.</param>
+/// <param name="Out">Has had their try at this question, or doesn't know it. When everyone answers: they have. Never whether it was right.</param>
 /// <param name="Points">Once the round is over: what it gave them.</param>
 public sealed record RingSeatView(Guid SeatId, string Name, int Tips, bool Out, int? Points);
 
 /// <param name="Try">How many tries there have been: sent back with the ring.</param>
-/// <param name="Choices">The answers to pick from, for whoever rang. Empty for everyone else.</param>
+/// <param name="Choices">The answers to pick from: for everybody who hasn't yet, or only for whoever rang.</param>
+/// <param name="Picked">When everyone answers: which one they picked.</param>
 /// <param name="CanGoOn">Anyone can go on to the next question, since there's no clock to do it.</param>
-public sealed record RingBellView(int Round, int Question, int Try, bool CanRing, IReadOnlyList<RingChoiceView> Choices, bool CanGoOn);
+public sealed record RingBellView(int Round, int Question, int Try, bool CanRing, IReadOnlyList<RingChoiceView> Choices, int? Picked, bool CanGoOn);
 
 public sealed record RingChoiceView(int Number, string Text);
 
@@ -478,11 +490,12 @@ public sealed record HouseView(HouseStage Stage, string House, string Why, int N
 public sealed record HouseNewsView(string Line, string? Taken, HousePart? Part, IReadOnlyList<string> Suspects);
 
 /// <param name="Part">What they were. Only for somebody in the cellar, and for everyone once it's over.</param>
+/// <param name="Ready">Before the first night: they've read their card, and how it goes.</param>
 /// <param name="Voted">By day: they've voted. For whom comes with the verdict.</param>
 /// <param name="Vote">With the verdict: the name they voted for, or "nobody".</param>
 /// <param name="Knock">From the cellar: whom they suspect.</param>
 /// <param name="Points">Once the round is over: what it gave them.</param>
-public sealed record HouseSeatView(Guid SeatId, string Name, HousePart? Part, bool InCellar, bool Voted, string? Vote, string? Knock, int? Points);
+public sealed record HouseSeatView(Guid SeatId, string Name, HousePart? Part, bool InCellar, bool Ready, bool Voted, string? Vote, string? Knock, int? Points);
 
 public sealed record HouseSentView(string Name, HousePart Part);
 
@@ -490,11 +503,12 @@ public sealed record HouseSentView(string Name, HousePart Part);
 /// <param name="Partners">For a culprit: who's in it with them.</param>
 /// <param name="Findings">For the inspector: what they've found out.</param>
 /// <param name="Saved">For the housekeeper: who'd be in the cellar without them.</param>
+/// <param name="CanReady">Before the first night: they haven't said yet that they've read this.</param>
 /// <param name="Tapped">Whom they tapped tonight.</param>
 /// <param name="NotTonight">For the housekeeper: whom they can't sit with again.</param>
 /// <param name="CanGoOn">Anyone can go on from the verdict, since there's no clock to do it.</param>
 public sealed record HousePartView(int Round, int Night, HousePart Part, bool Practice, IReadOnlyList<string> Partners, IReadOnlyList<HouseFindingView> Findings, IReadOnlyList<string> Saved,
-    bool CanTap, Guid? Tapped, Guid? NotTonight, bool CanVote, bool CanKnock, Guid? Knock, bool CanGoOn);
+    bool CanReady, bool CanTap, Guid? Tapped, Guid? NotTonight, bool CanVote, bool CanKnock, Guid? Knock, bool CanGoOn);
 
 public sealed record HouseFindingView(int Night, string Name, bool Culprit);
 

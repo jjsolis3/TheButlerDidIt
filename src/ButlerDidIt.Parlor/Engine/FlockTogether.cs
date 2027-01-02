@@ -30,7 +30,7 @@ public static class FlockTogether
 
     internal static FlockRound Deal(ParlorState s, ParlorDecks decks, SeededRandom rng, DateTimeOffset now) => new()
     {
-        Seats = s.Players.Select(p => new RoundSeat(p.SeatId, p.Name)).ToList(),
+        Seats = s.ToDeal.Select(p => new RoundSeat(p.SeatId, p.Name)).ToList(),
         Questions = ParlorEngine.Prompts(s, s.Deck?.FlockTogether ?? [], decks.FlockTogether.For(s.Rating), rng, QuestionsPerRound),
         Deadline = now + TimeFor(s.Pace),
     };
@@ -144,7 +144,7 @@ public static class FlockTogether
         if (r.Index < r.Questions.Count - 1)
         {
             r.Index++;
-            r.Seats.RemoveAll(x => s.FindPlayer(x.SeatId) is null);
+            r.Seats.RemoveAll(x => s.FindPlaying(x.SeatId) is null);
             r.Stage = FlockStage.Answering;
             r.Answers.Clear();
             r.Deadline = now + TimeFor(s.Pace);

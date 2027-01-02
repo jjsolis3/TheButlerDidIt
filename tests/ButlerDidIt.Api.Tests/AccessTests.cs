@@ -174,6 +174,43 @@ public class AccessTests(PlansFactory app) : IClassFixture<PlansFactory>
     }
 
     [Fact]
+    public async Task The_admin_gives_a_host_only_some_of_the_games()
+    {
+        var admin = await app.AdminAsync();
+        var (host, id) = await HostAsync();
+        Task<HttpResponseMessage> GiveAsync(GameChoice games) => admin.PostAsJsonAsync($"/api/admin/hosts/{id}/free-access", games, GameJson.Options);
+
+        // "Only parlor games" means it from this moment on, also for somebody in their free trial of every game.
+        var given = await Read<AccessView>(await GiveAsync(new(Mysteries: false, EscapeRooms: false)));
+        Assert.Equal((AccessPlan.Free, false, false, true), (given.Plan, given.Mysteries, given.EscapeRooms, given.Parlor));
+        Assert.Equal(HttpStatusCode.OK, (await host.PostAsJsonAsync("/api/parties/parlor", new { }, GameJson.Options)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await StartEscapeAsync(host)).StatusCode);
+        var refused = await StartMysteryAsync(host);
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Contains("doesn't include murder mysteries", await refused.Content.ReadAsStringAsync());
+
+        // Something else instead, not as well. And never nothing at all: that's what taking it away is for.
+        var changed = await Read<AccessView>(await GiveAsync(new(Mysteries: false, Parlor: false)));
+        Assert.Equal((false, true, false), (changed.Mysteries, changed.EscapeRooms, changed.Parlor));
+        Assert.Equal(HttpStatusCode.BadRequest, (await GiveAsync(new(false, false, false))).StatusCode);
+        var listed = (await Read<List<HostView>>(await admin.GetAsync("/api/admin/hosts"))).Single(h => h.Id == id);
+        Assert.Equal(new GameChoice(Mysteries: false, Parlor: false), listed.FreeGames);
+
+        // What they pay for themselves is theirs, whatever the admin gives besides.
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var now = DateTimeOffset.UtcNow;
+            db.AccessGrants.Add(new AccessGrantEntity { Id = Guid.NewGuid(), UserId = id, Games = GameAccess.Mysteries, Kind = GrantKind.Pass, StartsAt = now.AddMinutes(-1), EndsAt = now.AddHours(72), CreatedAt = now });
+            await db.SaveChangesAsync();
+        }
+        var both = await Read<AccessView>(await GiveAsync(new(Mysteries: false, EscapeRooms: false)));
+        Assert.Equal((true, false, true), (both.Mysteries, both.EscapeRooms, both.Parlor));
+        listed = (await Read<List<HostView>>(await admin.GetAsync("/api/admin/hosts"))).Single(h => h.Id == id);
+        Assert.Equal(new GameChoice(Mysteries: false, EscapeRooms: false), listed.FreeGames);
+    }
+
+    [Fact]
     public async Task A_party_pass_covers_its_one_game_until_it_ends()
     {
         var (host, id) = await HostAsync();
@@ -197,8 +234,8 @@ public class AccessTests(PlansFactory app) : IClassFixture<PlansFactory>
     public async Task An_invite_can_give_free_access_instead_of_the_trial()
     {
         var admin = await app.AdminAsync();
-        async Task<string> InviteAsync(bool free) => HttpUtility.ParseQueryString(new Uri((await Read<CreatedInvite>(await admin.PostAsJsonAsync(
-            "/api/admin/invites", new CreateInviteRequest(null, null, FreeAccess: free), GameJson.Options))).Link).Query)["invite"]!;
+        async Task<string> InviteAsync(bool free, GameChoice? games = null) => HttpUtility.ParseQueryString(new Uri((await Read<CreatedInvite>(await admin.PostAsJsonAsync(
+            "/api/admin/invites", new CreateInviteRequest(null, null, FreeAccess: free, FreeGames: games), GameJson.Options))).Link).Query)["invite"]!;
 
         var (family, _) = await HostAsync(await InviteAsync(free: true));
         var access = (await MeAsync(family)).Access;
@@ -206,6 +243,13 @@ public class AccessTests(PlansFactory app) : IClassFixture<PlansFactory>
 
         var (stranger, _) = await HostAsync(await InviteAsync(free: false));
         Assert.Equal(AccessPlan.Trial, (await MeAsync(stranger)).Access.Plan);
+
+        // Or to some of the games only (#189).
+        var (player, _) = await HostAsync(await InviteAsync(free: true, new(Mysteries: false, EscapeRooms: false)));
+        access = (await MeAsync(player)).Access;
+        Assert.Equal((AccessPlan.Free, false, false, true), (access.Plan, access.Mysteries, access.EscapeRooms, access.Parlor));
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/admin/invites",
+            new CreateInviteRequest(null, null, FreeAccess: true, FreeGames: new(false, false, false)), GameJson.Options)).StatusCode);
     }
 
     [Fact]

@@ -196,3 +196,13 @@ body {
   .finale-doors,
   .finale-bars { display: none; }
 }
+
+/* Ring for Service: the time there is to read the question before the answers open (#186). */
+.reading-time {
+  animation: reading-time linear both;
+}
+@keyframes reading-time {
+  from {
+    transform: scaleX(0);
+  }
+}

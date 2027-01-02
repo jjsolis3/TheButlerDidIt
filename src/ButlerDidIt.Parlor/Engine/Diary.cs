@@ -1,3 +1,4 @@
+using System.Globalization;
 using ButlerDidIt.Game;
 using ButlerDidIt.Game.Scenarios;
 
@@ -188,7 +189,9 @@ internal static class Diary
         var best = r.Seats.Select(x => r.Tips.GetValueOrDefault(x.SeatId)).DefaultIfEmpty().Max();
         if (best > 0) moments.Add(new("🔔", $"{Names(r.Seats.Where(x => r.Tips.GetValueOrDefault(x.SeatId) == best).Select(x => x.Name).ToList())} collected the most tips: {best}."));
         if (r.Quickest is { } quick && r.Seats.Any(x => x.SeatId == quick.SeatId))
-            moments.Add(new("⚡", $"{NameOf(r, quick.SeatId)} needed only {quick.Heard} of the {quick.Words} words of “{quick.Question}”"));
+            moments.Add(new("⚡", quick.Ms is { } ms
+                ? $"{NameOf(r, quick.SeatId)} took {Seconds(ms)} to get “{quick.Question}”"
+                : $"{NameOf(r, quick.SeatId)} needed only {quick.Heard} of the {quick.Words} words of “{quick.Question}”"));
         return (moments, []);
     }
 
@@ -276,6 +279,9 @@ internal static class Diary
         Most(r.Catches, "👀", (who, n) => $"{who} saw through {(n == 1 ? "a bluff" : $"{n} bluffs")}.");
         return (moments, []);
     }
+
+    /// <summary>"1.4 seconds", with a point wherever the server is.</summary>
+    private static string Seconds(int ms) => string.Create(CultureInfo.InvariantCulture, $"{ms / 1000.0:0.0} seconds");
 
     private static string NameOf(IParlorRound r, Guid seat) => r.Seats.FirstOrDefault(x => x.SeatId == seat)?.Name ?? "Someone";
 

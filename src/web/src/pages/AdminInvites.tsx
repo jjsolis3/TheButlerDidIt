@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button, ErrorText, Field, inputClass } from '../components/ui'
+import { GamesPicker } from '../components/GamesPicker'
+import { EVERY_GAME, everyGame, gamesIn } from '../lib/access'
 import { api } from '../lib/api'
 import type { AuthOptions, CreatedInvite, InviteView } from '../lib/types'
 
@@ -36,8 +38,9 @@ export function InvitesPanel({ open }: { open?: boolean }) {
   const [email, setEmail] = useState('')
   const [days, setDays] = useState(7)
   const [send, setSend] = useState(true)
-  // Family and friends: every game free for good, instead of the free trial.
+  // Family and friends: free for good, instead of the free trial. To every game, or to some of them (#189).
   const [freeAccess, setFreeAccess] = useState(false)
+  const [games, setGames] = useState(EVERY_GAME)
   const [made, setMade] = useState<Made | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -67,7 +70,7 @@ export function InvitesPanel({ open }: { open?: boolean }) {
     setMade(null)
     try {
       const meantToSend = canSend && send
-      const created = await api.admin.createInvite({ email: email.trim() || null, note: note.trim() || null, days, send: meantToSend, freeAccess })
+      const created = await api.admin.createInvite({ email: email.trim() || null, note: note.trim() || null, days, send: meantToSend, freeAccess, freeGames: games })
       // The clipboard can refuse (an insecure page, a strict browser), so only say "copied" when it worked.
       const copied = (await navigator.clipboard?.writeText(created.link).then(
         () => true,
@@ -78,6 +81,7 @@ export function InvitesPanel({ open }: { open?: boolean }) {
       setNote('')
       setEmail('')
       setFreeAccess(false)
+      setGames(EVERY_GAME)
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -135,10 +139,11 @@ export function InvitesPanel({ open }: { open?: boolean }) {
               Email it to them
             </label>
           )}
-          <Button type="submit" disabled={busy} className="sm:ml-auto">
+          <Button type="submit" disabled={busy || (freeAccess && gamesIn(games) === '')} className="sm:ml-auto">
             Make an invite link
           </Button>
         </div>
+        {freeAccess && <GamesPicker label="Free access to" value={games} onChange={setGames} />}
       </form>
 
       <div className="mt-3">
@@ -174,7 +179,7 @@ export function InvitesPanel({ open }: { open?: boolean }) {
                 <p className="truncate font-semibold">{label(i)}</p>
                 <p className="text-sm text-muted">
                   {describe(i)}
-                  {i.freeAccess && ' · free access'}
+                  {i.freeAccess && ` · free access${everyGame(i.freeGames) ? '' : `: ${gamesIn(i.freeGames)}`}`}
                 </p>
               </div>
               <Button variant="quiet" onClick={() => remove(i)} aria-label={`${i.status === 'pending' ? 'Revoke' : 'Remove'} the invite for ${label(i)}`}>
