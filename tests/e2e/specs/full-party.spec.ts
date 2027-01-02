@@ -248,7 +248,7 @@ test('pass and play: one device, private hand-offs', async ({ browser }) => {
   // The form for a guest without a phone, opened by mistake and closed again.
   await stage.getByRole('button', { name: 'Add a pass-and-play guest' }).click()
   await expect(stage.getByLabel("Guest's name")).toBeFocused()
-  await stage.screenshot({ path: `${SHOTS}/12-pass-form.png` })
+  await stage.screenshot({ path: `${SHOTS}/12-pass-form.png`, animations: 'disabled' })
   await stage.getByRole('button', { name: 'Cancel' }).click()
   await expect(stage.getByTestId('add-seat')).toHaveCount(0)
   await addGuests(stage, names)
