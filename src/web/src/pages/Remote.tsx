@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { nextAction, nextSpeaker, spotlightTime, useHostCall, type Invoke } from '../components/HostControls'
+import { GuestsPanel } from '../components/GuestsPanel'
+import { nextSpeaker, spotlightTime, useHostCall, type Invoke } from '../components/HostControls'
+import { NextButton } from '../components/NextButton'
 import { Countdown } from '../components/Scene'
 import { Button, ErrorText, StatusPill } from '../components/ui'
 import { api } from '../lib/api'
@@ -59,7 +61,6 @@ function RemoteScreen({ info }: { info: PartyInfo }) {
 
 function Controls({ stage, info, invoke, status }: { stage: StageView; info: PartyInfo; invoke: Invoke; status: string }) {
   const { call, busy, error } = useHostCall(info.code, invoke)
-  const next = nextAction(stage)
   const mingle = stage.phase === 'act' && stage.actStep === 'mingle'
   const guide = stageGuide(stage, true)
 
@@ -81,11 +82,7 @@ function Controls({ stage, info, invoke, status }: { stage: StageView; info: Par
         </p>
       )}
 
-      {next && (
-        <Button className="w-full py-4 text-lg" disabled={busy || next.disabled} onClick={() => call(next.method)}>
-          {next.label}
-        </Button>
-      )}
+      <NextButton stage={stage} busy={busy} call={call} className="w-full py-4 text-lg" />
       <ErrorText>{error}</ErrorText>
 
       {/* Big, thumb-sized buttons: the host is holding a drink in the other hand. */}
@@ -171,6 +168,12 @@ function Controls({ stage, info, invoke, status }: { stage: StageView; info: Par
             {stage.players.length === 0 && <li className="text-muted">Nobody has joined yet.</li>}
           </ul>
         </section>
+      )}
+
+      {stage.phase !== 'lobby' && !stage.reveal && !stage.awards && (
+        <div className="rounded-xl border border-line bg-surface p-3">
+          <GuestsPanel stage={stage} code={info.code} busy={busy} call={call} />
+        </div>
       )}
 
       {/* Private to the host's phone, so it can say everything the host needs to do. */}

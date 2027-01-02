@@ -79,7 +79,6 @@ test('media: prepared portraits, printable kit, costume selfies and toast prompt
 
   // ---- The prologue calls for a toast, with the alcohol-free alternative beside it.
   await host.getByRole('button', { name: 'Begin the evening' }).click()
-  await host.getByRole('button', { name: 'Tap to begin the evening' }).click()
   await host.getByRole('button', { name: 'Play the prologue' }).click()
   await expect(host.getByText(/Raise your glasses to our host/)).toBeVisible({ timeout: 30_000 })
   await expect(host.getByText(/Not drinking\?/)).toBeVisible()

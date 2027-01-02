@@ -30,17 +30,30 @@ namespace ButlerDidIt.Api.Escape;
 /// </summary>
 public sealed class EscapeCatalog(IOptions<ContentOptions> options, IWebHostEnvironment env, IConfiguration config)
 {
+    /// <summary>
+    /// The rooms in each folder, read and proved once however many servers this process runs. An app is one server, but
+    /// the tests start dozens in one process: when each proved every room again, they kept the processors so busy that
+    /// other tests' phones lost their connections. The files don't change while the app runs, and nobody changes a room.
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, Lazy<IReadOnlyList<EscapeRoom>>> Proved = new();
+
     private readonly Lazy<IReadOnlyList<EscapeRoom>> _rooms = new(() =>
     {
-        var root = Path.Combine(env.ContentRootPath, options.Value.Root, "escape");
+        var rooms = ReadAndProve(Path.Combine(env.ContentRootPath, options.Value.Root, "escape"));
+        return config.GetValue<bool>("Escape:ExposeAnswersForTests") && config["Escape:TestRoomsRoot"] is { Length: > 0 } testRoot
+            ? [.. rooms, .. ReadAndProve(testRoot)]
+            : rooms;
+    });
+
+    // GetOrAdd may run its function twice when two servers ask at once. Only one Lazy is kept, and only that one does the work.
+    private static IReadOnlyList<EscapeRoom> ReadAndProve(string folder) => Proved.GetOrAdd(Path.GetFullPath(folder), root => new(() =>
+    {
         var rooms = EscapeLibrary.Load(root);
-        if (config.GetValue<bool>("Escape:ExposeAnswersForTests") && config["Escape:TestRoomsRoot"] is { Length: > 0 } testRoot)
-            rooms.AddRange(EscapeLibrary.Load(testRoot));
         // Proving that a room can be escaped takes seconds, and no room needs another: all at once, the app starts far sooner.
         var problems = rooms.AsParallel().AsOrdered().SelectMany(r => EscapeRoomValidator.Validate(r).Select(e => $"{r.Id}: {e}")).ToList();
         if (problems.Count > 0) throw new InvalidOperationException("Invalid escape rooms:\n" + string.Join("\n", problems));
         return rooms;
-    });
+    })).Value;
 
     // Keeping the same instance per id also keeps RoomVariants' cache of built puzzle sets warm. Each is kept with
     // the UpdatedAt it was parsed from: a different one in the database means the room was edited since.

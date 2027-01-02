@@ -35,6 +35,9 @@ public sealed class MysterySession(GameState state, Scenario scenario) : GameSes
         _ => PartyStatus.InProgress,
     };
 
+    /// <summary>A late guest takes over a character nobody plays, so there has to be one.</summary>
+    public override bool OpenToLatecomers => GameEngine.OpenToLatecomers(State, Scenario);
+
     public override DateTimeOffset? NextDueAt => GameEngine.NextDueAt(State);
     public override string ContentId => Scenario.Id;
     public override string Serialize() => GameJson.Serialize(State);

@@ -21,6 +21,7 @@ public static class ViewProjector
         return new StageView(
             Version: s.Version,
             Phase: s.Phase,
+            Moment: GameEngine.Moment(s),
             Scenario: Summary(scenario),
             ActNumber: s.Phase == Phase.Act ? s.ActIndex + 1 : 0,
             ActCount: scenario.Acts.Count,
@@ -54,7 +55,7 @@ public static class ViewProjector
                 return new InterrogationView(i.Id, i.Act, i.AskerName, i.CharacterId, npc?.Name ?? i.CharacterId, i.Question, i.Answer, npc?.Voice, i.AudioUrl);
             }).ToList(),
             Options: s.Options,
-            Spotlight: BuildSpotlight(s, scenario),
+            Spotlight: BuildSpotlight(s, scenario, now),
             Suspicion: s.Phase == Phase.Act
                 ? GameEngine.CharactersInPlay(s, scenario)
                     .Select(c => new SuspicionView(c.Id, c.Name, s.Suspicions.Values.Count(v => v == c.Id)))
@@ -63,6 +64,7 @@ public static class ViewProjector
                     .ToList()
                 : [],
             Tailoring: s.Tailoring,
+            LateGuestsWelcome: GameEngine.OpenToLatecomers(s, scenario),
             // Like the cues, only what belongs to now: a later act's track could say how the evening turns.
             // The reveal and the finale are left in silence (or the finale's own video).
             MusicUrl: s.Phase is Phase.Reveal or Phase.Awards or Phase.Finished ? null : act?.Music ?? scenario.Music,
@@ -143,6 +145,10 @@ public static class ViewProjector
                 && s.ConfrontedInAct.GetValueOrDefault(seatId) != GameEngine.CurrentActNumber(s),
             // Hints are private: only this seat's own hints are copied in.
             MyHints: s.Hints.Where(h => h.SeatId == seatId).Select(h => new HintView(h.Id, h.Act, h.Text)).ToList(),
+            // Only what everybody knows about them. Their secrets come with the character, once chosen.
+            OpenCharacters: character is null && GameEngine.EveningUnderWay(s)
+                ? GameEngine.OpenCharacters(s, scenario).Select(c => ToCastMember(s, c)).ToList()
+                : [],
             Stage: stage);
     }
 
@@ -239,7 +245,7 @@ public static class ViewProjector
                 solved is null ? null : clue.Puzzle.SolvedText));
     }
 
-    private static SpotlightView? BuildSpotlight(GameState s, Scenario scenario)
+    private static SpotlightView? BuildSpotlight(GameState s, Scenario scenario, DateTimeOffset now)
     {
         if (s.SpotlightCharacterId is not { } id || scenario.FindCharacter(id) is not { } character) return null;
         var player = s.PlayerFor(id);
@@ -259,7 +265,7 @@ public static class ViewProjector
             confrontation = new ConfrontationView(accuserName, clue.Title, clue.Text);
         }
         return new SpotlightView(id, character.Name, player?.SeatId, player?.Name, player is null, npcLine,
-            SpotlightCards.Question(s, scenario, character), s.SpotlightEndsAt, confrontation);
+            SpotlightCards.Question(s, scenario, character), new TimerView(now, s.SpotlightEndsAt, Paused: false, null), confrontation);
     }
 
     private static Dossier BuildDossier(GameState s, Scenario scenario, Character c)
@@ -328,7 +334,8 @@ public static class ViewProjector
             unmasked ? OptionText(scenario.Accusation.Methods, solution.MethodId) : null,
             solution.Explanation.Take(Math.Max(0, step - 1)).ToList(),
             final ? solution.Timeline : [],
-            final ? Scoring.Compute(s, scenario) : []);
+            final ? Scoring.Compute(s, scenario) : [],
+            VerdictsPending: s.Phase == Phase.Reveal && s.Ai.Verdicts && s.Verdicts.Count == 0);
     }
 
     private static AwardsView BuildAwards(GameState s, Scenario scenario)
@@ -336,14 +343,16 @@ public static class ViewProjector
         var finished = s.Phase == Phase.Finished;
         var scores = Scoring.Compute(s, scenario);
         var murdererSeat = s.PlayerFor(scenario.Solution.MurdererId)?.SeatId;
-        var detective = scores.FirstOrDefault(x => x.SeatId != murdererSeat && x.Points > 0);
+        // Everyone on the top score shares the title, like the awards. The killer plays for other points.
+        var detectives = scores.Where(x => x.SeatId != murdererSeat && x.Points > 0).ToList();
+        var best = detectives.Where(x => x.Points == detectives[0].Points).ToList();
         return new AwardsView(
             GameEngine.Awards.Select(a => new AwardOption(a.Id, a.Title)).ToList(),
             VotesCast: s.AwardVotes.Count,
             Voters: s.Players.Count,
             // Votes stay hidden until the host closes voting, so nobody can campaign.
             Results: finished ? Scoring.TallyAwards(s) : null,
-            BestDetective: finished ? detective : null);
+            BestDetectives: finished ? best : []);
     }
 
     private static string NameWithCharacter(PlayerState p, Scenario scenario) =>

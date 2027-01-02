@@ -13,7 +13,8 @@ public static class BlindSolver
 {
     public const string SolveTask = "mystery-solve";
 
-    public static async Task<bool> SolvesAsync(AiGateway ai, Scenario scenario, AiCallContext context, CancellationToken ct)
+    /// <returns>Whether it named the killer, or null when the test itself failed, so nobody knows.</returns>
+    public static async Task<bool?> SolvesAsync(AiGateway ai, Scenario scenario, AiCallContext context, CancellationToken ct)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"TASK: {SolveTask}");
@@ -31,15 +32,18 @@ public static class BlindSolver
         try
         {
             var answer = await ai.CompleteJsonAsync<SolverAnswer>(AiRole.Inspector, sb.ToString(),
-                [new ChatMessage(ChatRole.User, "Who is the murderer?")], context with { Purpose = "blind-solve" }, 1_500, ct);
+                [new ChatMessage(ChatRole.User, "Who is the murderer?")], context with { Purpose = "blind-solve" }, 4_000, ct);
             return string.Equals(answer.SuspectId, scenario.Solution.MurdererId, StringComparison.OrdinalIgnoreCase);
         }
         catch (AiCallFailedException)
         {
-            // If the check itself fails, don't throw away a valid mystery.
-            return true;
+            // Don't throw away a valid mystery over it, but don't call it tested either.
+            return null;
         }
     }
+
+    /// <summary>What to tell the host when the test couldn't be run.</summary>
+    public const string Untested = "The Inspector couldn't test this one, so nobody has checked yet that the clues lead to the killer. Read it through before you play.";
 
     private sealed class SolverAnswer
     {

@@ -20,6 +20,15 @@ async function fitsBothScreens(page: Page, phase: string) {
       .poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), { message: `${phase} at ${s.name}: the page scrolls` })
       .toBeLessThanOrEqual(0)
     await expect(page.locator('[data-fit="scrolls"]'), `${phase} at ${s.name}: too tall to fit even scaled down`).toHaveCount(0)
+    // Nor is anything cut off at the side or the bottom (but for a pixel of rounding). Polled, because what's new on the
+    // page is measured when the next frame is drawn.
+    const spill = () =>
+      page.locator('[data-fit]').evaluate((box) => {
+        const inside = box.querySelector(':scope > div > div')!.getBoundingClientRect()
+        const frame = box.getBoundingClientRect()
+        return Math.max(inside.right - frame.right, inside.bottom - frame.bottom)
+      })
+    await expect.poll(spill, { message: `${phase} at ${s.name}: cut off`, timeout: 2_000 }).toBeLessThanOrEqual(1)
     await page.screenshot({ path: `${SHOTS}/${phase}-${s.name}.png` })
   }
   await page.setViewportSize({ width: 1920, height: 1080 })
@@ -63,7 +72,6 @@ test('the murder mystery fills a TV and never scrolls, from the lobby to the awa
   await fitsBothScreens(stage, '01-lobby')
 
   await stage.getByRole('button', { name: 'Begin the evening' }).click()
-  await stage.getByRole('button', { name: 'Tap to begin the evening' }).click()
   await expect(stage.getByRole('heading', { name: 'The suspects' })).toBeVisible()
   await fitsBothScreens(stage, '02-cast')
   await stage.getByRole('button', { name: 'Play the prologue' }).click()
@@ -102,6 +110,7 @@ test('the murder mystery fills a TV and never scrolls, from the lobby to the awa
     await p.getByRole('button', { name: 'Lock in my accusation' }).click()
   }
   await stage.getByRole('button', { name: 'Reveal the truth' }).click()
+  await stage.getByRole('button', { name: '6 guests are still deciding. Reveal anyway?' }).click()
   await fitsBothScreens(stage, '08-accusations')
   await stage.getByRole('button', { name: 'Unmask the killer' }).click()
   await fitsBothScreens(stage, '09-unmasked')

@@ -66,7 +66,7 @@ public sealed class ParlorButler(PartyRuntime runtime, ParlorService parlor, AiG
         try
         {
             var system = ParlorPrompts.HostLine(cue, tv, state.Cues.Where(c => c.Text is not null).Select(c => c.Text!));
-            var text = await ai.CompleteAsync(AiRole.Actor, system, [new ChatMessage(ChatRole.User, "Say your line.")], new AiCallContext(party.HostUserId, party.Id, Purpose: "parlor-host"), 150, ct: ct);
+            var text = await ai.CompleteAsync(AiRole.Actor, system, [new ChatMessage(ChatRole.User, "Say your line.")], new AiCallContext(party.HostUserId, party.Id, Purpose: "parlor-host"), 150, ct: ct, timeout: AiGateway.WhilePlayersWait);
             return EveningHost.Tidy(text) is var line && EveningHost.Suits(line, state.Rating) ? line : null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

@@ -105,7 +105,9 @@ export default function Join() {
                     ? 'This party has finished.'
                     : 'This party has started: you can still watch.'
                   : party.status !== 'lobby'
-                    ? "It's already going. Come in: you'll play from the next round."
+                    ? party.kind === 'mystery'
+                      ? "The evening has begun, but there's still a character for you. Come in!"
+                      : "It's already going. Come in: you'll play from the next round."
                     : `${party.playerCount} of ${party.maxPlayers} guests have arrived.`}
               </p>
             </div>

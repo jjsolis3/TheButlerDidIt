@@ -154,10 +154,10 @@ public class EscapeRoomGeneratorTests
     }
 
     [Fact]
-    public async Task A_failing_tester_does_not_throw_away_a_valid_room()
+    public async Task A_failing_tester_does_not_throw_away_a_valid_room_but_says_it_went_untested()
     {
         var result = await Generate(new TestAi { Client = new ScriptedChatClient(FakeRoom(), "no json here") });
-        Assert.Empty(result.Warnings);
+        Assert.Contains("nobody has checked", Assert.Single(result.Warnings));
     }
 
     [Fact]

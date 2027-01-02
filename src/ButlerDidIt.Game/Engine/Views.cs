@@ -11,6 +11,8 @@ namespace ButlerDidIt.Game.Engine;
 public sealed record StageView(
     int Version,
     Phase Phase,
+    // Which step of the evening this is. The host's "what's next" button sends it back (see the Advance command).
+    string Moment,
     ScenarioSummary Scenario,
     int ActNumber,
     int ActCount,
@@ -36,6 +38,8 @@ public sealed record StageView(
     IReadOnlyList<SuspicionView> Suspicion,
     // True while the AI writes a version of the mystery for tonight's cast; the lobby is frozen meanwhile.
     bool Tailoring,
+    // The evening has begun, and somebody who turns up now can still take over a character nobody plays.
+    bool LateGuestsWelcome,
     // The background track to loop now: the current act's, else the mystery's. Never a later act's; null from the reveal on.
     string? MusicUrl = null,
     // The made-up background sound when there's no track: the current act's, else the mystery's. Silence from the reveal on.
@@ -54,7 +58,8 @@ public sealed record SpotlightView(
     bool IsNpc,
     string? NpcLine,
     string Question,
-    DateTimeOffset? EndsAt,
+    // The turn's countdown, with the server's own time like every other timer: a TV's clock is often minutes out.
+    TimerView Timer,
     ConfrontationView? Confrontation);
 
 public sealed record ConfrontationView(string AccuserName, string ClueTitle, string ClueText);
@@ -140,11 +145,13 @@ public sealed record RevealView(
     string? Method,
     IReadOnlyList<string> Explanation,
     IReadOnlyList<TimelineEntry> Timeline,
-    IReadOnlyList<ScoreLine> Scores);
+    IReadOnlyList<ScoreLine> Scores,
+    // The Inspector is still writing the verdicts, so the host may want to read the accusations out slowly.
+    bool VerdictsPending);
 
 public sealed record GuessView(string PlayerName, string? CharacterName, string? SuspectName, string? Motive, string? Method, bool? Correct, string? Verdict);
 
-public sealed record AwardsView(IReadOnlyList<AwardOption> Awards, int VotesCast, int Voters, IReadOnlyList<AwardResult>? Results, ScoreLine? BestDetective);
+public sealed record AwardsView(IReadOnlyList<AwardOption> Awards, int VotesCast, int Voters, IReadOnlyList<AwardResult>? Results, IReadOnlyList<ScoreLine> BestDetectives);
 
 public sealed record AwardOption(string Id, string Title);
 
@@ -166,6 +173,8 @@ public sealed record PlayerView(
     // This guest's own "who looks guiltiest?" pick, and whether they can still confront someone this act.
     string? MySuspicion,
     bool CanConfront,
+    // For a guest who arrived after the evening began and hasn't chosen yet: the characters nobody plays. Otherwise empty.
+    IReadOnlyList<CastMember> OpenCharacters,
     StageView Stage);
 
 public sealed record Dossier(

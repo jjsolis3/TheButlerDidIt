@@ -70,7 +70,7 @@ const ROLES: { id: AiRole; title: string; body: string; tokens: number }[] = [
 ]
 
 const MODEL_SUGGESTIONS: Record<string, string[]> = {
-  anthropic: ['claude-opus-5', 'claude-sonnet-5', 'claude-haiku-4-5'],
+  anthropic: ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5'],
   elevenLabs: ['eleven_multilingual_v2', 'eleven_flash_v2_5', 'eleven_v3'],
   piper: ['default', 'en_GB-vctk-medium', 'en_US-libritts_r-medium', 'en_US-lessac-medium'],
   stableDiffusion: ['default'],
@@ -347,7 +347,7 @@ function RoleCard({
         {kind === 'anthropic' && (
           <>
             <label className="block text-xs text-muted">
-              Effort (how hard Claude thinks: lower is faster and cheaper; not for Haiku)
+              Effort (how hard Claude thinks: lower is faster and cheaper, and low suits the Actor; not for Haiku 4.5)
               <select className={inputClass} value={effort} onChange={(e) => setEffort(e.target.value)} aria-label={`Effort for ${info.title}`}>
                 <option value="">Model default</option>
                 <option value="low">Low</option>

@@ -61,6 +61,62 @@ public class GatewayTests
         Assert.Contains("Admin", ex.Message);
     }
 
+    [Theory]
+    [InlineData(400, 4_400)] // a guest's answer: short, but the model may think for a while first
+    [InlineData(12_000, 24_000)]
+    [InlineData(32_000, 48_000)] // a whole mystery
+    public void Thinking_gets_room_of_its_own_on_top_of_the_answer(int answer, int limit)
+    {
+        var role = new AiRoleSettings(AiRole.Actor, new AiProviderSettings(Guid.Empty, "Claude", AiProviderKind.Anthropic, null, "k"), "m", null, null);
+        Assert.Equal(limit, AiGateway.BuildOptions(role, answer, jsonOutput: false).MaxOutputTokens);
+        // The admin's own limit still wins.
+        Assert.Equal(1_000, AiGateway.BuildOptions(role with { MaxOutputTokens = 1_000 }, answer, jsonOutput: false).MaxOutputTokens);
+    }
+
+    [Theory]
+    [InlineData("I was in the pantry. \"Alone!\" I heard a cra", "I was in the pantry. \"Alone!\"")]
+    [InlineData("Was I? Yes… and then the li", "Was I? Yes…")]
+    public async Task An_answer_cut_off_by_the_limit_ends_at_its_last_whole_sentence(string reply, string shown)
+    {
+        var ai = new TestAi { Client = new ScriptedChatClient(reply) { FinishReason = ChatFinishReason.Length } };
+        Assert.Equal(shown, await ai.Gateway().CompleteAsync(AiRole.Actor, "x", [new ChatMessage(ChatRole.User, "hi")], TestAi.Context));
+        var usage = Assert.Single(ai.Usage);
+        Assert.True(usage.Success); // its tokens were paid for, so they count towards the budget
+        Assert.Contains("Cut off", usage.Error);
+    }
+
+    [Theory]
+    [InlineData("", false)] // all of it went on thinking
+    [InlineData("I was in the", false)]
+    [InlineData("{\"title\": \"Death at the.", true)]
+    public async Task An_answer_cut_off_before_it_says_anything_useful_is_a_clear_failure(string reply, bool json)
+    {
+        var ai = new TestAi { Client = new ScriptedChatClient(reply) { FinishReason = ChatFinishReason.Length } };
+        var error = await Assert.ThrowsAsync<AiCallFailedException>(() =>
+            ai.Gateway().CompleteAsync(AiRole.Actor, "x", [new ChatMessage(ChatRole.User, "hi")], TestAi.Context, jsonOutput: json));
+        Assert.Contains("ran out of room", error.Message);
+    }
+
+    [Fact]
+    public async Task A_service_that_hangs_is_given_up_on_and_counts_as_an_ai_failure()
+    {
+        // Not as a cancellation: background workers take that to mean the server is shutting down, and stop.
+        var ai = new TestAi { Client = new HangingChatClient() };
+        var error = await Assert.ThrowsAsync<AiCallFailedException>(() =>
+            ai.Gateway().CompleteAsync(AiRole.Actor, "x", [new ChatMessage(ChatRole.User, "hi")], TestAi.Context, timeout: TimeSpan.FromMilliseconds(50)));
+        Assert.Contains("took too long", error.Message);
+        Assert.False(Assert.Single(ai.Usage).Success);
+    }
+
+    [Fact]
+    public async Task A_caller_who_goes_away_still_cancels_the_call()
+    {
+        var ai = new TestAi { Client = new HangingChatClient() };
+        using var gone = new CancellationTokenSource(50);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            ai.Gateway().CompleteAsync(AiRole.Actor, "x", [new ChatMessage(ChatRole.User, "hi")], TestAi.Context, ct: gone.Token, timeout: TimeSpan.FromMinutes(1)));
+    }
+
     [Fact]
     public void Json_is_extracted_from_chatty_replies()
     {
@@ -133,6 +189,16 @@ public class GeneratorTests
 
         var result = await new MysteryGenerator(ai.Gateway()).GenerateAsync(Request(), TestAi.Context, null, CancellationToken.None);
         Assert.Single(result.Warnings);
+    }
+
+    [Fact]
+    public async Task A_mystery_nobody_could_test_is_kept_but_says_so()
+    {
+        var good = new StreamReader(typeof(MysteryGenerator).Assembly.GetManifestResourceStream("ButlerDidIt.Ai.Fake.FakeScenario.json")!).ReadToEnd();
+        var ai = new TestAi { Client = new ScriptedChatClient("{\"title\":\"x\"}", good, "I'd rather not say.") };
+
+        var result = await new MysteryGenerator(ai.Gateway()).GenerateAsync(Request(), TestAi.Context, null, CancellationToken.None);
+        Assert.Equal([BlindSolver.Untested], result.Warnings);
     }
 
     private sealed class SyncProgress(List<string> sink) : IProgress<string>

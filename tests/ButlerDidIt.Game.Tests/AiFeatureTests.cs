@@ -57,6 +57,40 @@ public class AiFeatureTests
     }
 
     [Fact]
+    public void A_question_or_hint_lost_in_a_restart_is_given_back_after_a_few_minutes()
+    {
+        var (s, scenario) = TwoPlayerGameInAct1();
+        s = GameEngine.Apply(s, scenario, new DropNextClue(T0)); // no midway clue left: only the answers are awaited
+        Assert.Null(GameEngine.NextDueAt(s));
+        s = GameEngine.Apply(s, scenario, new BeginNpcQuestion(T0, Guid.NewGuid(), Alice, "butler", "Where were you at nine?"));
+        s = GameEngine.Apply(s, scenario, new BeginHint(T0.AddSeconds(5), Guid.NewGuid(), Alice));
+
+        // The server stopped before the AI answered, so neither Complete nor Cancel ever comes.
+        Assert.Equal(T0 + GameEngine.AnswerTimeout, GameEngine.NextDueAt(s));
+        Assert.Same(s, GameEngine.Apply(s, scenario, new Tick(T0.AddSeconds(30))));
+        s = GameEngine.Apply(s, scenario, new Tick(T0 + GameEngine.AnswerTimeout));
+        Assert.Empty(s.Interrogations);
+        Assert.Single(s.Hints);
+        s = GameEngine.Apply(s, scenario, new Tick(T0.AddSeconds(5) + GameEngine.AnswerTimeout));
+        Assert.Empty(s.Hints);
+        Assert.Null(GameEngine.NextDueAt(s));
+
+        Assert.Equal(2, GameEngine.QuestionsLeft(s, Alice));
+        GameEngine.Apply(s, scenario, new BeginNpcQuestion(T0.AddMinutes(10), Guid.NewGuid(), Bob, "butler", "And you polished the silver?"));
+    }
+
+    [Fact]
+    public void Waiting_for_an_answer_does_not_drop_the_midway_clues_early()
+    {
+        var (s, scenario) = TwoPlayerGameInAct1();
+        s = GameEngine.Apply(s, scenario, new BeginNpcQuestion(T0, Guid.NewGuid(), Alice, "butler", "Where were you at nine?"));
+        s = GameEngine.Apply(s, scenario, new Tick(T0 + GameEngine.AnswerTimeout));
+        Assert.Empty(s.Interrogations);
+        Assert.Equal(["c3"], s.PendingClueIds);
+        Assert.Equal(T0.AddMinutes(10), GameEngine.NextDueAt(s));
+    }
+
+    [Fact]
     public void Question_limit_resets_each_act()
     {
         var (s, scenario) = TwoPlayerGameInAct1();
@@ -107,6 +141,23 @@ public class AiFeatureTests
 
         s = GameEngine.Apply(s, scenario, new CompleteNpcQuestion(T0, id, "In the pantry."));
         Assert.Contains("In the pantry.", GameJson.Serialize(ViewProjector.Player(s, scenario, Bob, T0)));
+    }
+
+    [Fact]
+    public void The_host_is_told_while_the_inspector_is_still_writing()
+    {
+        bool Pending(GameState state, Scenario sc) => ViewProjector.Stage(state, sc, T0).Reveal!.VerdictsPending;
+
+        var (s, scenario) = TwoPlayerGameInAct1();
+        while (s.Phase != Phase.Reveal) s = GameEngine.Apply(s, scenario, new Advance(T0));
+        Assert.True(Pending(s, scenario));
+        s = GameEngine.Apply(s, scenario, new SetVerdicts(T0, new Dictionary<Guid, string> { [Alice] = "VERDICT_FOR_ALICE" }));
+        Assert.False(Pending(s, scenario));
+
+        // Without an Inspector there's nothing to wait for.
+        (s, scenario) = TwoPlayerGameInAct1(ai: false);
+        while (s.Phase != Phase.Reveal) s = GameEngine.Apply(s, scenario, new Advance(T0));
+        Assert.False(Pending(s, scenario));
     }
 
     [Fact]

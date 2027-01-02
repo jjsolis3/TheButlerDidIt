@@ -168,9 +168,17 @@ public sealed partial class PartyHub(PartyService parties, PartyRuntime runtime,
         var party = await RequireHostParty(code);
         await dealer.StartWithoutTailoringAsync(party.Id);
     }
-    public async Task Advance(string code)
+
+    /// <summary>On to the next step, whatever it is. Our own pages use <see cref="AdvanceFrom"/>.</summary>
+    public Task Advance(string code) => AdvanceFrom(code, null);
+
+    /// <summary>
+    /// On to the next step from the moment the host's screen was showing (StageView.Moment). The TV and the remote can be
+    /// pressed together, and the second press must not skip a scene.
+    /// </summary>
+    public async Task AdvanceFrom(string code, string? moment)
     {
-        var snapshot = await AsHost(code, (_, now) => new Advance(now));
+        var snapshot = await AsHost(code, (_, now) => new Advance(now, moment));
         // Entering the reveal: start writing the Inspector's verdicts in the background.
         aiGame.QueueVerdicts(snapshot);
     }
@@ -184,9 +192,11 @@ public sealed partial class PartyHub(PartyService parties, PartyRuntime runtime,
     public Task Spotlight(string code, string? characterId) => AsHost(code, (_, now) => new SetSpotlight(now, characterId));
     /// <summary>"🎲 Spin": the floor goes to someone who hasn't spoken in this scene.</summary>
     public Task SpinSpotlight(string code) => AsHost(code, (_, now) => new SpinSpotlight(now));
-    public Task ConvertToNpc(string code, Guid seatId) => AsHost(code, (_, now) => new ConvertToNpc(now, seatId));
 
-    /// <summary>Every kind of game has seats, so this goes through the runtime rather than the mystery rules.</summary>
+    /// <summary>
+    /// Somebody leaves. Every kind of game has seats, so this goes through the runtime rather than the mystery rules; in a
+    /// mystery that has begun, the narrator takes over their character.
+    /// </summary>
     public async Task RemoveSeat(string code, Guid seatId)
     {
         var party = await RequireHostParty(code);

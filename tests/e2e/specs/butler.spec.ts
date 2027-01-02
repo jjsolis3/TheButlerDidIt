@@ -22,7 +22,9 @@ async function evening(browser: Parameters<typeof newEvening>[0], names: string[
 
 const words = (page: Page, title: string | RegExp) => page.getByTestId('floor-plan').getByRole('list', { name: title }).getByRole('listitem').allInnerTexts()
 
-const choice = (page: Page, door: string) => page.getByRole('group', { name: 'The doors' }).getByRole('button', { name: new RegExp(`^${door}`) })
+/** The door's word and nothing more, but for who else points at it: a "Toast" can be on the table with a "Toaster". */
+const choice = (page: Page, door: string) =>
+  page.getByRole('group', { name: 'The doors' }).getByRole('button', { name: door === '✋' ? /^✋/ : new RegExp(`^${door}(\\s*👉.*)?$`) })
 
 /** Points at a door, or at stopping. */
 const point = (page: Page, door: string) => choice(page, door).click()

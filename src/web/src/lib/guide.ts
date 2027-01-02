@@ -130,6 +130,16 @@ export function playerGuide(view: PlayerView): Guide {
   const lines = d?.linesThisAct ?? []
   const spotlightMe = stage.spotlight?.seatId === view.seatId
 
+  if (view.openCharacters.length > 0)
+    return {
+      title: 'You arrived in the middle of it',
+      steps: [
+        'Choose who you will be from the characters nobody is playing.',
+        'Read your dossier: who you are, your alibi, your goals and your secrets. Then tell the room who you are.',
+        'The Clues tab has everything that has been found so far. You can still name the killer and win.',
+      ],
+    }
+
   switch (stage.phase) {
     case 'lobby':
       return {
@@ -217,6 +227,10 @@ export const FAQ: { q: string; a: string }[] = [
   {
     q: 'Can the host run the evening from their phone?',
     a: 'Yes. On the big screen, press “Use my phone as a remote” and scan the code (sign in with your host account). Your phone gets every host button plus your to-do list for each moment, and the big screen can hide its controls. Tap “Enable sound on this screen” on the TV first, because browsers only play sound after a tap on that screen.',
+  },
+  {
+    q: 'What if someone is late, or has to leave early?',
+    a: 'Somebody who arrives after the evening has begun joins with the same code and takes over a character nobody is playing, right up to the accusations. If a guest has to go, the host presses “Had to leave” next to their name (under “👥 Guests” on the big screen, or on the remote): the narrator takes over their character, and the clues only they had go to the table so nothing is lost.',
   },
   {
     q: 'How does scoring work?',

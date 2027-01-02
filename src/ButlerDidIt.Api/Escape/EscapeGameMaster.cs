@@ -41,12 +41,12 @@ public sealed class EscapeGameMaster(EscapeService escape, AiGateway ai, LineRec
             var puzzle = EscapeEngine.RoomFor(session.State, session.Room).FindPuzzle(puzzleId)!;
             var context = new AiCallContext(party.HostUserId, partyId, Purpose: "escape-hint");
 
-            var text = await ai.CompleteAsync(AiRole.Inspector, system, [new ChatMessage(ChatRole.User, "We're stuck. A hint, please.")], context, 200, ct: ct);
+            var text = await ai.CompleteAsync(AiRole.Inspector, system, [new ChatMessage(ChatRole.User, "We're stuck. A hint, please.")], context, 200, ct: ct, timeout: AiGateway.WhilePlayersWait);
             if (EscapeHintGuard.Rejects(text, puzzle))
             {
                 // The model gave too much away. Ask once more; the engine checks again and falls back if it still does.
                 text = await ai.CompleteAsync(AiRole.Inspector, system,
-                    [new ChatMessage(ChatRole.User, "We're stuck. Give us a nudge that contains no numbers, codes or answers at all.")], context, 200, ct: ct);
+                    [new ChatMessage(ChatRole.User, "We're stuck. Give us a nudge that contains no numbers, codes or answers at all.")], context, 200, ct: ct, timeout: AiGateway.WhilePlayersWait);
             }
             await escape.ExecuteAsync(partyId, (_, now) => new CompleteEscapeHint(now, id, text), ct);
         }
@@ -87,7 +87,7 @@ public sealed class EscapeGameMaster(EscapeService escape, AiGateway ai, LineRec
             try
             {
                 text = await ai.CompleteAsync(AiRole.Actor, EscapePrompts.Narration(session.Room, session.State, cue, now),
-                    [new ChatMessage(ChatRole.User, "Say your line.")], new AiCallContext(party.HostUserId, partyId, Purpose: "escape-narration"), 150, ct: ct);
+                    [new ChatMessage(ChatRole.User, "Say your line.")], new AiCallContext(party.HostUserId, partyId, Purpose: "escape-narration"), 150, ct: ct, timeout: AiGateway.WhilePlayersWait);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

@@ -5,7 +5,7 @@ import { GuideButton } from './Guide'
 import { FeedbackCard } from './FeedbackCard'
 import { NpcTypingContext, useParty } from '../lib/hub'
 import { NpcAnswer } from './NpcAnswer'
-import type { PlayerView, StageView } from '../lib/types'
+import type { CastMember, PlayerView, StageView } from '../lib/types'
 import { Portrait } from './Portrait'
 import { ClueCard, Countdown, FeedToasts } from './Scene'
 import { Button, ErrorText, StatusPill } from './ui'
@@ -149,31 +149,18 @@ function LobbyPlayer({
           <h2 className="font-display mb-3 text-xl">Choose your character</h2>
           <p className="mb-3 text-sm text-muted">Or leave it to the host, and a character will be assigned when the game starts.</p>
           <div className="grid gap-3">
-            {stage.cast.map((c) => {
-              const takenBySomeoneElse = !!c.playedBy && c.characterId !== mine?.characterId
-              return (
-                <button
-                  key={c.characterId}
-                  disabled={takenBySomeoneElse}
-                  onClick={async () => {
-                    await run('ChooseCharacter', c.characterId)
-                    setPicking(false)
-                  }}
-                  className={`flex gap-3 rounded-xl border p-3 text-left transition ${c.characterId === mine?.characterId ? 'border-accent bg-accent/10' : 'border-line bg-surface hover:border-accent/60'} disabled:opacity-40`}
-                >
-                  <Portrait id={c.characterId} name={c.name} src={c.portrait} size={56} dim={takenBySomeoneElse} />
-                  <div className="min-w-0">
-                    <p className="font-display text-lg leading-tight">{c.name}</p>
-                    <p className="text-xs text-accent">
-                      {c.title}
-                      {c.required ? '' : ' · optional'}
-                    </p>
-                    <p className="mt-1 line-clamp-2 text-xs text-muted">{c.publicBio}</p>
-                    {takenBySomeoneElse && <p className="mt-1 text-xs">Taken by {c.playedBy}</p>}
-                  </div>
-                </button>
-              )
-            })}
+            {stage.cast.map((c) => (
+              <CharacterButton
+                key={c.characterId}
+                character={c}
+                chosen={c.characterId === mine?.characterId}
+                takenBy={c.characterId === mine?.characterId ? null : c.playedBy}
+                onClick={async () => {
+                  await run('ChooseCharacter', c.characterId)
+                  setPicking(false)
+                }}
+              />
+            ))}
           </div>
         </section>
       )}
@@ -193,6 +180,55 @@ function LobbyPlayer({
         </p>
       </section>
     </div>
+  )
+}
+
+/** One character on the list to choose from: what everybody may know about them. */
+function CharacterButton({ character: c, chosen, takenBy, onClick }: { character: CastMember; chosen: boolean; takenBy: string | null; onClick: () => void }) {
+  return (
+    <button
+      disabled={!!takenBy}
+      aria-pressed={chosen}
+      onClick={onClick}
+      className={`flex gap-3 rounded-xl border p-3 text-left transition ${chosen ? 'border-accent bg-accent/10' : 'border-line bg-surface hover:border-accent/60'} disabled:opacity-40`}
+    >
+      <Portrait id={c.characterId} name={c.name} src={c.portrait} size={56} dim={!!takenBy} />
+      <div className="min-w-0">
+        <p className="font-display text-lg leading-tight">{c.name}</p>
+        <p className="text-xs text-accent">
+          {c.title}
+          {c.required ? '' : ' · optional'}
+        </p>
+        <p className={`mt-1 text-xs text-muted ${chosen ? '' : 'line-clamp-2'}`}>{c.publicBio}</p>
+        {takenBy && <p className="mt-1 text-xs">Taken by {takenBy}</p>}
+      </div>
+    </button>
+  )
+}
+
+/**
+ * For a guest who arrived after the evening began: take over a character nobody is playing. It opens that character's
+ * secrets, so it can't be changed afterwards, and it takes two taps: who, then yes.
+ */
+function LateArrival({ view, run }: { view: PlayerView; run: (m: string, ...a: unknown[]) => Promise<unknown> }) {
+  const [pick, setPick] = useState<string | null>(null)
+  const chosen = view.openCharacters.find((c) => c.characterId === pick)
+  return (
+    <section className="space-y-3">
+      <h2 className="font-display text-2xl">Fashionably late! Who will you be?</h2>
+      <p className="text-sm text-muted">Nobody is playing these characters yet. Your dossier opens as soon as you choose, so you can't change your mind afterwards.</p>
+      <div className="grid gap-3">
+        {view.openCharacters.map((c) => (
+          <CharacterButton key={c.characterId} character={c} chosen={c.characterId === pick} takenBy={null} onClick={() => setPick(c.characterId)} />
+        ))}
+      </div>
+      {/* Stays at the bottom of the phone, so it's in sight however long the list is. */}
+      {chosen && (
+        <Button className="sticky bottom-4 w-full text-base shadow-2xl" onClick={() => run('ChooseCharacter', chosen.characterId)}>
+          I'll be {chosen.name}
+        </Button>
+      )}
+    </section>
   )
 }
 
@@ -308,6 +344,13 @@ function InGame({
     privateClueIds.current = ids
   }, [view.myClues])
 
+  // Late in the evening there are more tabs than fit, and the one it jumps to is the last: bring it into view.
+  const activeTab = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    // In braces: newer browsers return a promise from this, which React would take for a clean-up function.
+    activeTab.current?.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }, [tab])
+
   const tabs: { id: Tab; label: string }[] = [
     { id: 'dossier', label: 'Dossier' },
     { id: 'secrets', label: 'Secrets' },
@@ -339,6 +382,7 @@ function InGame({
           {tabs.map((t) => (
             <button
               key={t.id}
+              ref={tab === t.id ? activeTab : undefined}
               onClick={() => {
                 setTab(t.id)
                 if (t.id === 'clues') setNewClue(false)
@@ -355,6 +399,10 @@ function InGame({
       <main className="flex-1 space-y-4 px-4 py-5">
         <ErrorText>{error}</ErrorText>
         {stage.spotlight?.seatId === view.seatId && <YoureUp view={view} />}
+        {!dossier && view.openCharacters.length > 0 && (tab === 'dossier' || tab === 'secrets') && <LateArrival view={view} run={run} />}
+        {!dossier && view.openCharacters.length === 0 && (tab === 'dossier' || tab === 'secrets') && (
+          <p className="py-10 text-center text-muted">You're tonight's visiting detective: no character of your own, but you can read the clues and name the killer.</p>
+        )}
         {tab === 'dossier' && dossier && <DossierTab view={view} />}
         {tab === 'secrets' && dossier && <SecretsTab view={view} run={run} />}
         {tab === 'clues' && (
@@ -368,9 +416,9 @@ function InGame({
         {tab === 'accuse' && <AccuseTab view={view} run={run} />}
         {tab === 'vote' && <VoteTab view={view} run={run} />}
         {tab === 'results' && <ResultsTab view={view} />}
-        {/* From the reveal on, under whichever tab: how was it? (#130) */}
+        {/* Once the whole story is out (the reveal's last step has the scores), under whichever tab: how was it? (#130) */}
         <div className="mt-6">
-          <FeedbackCard token={token} gameOver={stage.phase === 'reveal' || stage.phase === 'awards' || stage.phase === 'finished'} />
+          <FeedbackCard token={token} gameOver={(stage.reveal?.scores.length ?? 0) > 0 || stage.phase === 'awards' || stage.phase === 'finished'} />
         </div>
       </main>
     </div>
@@ -660,7 +708,10 @@ function AccuseTab({ view, run }: { view: PlayerView; run: (m: string, ...a: unk
               className={`flex flex-col items-center gap-2 rounded-xl border p-3 ${suspect === s.id ? 'border-accent bg-accent/10' : 'border-line bg-surface'}`}
             >
               <Portrait id={s.id} name={s.text} src={c?.portrait} size={56} />
-              <span className="text-center text-sm leading-tight">{s.text}</span>
+              <span className="text-center text-sm leading-tight">
+                {s.text}
+                {s.id === view.dossier?.character.characterId && <span className="text-muted"> (you)</span>}
+              </span>
             </button>
           )
         })}
@@ -716,6 +767,8 @@ function VoteTab({ view, run }: { view: PlayerView; run: (m: string, ...a: unkno
 function ResultsTab({ view }: { view: PlayerView }) {
   const r = view.stage.reveal
   const mine = r?.scores.find((s) => s.seatId === view.seatId)
+  // Names are unique at a party. The TV shows everybody's verdicts for one step only, so a guest keeps their own here.
+  const verdict = r?.guesses.find((g) => g.playerName === view.name)?.verdict
   const awards = view.stage.awards
   return (
     <div className="space-y-4 text-center">
@@ -725,9 +778,15 @@ function ResultsTab({ view }: { view: PlayerView }) {
           The killer was <span className="text-accent">{r.murdererName}</span>.
         </p>
       )}
+      {verdict && (
+        <div className="rounded-xl border border-line bg-surface p-4">
+          <p className="text-xs tracking-widest text-accent uppercase">The Inspector on you</p>
+          <p className="font-display mt-1 text-lg italic">{verdict}</p>
+        </div>
+      )}
       {mine && (
         <div className="rounded-xl border border-accent/50 bg-surface p-4">
-          <p className="font-display text-4xl text-accent">{mine.points} pts</p>
+          <p className="font-display text-4xl text-accent">{mine.points} {mine.points === 1 ? 'pt' : 'pts'}</p>
           <ul className="mt-2 text-sm text-muted">
             {mine.breakdown.map((b) => (
               <li key={b}>{b}</li>
@@ -737,7 +796,7 @@ function ResultsTab({ view }: { view: PlayerView }) {
       )}
       {awards?.results && (
         <div className="space-y-2">
-          {awards.bestDetective && <p>🔍 Best Detective: {awards.bestDetective.playerName}</p>}
+          {awards.bestDetectives.length > 0 && <p>🔍 Best Detective: {awards.bestDetectives.map((d) => d.playerName).join(' & ')}</p>}
           {awards.results.map((a) => (
             <p key={a.awardId}>
               🏆 {a.title}: {a.winners.length ? a.winners.join(' & ') : 'no votes'}

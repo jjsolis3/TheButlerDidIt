@@ -9,6 +9,8 @@ import type { Soundscape } from './types'
  *
  * `on` is false until the stage has been started with a tap (browsers allow sound only after one) and while it's
  * muted. `softer` turns it down while a scene plays, so its narration or video can be heard.
+ *
+ * Returns the sound itself, for a one-off such as the bell when time is up.
  */
 export function useSoundscape(name: Soundscape, on: boolean, softer: boolean) {
   const atmosphere = useMemo(() => new Atmosphere(), [])
@@ -35,4 +37,5 @@ export function useSoundscape(name: Soundscape, on: boolean, softer: boolean) {
   useEffect(() => atmosphere.soundscape(name), [atmosphere, name])
   // After `on` too: the volume is set on the audio graph, which is only made when the sound first starts.
   useEffect(() => atmosphere.duck(softer), [atmosphere, softer, on])
+  return atmosphere
 }

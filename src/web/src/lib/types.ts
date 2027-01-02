@@ -143,6 +143,8 @@ export interface RevealView {
   explanation: string[]
   timeline: TimelineEntry[]
   scores: ScoreLine[]
+  /** The Inspector is still writing the verdicts. */
+  verdictsPending: boolean
 }
 
 export interface AwardOption {
@@ -162,12 +164,15 @@ export interface AwardsView {
   votesCast: number
   voters: number
   results: AwardResult[] | null
-  bestDetective: ScoreLine | null
+  /** Everyone on the top score shares the title. Empty until the voting closes. */
+  bestDetectives: ScoreLine[]
 }
 
 export interface StageView {
   version: number
   phase: Phase
+  /** Which step of the evening this is. The host's "what's next" button sends it back, so two presses never skip one. */
+  moment: string
   scenario: ScenarioSummary
   actNumber: number
   actCount: number
@@ -193,6 +198,8 @@ export interface StageView {
   suspicion: SuspicionView[]
   /** The AI is writing a version of the mystery for tonight's cast; the lobby is frozen. */
   tailoring: boolean
+  /** The evening has begun, and somebody who turns up now can still take over a character nobody plays. */
+  lateGuestsWelcome: boolean
   /** The background track to loop now: the current act's, else the mystery's. Never a later act's; null from the reveal on */
   musicUrl: string | null
   /** The made-up background sound when there's no track: the current act's, else the mystery's (or its theme's). Silence from the reveal on */
@@ -276,8 +283,8 @@ export interface SpotlightView {
   npcLine: string | null
   /** The question card on the big screen. */
   question: string
-  /** When the turn is up (a guide, not enforced). */
-  endsAt: string | null
+  /** The turn's countdown (a guide, not enforced). */
+  timer: TimerView
   confrontation: { accuserName: string; clueTitle: string; clueText: string } | null
 }
 
@@ -311,6 +318,8 @@ export interface PlayerView {
   mySuspicion: string | null
   /** Whether this guest can still confront someone this act (once per act, while mingling). */
   canConfront: boolean
+  /** For a guest who arrived after the evening began and hasn't chosen yet: the characters nobody plays. Otherwise empty. */
+  openCharacters: CastMember[]
   questionsLeft: number
   hintsLeft: number
   myHints: HintView[]

@@ -105,7 +105,8 @@ public static class AiAdminEndpoints
                     return Results.Ok(new TestResult(true, await media.CheckAsync(settings, req.Model, timeout.Token), stopwatch.ElapsedMilliseconds));
                 using var client = factory.Create(settings, req.Model);
                 var reply = await client.GetResponseAsync([new ChatMessage(ChatRole.User, "Reply with the single word OK.")],
-                    new ChatOptions { ModelId = req.Model, MaxOutputTokens = 64 }, timeout.Token);
+                    // Far more room than "OK" needs: a model that thinks first would use up a small limit before saying it.
+                    new ChatOptions { ModelId = req.Model, MaxOutputTokens = 2_000 }, timeout.Token);
                 return Results.Ok(new TestResult(true, $"Connected. The model replied: \"{Trim(reply.Text, 80)}\"", stopwatch.ElapsedMilliseconds));
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
@@ -130,7 +131,7 @@ public static class AiAdminEndpoints
         admin.MapPut("/roles/{roleName}", async (string roleName, RoleRequest req, AppDbContext db, CancellationToken ct) =>
         {
             if (ParseRole(roleName) is not { } role) return UnknownRole(roleName);
-            if (string.IsNullOrWhiteSpace(req.Model)) return Results.Problem("Enter a model name, e.g. claude-opus-5 or gpt-5.", statusCode: 400);
+            if (string.IsNullOrWhiteSpace(req.Model)) return Results.Problem("Enter a model name, e.g. claude-opus-5-6 or gpt-5.", statusCode: 400);
             var provider = await db.AiProviders.AsNoTracking().FirstOrDefaultAsync(p => p.Id == req.ProviderId, ct);
             if (provider is null) return Results.Problem("Unknown provider.", statusCode: 400);
             // Each provider does some jobs and not others: voices, pictures, chat (AiProviderAbilities).

@@ -76,7 +76,6 @@ test('a full dinner party: join, play three acts, accuse, reveal and vote', asyn
   await alice.screenshot({ path: `${SHOTS}/02-phone-invitation.png` })
 
   await hostNext(stage, 'Begin the evening')
-  await stage.getByRole('button', { name: 'Tap to begin the evening' }).click()
   await expect(stage.getByRole('heading', { name: 'The suspects' })).toBeVisible()
   // No music uploaded: the theme's made-up background sound plays (#127), a country house in a storm.
   await expect(stage.locator('[data-soundscape]')).toHaveAttribute('data-soundscape', 'storm')
@@ -118,7 +117,9 @@ test('a full dinner party: join, play three acts, accuse, reveal and vote', asyn
   await expect(stage.getByRole('heading', { name: /Act One/ })).toBeVisible()
   await stage.screenshot({ path: `${SHOTS}/05-stage-cinematic.png` })
   await hostNext(stage, 'Start mingling')
-  await expect(stage.getByRole('heading', { name: 'The Silver Candlestick' })).toBeVisible()
+  // The TV shows the newest two in full and names the rest.
+  await expect(stage.locator('article')).toHaveCount(2)
+  await expect(stage.getByTestId('earlier-evidence')).toContainText('The Silver Candlestick')
   await expect(stage.getByText(/\d+:\d\d/).first()).toBeVisible()
   await stage.screenshot({ path: `${SHOTS}/06-stage-mingle.png` })
   await alice.getByRole('button', { name: 'Guide' }).click()
@@ -170,6 +171,7 @@ test('a full dinner party: join, play three acts, accuse, reveal and vote', asyn
 
   // The reveal, step by step.
   await hostNext(stage, 'Reveal the truth')
+  await hostNext(stage, '1 guest is still deciding. Reveal anyway?')
   await expect(stage.getByRole('heading', { name: 'The accusations' })).toBeVisible()
   await hostNext(stage, 'Unmask the killer')
   await expect(stage.getByRole('heading', { name: 'Dr. Cornelius Finch' })).toBeVisible()
@@ -225,7 +227,6 @@ test('pass and play: one device, private hand-offs', async ({ browser }) => {
     await expect(stage.getByText(`${i + 1} of up to 8 guests`)).toBeVisible()
   }
   await hostNext(stage, 'Begin the evening')
-  await stage.getByRole('button', { name: 'Tap to begin the evening' }).click()
   await expect(stage.getByRole('heading', { name: 'The suspects' })).toBeVisible()
 
   await stage.getByRole('link', { name: 'Pass-and-play dossiers' }).click()

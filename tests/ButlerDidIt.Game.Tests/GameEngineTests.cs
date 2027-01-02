@@ -63,7 +63,7 @@ public class GameEngineTests
         var (s, scenario) = StartedGame();
         var before = GameJson.Serialize(s);
 
-        Assert.Throws<GameRuleException>(() => GameEngine.Apply(s, scenario, new AddPlayer(T0, Guid.NewGuid(), "Late", false, false)));
+        Assert.Throws<GameRuleException>(() => GameEngine.Apply(s, scenario, new AddPlayer(T0, Guid.NewGuid(), "Alice", false, false)));
         Assert.Throws<GameRuleException>(() => GameEngine.Apply(s, scenario, new SubmitAccusation(T0, Alice, "cook", "money", "poison")));
         Assert.Equal(before, GameJson.Serialize(s));
     }
@@ -228,6 +228,74 @@ public class GameEngineTests
         Assert.Single(s.SolvedPuzzles);
     }
 
+    [Theory]
+    [InlineData("the clock")]
+    [InlineData("Clocks")]
+    [InlineData("clöck")]
+    public void Puzzle_accepts_an_article_a_plural_or_an_accent_it_was_not_told_about(string answer)
+    {
+        var (s, scenario) = StartedGame();
+        s = AdvanceTimes(s, scenario, 5);
+        Assert.Single(GameEngine.Apply(s, scenario, new SolvePuzzle(T0, Bob, "c4", answer)).SolvedPuzzles);
+    }
+
+    [Fact]
+    public void A_puzzle_in_another_alphabet_has_one_right_answer_not_every_answer()
+    {
+        var (s, scenario) = StartedGame();
+        var answers = scenario.Clues.Single(c => c.Id == "c4").Puzzle!.Answers;
+        answers.Clear();
+        answers.Add("часы");
+        s = AdvanceTimes(s, scenario, 5);
+        Assert.Throws<GameRuleException>(() => GameEngine.Apply(s, scenario, new SolvePuzzle(T0, Bob, "c4", "нож")));
+        Assert.Throws<GameRuleException>(() => GameEngine.Apply(s, scenario, new SolvePuzzle(T0, Bob, "c4", "?!")));
+        Assert.Single(GameEngine.Apply(s, scenario, new SolvePuzzle(T0, Bob, "c4", "Часы!")).SolvedPuzzles);
+    }
+
+    [Fact]
+    public void Puzzles_close_once_the_truth_is_out_so_the_scores_stand()
+    {
+        var (s, scenario) = StartedGame();
+        while (s.Phase != Phase.Accusation) s = GameEngine.Apply(s, scenario, new Advance(T0));
+        GameEngine.Apply(s, scenario, new SolvePuzzle(T0, Bob, "c4", "clock")); // still fine while people accuse
+        s = GameEngine.Apply(s, scenario, new Advance(T0));
+        Assert.Throws<GameRuleException>(() => GameEngine.Apply(s, scenario, new SolvePuzzle(T0, Bob, "c4", "clock")));
+    }
+
+    [Fact]
+    public void Two_hosts_pressing_the_same_button_move_the_evening_on_once()
+    {
+        var (s, scenario) = StartedGame();
+        var seen = ViewProjector.Stage(s, scenario, T0).Moment; // what both the TV and the remote are showing
+        s = GameEngine.Apply(s, scenario, new Advance(T0, seen));
+        Assert.Equal(Phase.Prologue, s.Phase);
+        Assert.Same(s, GameEngine.Apply(s, scenario, new Advance(T0, seen))); // too late: nothing happens, and nothing to save
+    }
+
+    [Fact]
+    public void Every_step_of_the_evening_has_its_own_moment()
+    {
+        var (s, scenario) = StartedGame();
+        var moments = new List<string>();
+        while (s.Phase != Phase.Finished)
+        {
+            moments.Add(GameEngine.Moment(s));
+            s = GameEngine.Apply(s, scenario, new Advance(T0));
+        }
+        Assert.Equal(moments.Count, moments.Distinct().Count());
+    }
+
+    [Fact]
+    public void Best_detective_is_shared_by_everyone_on_the_top_score()
+    {
+        var (s, scenario) = StartedGame();
+        while (s.Phase != Phase.Accusation) s = GameEngine.Apply(s, scenario, new Advance(T0));
+        foreach (var seat in new[] { Alice, Cara })
+            s = GameEngine.Apply(s, scenario, new SubmitAccusation(T0, seat, "cook", "money", "poison"));
+        while (s.Phase != Phase.Finished) s = GameEngine.Apply(s, scenario, new Advance(T0));
+        Assert.Equal(["Alice", "Cara"], ViewProjector.Stage(s, scenario, T0).Awards!.BestDetectives.Select(d => d.PlayerName));
+    }
+
     [Fact]
     public void Players_can_only_share_their_own_private_clues()
     {
@@ -237,18 +305,6 @@ public class GameEngineTests
         Assert.Throws<GameRuleException>(() => GameEngine.Apply(s, scenario, new ShareClue(T0, Bob, "c2")));
         s = GameEngine.Apply(s, scenario, new ShareClue(T0, Alice, "c2"));
         Assert.True(s.DroppedClues.Single(d => d.ClueId == "c2").SharedPublicly);
-    }
-
-    [Fact]
-    public void Converting_a_player_to_npc_hands_their_clues_to_the_table()
-    {
-        var (s, scenario) = StartedGame();
-        s = AdvanceTimes(s, scenario, 3);
-        s = GameEngine.Apply(s, scenario, new ConvertToNpc(T0, Alice));
-
-        Assert.Null(s.FindPlayer(Alice));
-        Assert.Contains("maid", s.NpcCharacterIds);
-        Assert.Null(s.DroppedClues.Single(d => d.ClueId == "c2").RecipientSeatId);
     }
 
     [Fact]

@@ -13,7 +13,7 @@ namespace ButlerDidIt.Ai;
 ///   2. checks the host's budget before spending anything,
 ///   3. makes the call (streamed, so long answers don't hit HTTP timeouts),
 ///   4. records tokens used, cost and duration, even when the call fails,
-///   5. turns vendor errors into a friendly <see cref="AiException"/>.
+///   5. turns vendor errors, timeouts and half-finished answers into a friendly <see cref="AiException"/>.
 /// </summary>
 public sealed class AiGateway(
     IAiSettingsSource settings,
@@ -23,6 +23,12 @@ public sealed class AiGateway(
     TimeProvider clock,
     ILogger<AiGateway> log)
 {
+    /// <summary>
+    /// How long to wait for an answer somebody at the party is waiting for. An AI service that hangs can otherwise hold
+    /// a question for ten minutes or more. Twice this is still less than GameEngine.AnswerTimeout.
+    /// </summary>
+    public static readonly TimeSpan WhilePlayersWait = TimeSpan.FromSeconds(75);
+
     public async Task<bool> IsConfiguredAsync(AiRole role, CancellationToken ct = default) =>
         await settings.GetRoleAsync(role, ct) is not null;
 
@@ -31,6 +37,8 @@ public sealed class AiGateway(
     /// is called with the reply so far each time more of it arrives, so a screen can show
     /// the answer being "typed". A failing callback never breaks the call.
     /// </summary>
+    /// <param name="maxOutputTokens">Room for the answer itself; <see cref="BuildOptions"/> adds room to think.</param>
+    /// <param name="timeout">Give up after this long. Without one, only the vendor's own limits apply.</param>
     public async Task<string> CompleteAsync(
         AiRole role,
         string systemPrompt,
@@ -39,7 +47,8 @@ public sealed class AiGateway(
         int maxOutputTokens = 1024,
         bool jsonOutput = false,
         CancellationToken ct = default,
-        Func<string, Task>? onText = null)
+        Func<string, Task>? onText = null,
+        TimeSpan? timeout = null)
     {
         var config = await settings.GetRoleAsync(role, ct)
             ?? throw new AiUnavailableException($"No AI is set up for the {role} role yet. An admin can configure it under Admin → AI.");
@@ -49,12 +58,15 @@ public sealed class AiGateway(
         var options = BuildOptions(config, maxOutputTokens, jsonOutput);
         List<ChatMessage> messages = [new(ChatRole.System, systemPrompt), .. conversation];
 
+        // Two reasons to stop, in one token: the caller went away (ct), or this took too long.
+        using var tooLong = new CancellationTokenSource(timeout ?? Timeout.InfiniteTimeSpan, clock);
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, tooLong.Token);
         var stopwatch = Stopwatch.StartNew();
         try
         {
             var response = onText is null
-                ? await client.GetStreamingResponseAsync(messages, options, ct).ToChatResponseAsync(ct)
-                : await StreamAsync(client, messages, options, onText, ct);
+                ? await client.GetStreamingResponseAsync(messages, options, either.Token).ToChatResponseAsync(either.Token)
+                : await StreamAsync(client, messages, options, onText, either.Token);
             // A safety refusal (stop_reason "refusal") comes back as a normal reply that stopped early.
             if (response.FinishReason == ChatFinishReason.ContentFilter)
             {
@@ -62,11 +74,29 @@ public sealed class AiGateway(
                 throw new AiCallFailedException(
                     $"The AI ({config.Provider.Name}) declined this request. Try rewording it, or an admin can set a fallback model for the {role} role under Admin → AI.");
             }
-            await RecordAsync(config, context, response.Usage, stopwatch, success: true, error: null, ct);
+            // Out of room mid-answer. It still counts as a success in the log, because its tokens were paid for.
+            var cutOff = response.FinishReason == ChatFinishReason.Length;
+            await RecordAsync(config, context, response.Usage, stopwatch, success: true,
+                error: cutOff ? $"Cut off: it used all {options.MaxOutputTokens} tokens before finishing." : null, ct);
 
             var text = response.Text.Trim();
+            if (cutOff)
+            {
+                // Half a JSON object is no use to anybody. An answer to a guest can end at its last whole sentence.
+                text = jsonOutput ? "" : UpToLastSentence(text);
+                if (text.Length == 0)
+                    throw new AiCallFailedException("The AI ran out of room before it finished. Please try again; if it keeps happening, an admin can set a lower effort or another model under Admin → AI.");
+            }
             if (text.Length == 0) throw new AiCallFailedException("The AI returned an empty answer. Please try again.");
             return text;
+        }
+        catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            // Our own time limit, or the HTTP client's. Nobody asked us to stop, so to the caller it's an AI failure like
+            // any other. (Passed on as a cancellation, it would look like the server shutting down and end a background worker.)
+            log.LogWarning("AI call for role {Role} using {Provider}/{Model} timed out", role, config.Provider.Name, config.Model);
+            await RecordAsync(config, context, null, stopwatch, success: false, error: "Timed out.", ct);
+            throw new AiCallFailedException($"The AI ({config.Provider.Name}) took too long to answer. Please try again.", ex);
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not AiException)
         {
@@ -83,9 +113,10 @@ public sealed class AiGateway(
         IEnumerable<ChatMessage> conversation,
         AiCallContext context,
         int maxOutputTokens,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        TimeSpan? timeout = null)
     {
-        var text = await CompleteAsync(role, systemPrompt, conversation, context, maxOutputTokens, jsonOutput: true, ct);
+        var text = await CompleteAsync(role, systemPrompt, conversation, context, maxOutputTokens, jsonOutput: true, ct, timeout: timeout);
         return JsonExtraction.Parse<T>(text);
     }
 
@@ -112,12 +143,29 @@ public sealed class AiGateway(
         return updates.ToChatResponse();
     }
 
+    /// <summary>"I was in the pantry. I heard a cra" → "I was in the pantry." Empty when not even one sentence was finished.</summary>
+    private static string UpToLastSentence(string text)
+    {
+        var end = text.LastIndexOfAny(['.', '!', '?', '…']);
+        while (end >= 0 && end + 1 < text.Length && text[end + 1] is '"' or '”' or '’' or '\'' or ')') end++;
+        return text[..(end + 1)];
+    }
+
+    /// <summary>
+    /// Current models think before they answer, and the thinking counts towards the same limit as the answer. With room
+    /// for the answer alone, a model could spend it all on thinking and say nothing. So every call gets extra: as much
+    /// again as the answer, within sensible bounds. It's a ceiling, not a cost: only tokens really used are charged.
+    /// </summary>
+    private static int WithRoomToThink(int answer) => answer + Math.Clamp(answer, 4_000, 16_000);
+
+    /// <param name="maxOutputTokens">Room for the answer itself, without the model's thinking.</param>
     public static ChatOptions BuildOptions(AiRoleSettings config, int maxOutputTokens, bool jsonOutput)
     {
+        var limit = WithRoomToThink(maxOutputTokens);
         var options = new ChatOptions
         {
             ModelId = config.Model,
-            MaxOutputTokens = config.MaxOutputTokens is { } cap ? Math.Min(cap, maxOutputTokens) : maxOutputTokens,
+            MaxOutputTokens = config.MaxOutputTokens is { } cap ? Math.Min(cap, limit) : limit,
         };
 
         // Current Claude models reject sampling settings like temperature, so only

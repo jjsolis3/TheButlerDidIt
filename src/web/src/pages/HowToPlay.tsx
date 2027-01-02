@@ -102,7 +102,8 @@ export default function HowToPlay() {
           <li>Put the big screen where everyone can see and hear it. Turn the sound on.</li>
           <li>Start when everyone has chosen a character; unchosen characters go to the narrator.</li>
           <li>During introductions and mingling, use Spotlight so quieter guests get a turn.</li>
-          <li>Watch the timer: pause or add time if the room is buzzing, move on if it goes quiet.</li>
+          <li>Watch the timer: pause or add time if the room is buzzing, move on if it goes quiet. A bell rings when it ends, but nothing moves on until you say so.</li>
+          <li>Someone late, or leaving early? Late guests join with the same code. For a guest who goes, press “Had to leave” under “👥 Guests”.</li>
           <li>After: share the recap page with your guests.</li>
         </ul>
       </Section>
